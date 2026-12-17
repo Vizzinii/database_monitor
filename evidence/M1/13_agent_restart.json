@@ -1,0 +1,46 @@
+{
+  "passed": 5,
+  "total": 5,
+  "results": [
+    {
+      "name": "AGENT_NODE still exactly 1 after agent restart",
+      "pass": true
+    },
+    {
+      "name": "agentId unchanged after agent restart (no duplicate registration)",
+      "pass": true
+    },
+    {
+      "name": "HOST still exactly 1",
+      "pass": true
+    },
+    {
+      "name": "samples continue arriving after agent restart",
+      "pass": true
+    },
+    {
+      "name": "batch count grew",
+      "pass": true
+    }
+  ],
+  "before": {
+    "agentCount": 1,
+    "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+    "hostId": 1020,
+    "hostCount": 1,
+    "batchCount": 258,
+    "lastBatchId": "f4b76d62-b22f-4da1-a27f-0596041040da",
+    "lastBatchAt": "2026-12-17T22:17:56.158908+08:00",
+    "lastSampleAt": "2026-12-17T22:17:06.880608+08:00"
+  },
+  "after": {
+    "agentCount": 1,
+    "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+    "hostId": 1020,
+    "hostCount": 1,
+    "batchCount": 259,
+    "lastBatchId": "d8a5f88a-1009-41bc-8bdc-0f42823cb8d6",
+    "lastBatchAt": "2026-12-17T22:18:21.116067+08:00",
+    "lastSampleAt": "2026-12-17T22:18:21.116067+08:00"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "total": 5,
+  "passed": 5,
+  "failed": 0,
+  "results": [
+    {
+      "name": "offline setup: backdated last_heartbeat_at by 5min in DB",
+      "pass": true,
+      "detail": "disql out tail: 服务器[127.0.0.1:5237]:处于普通打开状态 登录使用时间 : 3.280(ms) \u001b]0;127.0.0.1 : 5237 / DEMX \u0007disql V8 SQL> DMSQL 过程已成功完成 已用时间: 0.629(毫秒). 执行号:7701. SQL>"
+    },
+    {
+      "name": "GET /api/agents shows heartbeatAgeSec > 180s",
+      "pass": true,
+      "detail": "heartbeatAgeSec=300"
+    },
+    {
+      "name": "POST /api/probes with offline agent -> AGENT_OFFLINE immediately (no 12s wait)",
+      "pass": true,
+      "detail": "HTTP 200 {'probeId': 'b5d26c68-d2b0-43d4-ad38-ab5f8f2c11c8', 'agentId': '22fe6d2d-c206-4814-9db5-ba2c4d97d3cc', 'dbInstanceId': None, 'host': '127.0.0.1', 'port': 5238, 'username': 'SYSDBA', 'status': 'AGENT_OFFLINE', 'success': False, 'message': 'Agent 最后一次心跳距今 300s，超过 mf_invalid_time=180s，视为离线', 'latencyMs': None, 'waitMs': 5000, 'finishedAt': '2026-12-17T21:00:10.782412+08:00', 'serverTime': '2026-12-17T21:00:10.785139799+08:00'}"
+    },
+    {
+      "name": "heartbeat after offline -> 200 ONLINE",
+      "pass": true,
+      "detail": "HTTP 200 {'serverTime': '2026-12-17T21:00:10.788373561+08:00', 'heartbeatIntervalSec': 15, 'reportIntervalSec': 1, 'configVersion': 4}"
+    },
+    {
+      "name": "GET /api/agents back to ONLINE with fresh heartbeat",
+      "pass": true,
+      "detail": "ONLINE"
+    }
+  ]
+}

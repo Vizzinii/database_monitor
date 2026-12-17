@@ -1,0 +1,32 @@
+{
+  "mode": "probe-timeout",
+  "total": 1,
+  "passed": 1,
+  "failed": 0,
+  "results": [
+    {
+      "name": "heartbeat fresh but agent not claiming -> TIMEOUT after waitMs ~3s",
+      "pass": true,
+      "detail": "elapsed=3.02s {'probeId': '016b7bae-004c-4413-aef8-a9ed3da8f447', 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'dbInstanceId': None, 'host': '127.0.0.1', 'port': 5238, 'username': 'SYSDBA', 'status': 'TIMEOUT', 'success': False, 'message': '等待 Agent 回传超时（3000ms），目标不可达或 Agent 未响应', 'latencyMs': None, 'waitMs': 3000, 'finishedAt': None, 'serverTime': '2026-12-17T21:47:34.908121738+08:00'}"
+    }
+  ],
+  "state": {
+    "probe": {
+      "probeId": "016b7bae-004c-4413-aef8-a9ed3da8f447",
+      "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+      "dbInstanceId": null,
+      "host": "127.0.0.1",
+      "port": 5238,
+      "username": "SYSDBA",
+      "status": "TIMEOUT",
+      "success": false,
+      "message": "等待 Agent 回传超时（3000ms），目标不可达或 Agent 未响应",
+      "latencyMs": null,
+      "waitMs": 3000,
+      "finishedAt": null,
+      "serverTime": "2026-12-17T21:47:34.908121738+08:00"
+    },
+    "elapsedSec": 3.02
+  },
+  "finishedAt": "2026-12-17T21:47:34.908+08:00"
+}

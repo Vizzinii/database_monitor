@@ -1,0 +1,8 @@
+2026-12-17 22:03:31.470 [INFO] [main] Report accepted: batchId=85429c9c-d22d-45d6-b93e-1d2462919049 status=ACCEPTED samples=5 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:04:01.637 [INFO] [main] Report accepted: batchId=9abdbc00-8f8a-481f-bad5-c0f40e3f8a55 status=ACCEPTED samples=21 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:04:30.759 [INFO] [main] Report accepted: batchId=73181a9b-4397-4bbd-a43d-2a81003ef1d7 status=ACCEPTED samples=6 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:04:31.776 [INFO] [main] Report accepted: batchId=dc9adb21-1885-4d8d-af4e-741875568288 status=ACCEPTED samples=5 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:05:01.920 [INFO] [main] Report accepted: batchId=49873893-21d5-4011-82b9-abbe2e68de9f status=ACCEPTED samples=21 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:05:15.990 [WARN] [main] Heartbeat failed: 平台不可达: ConnectException
+2026-12-17 22:05:31.195 [INFO] [main] Report accepted: batchId=a52d5a36-7903-4cd9-96ad-6d3819cc3096 status=ACCEPTED samples=6 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:05:32.217 [INFO] [main] Report accepted: batchId=ae1909b8-7656-4bf5-a214-ae4c1fb94a44 status=ACCEPTED samples=5 errorCount=0 noDataCount=0 duplicate=false configVersion=8

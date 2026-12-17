@@ -1,0 +1,56 @@
+{
+  "mode": "probe-fail",
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "results": [
+    {
+      "name": "proxy probe with wrong password -> FAILED + clear error",
+      "pass": true,
+      "detail": "HTTP 200 {'probeId': 'd16ce7c3-c215-4cbf-83a2-84a2c7caf5da', 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'dbInstanceId': None, 'host': '127.0.0.1', 'port': 5238, 'username': 'SYSDBA', 'status': 'FAILED', 'success': False, 'message': '连接失败：DMException: 用户名或密码错误', 'latencyMs': 1007, 'waitMs': 12000, 'finishedAt': '2026-12-17T21:47:09.395086+08:00', 'serverTime': '2026-12-17T21:47:09.480858315+08:00'}"
+    },
+    {
+      "name": "proxy probe with wrong port (5239) -> FAILED + clear error",
+      "pass": true,
+      "detail": "HTTP 200 {'probeId': 'a3c57833-017e-42e5-b1f8-244636be5d84', 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'dbInstanceId': None, 'host': '127.0.0.1', 'port': 5239, 'username': 'SYSDBA', 'status': 'FAILED', 'success': False, 'message': '连接失败：DMException: Communication error | ConnectException: Connection refused', 'latencyMs': 1001, 'waitMs': 12000, 'finishedAt': '2026-12-17T21:47:11.412988+08:00', 'serverTime': '2026-12-17T21:47:11.415059791+08:00'}"
+    },
+    {
+      "name": "failed probes never expose the password in message",
+      "pass": true,
+      "detail": "ok"
+    }
+  ],
+  "state": {
+    "badPassword": {
+      "probeId": "d16ce7c3-c215-4cbf-83a2-84a2c7caf5da",
+      "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+      "dbInstanceId": null,
+      "host": "127.0.0.1",
+      "port": 5238,
+      "username": "SYSDBA",
+      "status": "FAILED",
+      "success": false,
+      "message": "连接失败：DMException: 用户名或密码错误",
+      "latencyMs": 1007,
+      "waitMs": 12000,
+      "finishedAt": "2026-12-17T21:47:09.395086+08:00",
+      "serverTime": "2026-12-17T21:47:09.480858315+08:00"
+    },
+    "badPort": {
+      "probeId": "a3c57833-017e-42e5-b1f8-244636be5d84",
+      "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+      "dbInstanceId": null,
+      "host": "127.0.0.1",
+      "port": 5239,
+      "username": "SYSDBA",
+      "status": "FAILED",
+      "success": false,
+      "message": "连接失败：DMException: Communication error | ConnectException: Connection refused",
+      "latencyMs": 1001,
+      "waitMs": 12000,
+      "finishedAt": "2026-12-17T21:47:11.412988+08:00",
+      "serverTime": "2026-12-17T21:47:11.415059791+08:00"
+    }
+  },
+  "finishedAt": "2026-12-17T21:47:11.415+08:00"
+}

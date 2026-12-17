@@ -1,0 +1,112 @@
+package com.southgrid.demx.agent;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Agent 侧指标清单（与平台端 com.southgrid.demx.model.MetricCatalog、docs/metrics/metric-dictionary.md 一致）。 */
+public final class Metrics {
+    public static final String HOST_FAMILY = "host.stat";
+    public static final List<String> DB_FAMILIES = List.of("db.info", "db.stat", "db.tablespace", "db.arch");
+
+    public static final List<String> HOST_METRICS = List.of(
+        "host.cpu.usage_percent", "host.memory.usage_percent", "host.swap.usage_percent",
+        "host.disk.usage_percent", "host.load.1m", "host.load.5m", "host.load.15m",
+        "host.net.rx_kbps", "host.net.tx_kbps", "host.disk.read_kbps", "host.disk.write_kbps",
+        "host.uptime_seconds");
+
+    private static final Map<String, List<String>> FAMILY_METRICS = new LinkedHashMap<>();
+
+    static {
+        FAMILY_METRICS.put(HOST_FAMILY, HOST_METRICS);
+        FAMILY_METRICS.put("db.info", List.of(
+            "db.instance.open", "db.instance.mode", "db.instance.version", "db.uptime_seconds",
+            "db.license.days_remaining"));
+        FAMILY_METRICS.put("db.stat", List.of(
+            "db.sessions.total", "db.sessions.active", "db.tps", "db.qps", "db.locks.total",
+            "db.trx.wait_count"));
+        FAMILY_METRICS.put("db.tablespace", List.of(
+            "db.tablespace.usage_percent", "db.tablespace.max_usage_percent", "db.tablespace.total_mb",
+            "db.tablespace.used_mb", "db.tablespace.free_mb", "db.tablespace.count"));
+        FAMILY_METRICS.put("db.arch", List.of(
+            "db.archive.mode", "db.archive.enabled", "db.archived_log.count"));
+    }
+
+    private static final Map<String, String> UNITS = new LinkedHashMap<>();
+
+    static {
+        UNITS.put("host.cpu.usage_percent", "%");
+        UNITS.put("host.memory.usage_percent", "%");
+        UNITS.put("host.swap.usage_percent", "%");
+        UNITS.put("host.disk.usage_percent", "%");
+        UNITS.put("host.load.1m", "count");
+        UNITS.put("host.load.5m", "count");
+        UNITS.put("host.load.15m", "count");
+        UNITS.put("host.net.rx_kbps", "kbit/s");
+        UNITS.put("host.net.tx_kbps", "kbit/s");
+        UNITS.put("host.disk.read_kbps", "KB/s");
+        UNITS.put("host.disk.write_kbps", "KB/s");
+        UNITS.put("host.uptime_seconds", "s");
+        UNITS.put("db.instance.open", "bool");
+        UNITS.put("db.instance.mode", "");
+        UNITS.put("db.instance.version", "");
+        UNITS.put("db.uptime_seconds", "s");
+        UNITS.put("db.license.days_remaining", "day");
+        UNITS.put("db.sessions.total", "count");
+        UNITS.put("db.sessions.active", "count");
+        UNITS.put("db.tps", "/s");
+        UNITS.put("db.qps", "/s");
+        UNITS.put("db.locks.total", "count");
+        UNITS.put("db.trx.wait_count", "count");
+        UNITS.put("db.tablespace.usage_percent", "%");
+        UNITS.put("db.tablespace.max_usage_percent", "%");
+        UNITS.put("db.tablespace.total_mb", "MB");
+        UNITS.put("db.tablespace.used_mb", "MB");
+        UNITS.put("db.tablespace.free_mb", "MB");
+        UNITS.put("db.tablespace.count", "count");
+        UNITS.put("db.archive.mode", "");
+        UNITS.put("db.archive.enabled", "bool");
+        UNITS.put("db.archived_log.count", "count");
+    }
+
+    private Metrics() {
+    }
+
+    public static String unitOf(String metric) {
+        return UNITS.getOrDefault(metric, "");
+    }
+
+    public static List<String> metricsOf(String family) {
+        return FAMILY_METRICS.getOrDefault(family, List.of());
+    }
+
+    public static int defaultDbFreq(String key) {
+        switch (key) {
+            case "gather_db_info_freq":
+                return 60;
+            case "gather_db_stat_freq":
+                return 60;
+            case "gather_db_tablespace_freq":
+                return 600;
+            case "gather_db_arch_freq":
+                return 60;
+            default:
+                return 60;
+        }
+    }
+
+    public static String freqKeyOf(String family) {
+        switch (family) {
+            case "db.info":
+                return "gather_db_info_freq";
+            case "db.stat":
+                return "gather_db_stat_freq";
+            case "db.tablespace":
+                return "gather_db_tablespace_freq";
+            case "db.arch":
+                return "gather_db_arch_freq";
+            default:
+                return null;
+        }
+    }
+}

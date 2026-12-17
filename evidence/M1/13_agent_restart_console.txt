@@ -1,0 +1,27 @@
+=== before agent restart ===
+{"agentCount": 1, "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9", "hostId": 1020, "hostCount": 1, "batchCount": 258, "lastBatchId": "f4b76d62-b22f-4da1-a27f-0596041040da", "lastBatchAt": "2026-12-17T22:17:56.158908+08:00", "lastSampleAt": "2026-12-17T22:17:06.880608+08:00"}
+agent pid before=412391
+agent.id=9a827344-6562-4ebc-9ffc-e3b71de714d9
+agent.hostId=1020
+DEMX agent stopped (pid 412391)
+DEMX agent started (pid 417351); log: /home/demxdev/demx-agent/logs/agent.log
+=== after agent restart ===
+{"agentCount": 1, "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9", "hostId": 1020, "hostCount": 1, "batchCount": 259, "lastBatchId": "d8a5f88a-1009-41bc-8bdc-0f42823cb8d6", "lastBatchAt": "2026-12-17T22:18:21.116067+08:00", "lastSampleAt": "2026-12-17T22:18:21.116067+08:00"}
+agent pid after=417351
+agent.id=9a827344-6562-4ebc-9ffc-e3b71de714d9
+agent.hostId=1020
+=== latest agent log: restart + registration ===
+2026-12-17 22:17:06.891 [INFO] [main] Report accepted: batchId=e8bf1c20-daa0-4318-8a7c-9795f0ed3bac status=ACCEPTED samples=21 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:17:36.049 [INFO] [main] Report accepted: batchId=6877e7c7-e764-4a96-b102-2846cbfac55f status=ACCEPTED samples=6 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:17:37.067 [INFO] [main] Report accepted: batchId=661f9bd3-8216-41c6-a82a-e57f9b74cbe6 status=ACCEPTED samples=5 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:17:56.165 [INFO] [main] Report accepted: batchId=f4b76d62-b22f-4da1-a27f-0596041040da status=ACCEPTED samples=6 errorCount=0 noDataCount=0 duplicate=false configVersion=8
+2026-12-17 22:18:03.551 [INFO] [main] DEMX agent starting: version=0.1.0 protocol=1.0 home=/home/demxdev/demx-agent server=http://127.0.0.1:18080
+2026-12-17 22:18:19.893 [INFO] [main] Registered: agentId=9a827344-6562-4ebc-9ffc-e3b71de714d9 hostId=1020 serverConfigVersion=8 heartbeatIntervalMs=15000 reportIntervalMs=1000
+2026-12-17 22:18:19.919 [INFO] [main] Config applied: version=8 hostFreqSec=60 databases=1 enabled=1 -> EXAMSVR(id=1036 192.168.17.129:5238 freqs={db.info=60, db.stat=30, db.tablespace=600, db.arch=60})
+2026-12-17 22:18:21.148 [INFO] [main] Report accepted: batchId=d8a5f88a-1009-41bc-8bdc-0f42823cb8d6 status=ACCEPTED samples=32 errorCount=0 noDataCount=2 duplicate=false configVersion=8
+=== check ===
+PASS AGENT_NODE still exactly 1 after agent restart
+PASS agentId unchanged after agent restart (no duplicate registration)
+PASS HOST still exactly 1
+PASS samples continue arriving after agent restart
+PASS batch count grew

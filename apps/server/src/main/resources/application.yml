@@ -1,0 +1,58 @@
+spring:
+  application:
+    name: southgrid-dem-server
+  datasource:
+    url: ${DEMX_META_URL:jdbc:dm://127.0.0.1:5237}
+    username: ${DEMX_META_USER:DEMX}
+    password: ${DEMX_META_PASSWORD:}
+    driver-class-name: dm.jdbc.driver.DmDriver
+    hikari:
+      maximum-pool-size: 6
+      minimum-idle: 1
+      connection-timeout: 5000
+      validation-timeout: 3000
+      connection-test-query: SELECT 1 FROM DUAL
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+server:
+  port: ${DEMX_PORT:18080}
+  address: ${DEMX_BIND_ADDRESS:127.0.0.1}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+
+demx:
+  timezone: ${DEMX_TIMEZONE:Asia/Shanghai}
+  master-key: ${DEMX_MASTER_KEY:}
+  agent:
+    enroll-key: ${DEMX_ENROLL_KEY:}
+    heartbeat-interval-sec: 15
+    report-interval-sec: 1
+    max-clock-skew-sec: 180
+    probe-wait-ms: 12000
+    probe-timeout-ms: 5000
+    max-batch-samples: 500
+  auth:
+    # 阶段二最小登录启用；阶段一保持关闭（无页面）
+    enabled: false
+    username: ${DEMX_AUTH_USER:admin}
+    password: ${DEMX_AUTH_PASSWORD:}
+
+logging:
+  level:
+    root: INFO
+    com.southgrid.demx: INFO
+    org.springframework.jdbc.core: WARN
+  file:
+    name: ${DEMX_LOG_DIR:/opt/demx/logs}/server.log

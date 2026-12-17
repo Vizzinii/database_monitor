@@ -1,0 +1,7 @@
+PASS db.stat before change (configVersion 3, gather_db_stat_freq=60): gap ~60s observed :: before gaps=[60.49]
+PASS db.stat after change (configVersion 4, gather_db_stat_freq=30): >=4 gaps ~30s observed :: after gap count=77 sample=[30.25, 30.19, 30.22, 30.19, 30.21, 30.17, 30.21, 30.19]
+PASS db.stat after-change gaps all in 27-34s (steady 30s cadence) :: after gaps=[30.25, 30.19, 30.22, 30.19, 30.21, 30.17, 30.21, 30.19, 30.19, 30.18, 30.17, 30.16]
+PASS unchanged family db.arch stays at ~60s after the change (frequency is per-family/config, not global) :: after gaps=[60.44, 60.39, 60.36, 60.41, 60.34, 60.35, 60.29, 60.34]
+PASS INGEST_BATCH configVersion changes to 4 after the change point, picked up within 1 heartbeat+report cycle :: before=[2, 3] firstV4At=2026-12-17T21:08:23.733275+08:00 lagSec=14.649275 allAfterV4=True
+PASS COLLECT_CONFIG persisted gather_db_stat_freq=30 with configVersion=4 :: row=[{'id': 1039, 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'scopeType': 'DB', 'scopeId': 1036, 'configKey': 'gather_db_stat_freq', 'configValue': 30, 'enabled': True, 'configVersion': 4, 'updatedAt': '2026-12-17T21:08:09.080569+08:00'}] currentConfigVersion=4
+SUMMARY[freq-analysis]: 6/6 passed

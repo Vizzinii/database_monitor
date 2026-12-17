@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# DEMX Agent 安装脚本（离线包内执行）。
+# 用法：sudo ./install.sh --server-url http://127.0.0.1:18080 --enroll-key <key> [--install-dir /opt/demx-agent]
+# 说明：不需要 root 时可用 --install-dir 指向当前用户可写目录（如 /home/demxdev/demx-agent）。
+set -euo pipefail
+SRC_DIR="$(cd "$(dirname "$0")" && pwd)"
+INSTALL_DIR="/opt/demx-agent"
+SERVER_URL=""
+ENROLL_KEY=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --server-url) SERVER_URL="${2:-}"; shift 2 ;;
+    --enroll-key) ENROLL_KEY="${2:-}"; shift 2 ;;
+    --install-dir) INSTALL_DIR="${2:-}"; shift 2 ;;
+    -h|--help) echo "Usage: $0 --server-url URL --enroll-key KEY [--install-dir DIR]"; exit 0 ;;
+    *) echo "Unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+if [ -z "$SERVER_URL" ] || [ -z "$ENROLL_KEY" ]; then
+  echo "Usage: $0 --server-url URL --enroll-key KEY [--install-dir DIR]" >&2
+  exit 2
+fi
+if [ ! -f "$SRC_DIR/demx-agent.jar" ] || [ ! -f "$SRC_DIR/lib/DmJdbcDriver.jar" ]; then
+  echo "离线包不完整：需要 $SRC_DIR/demx-agent.jar 与 $SRC_DIR/lib/DmJdbcDriver.jar" >&2
+  exit 1
+fi
+mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/conf" "$INSTALL_DIR/data" "$INSTALL_DIR/logs" "$INSTALL_DIR/lib"
+cp -f "$SRC_DIR/demx-agent.jar" "$INSTALL_DIR/demx-agent.jar"
+cp -f "$SRC_DIR/lib/DmJdbcDriver.jar" "$INSTALL_DIR/lib/DmJdbcDriver.jar"
+cp -f "$SRC_DIR/bin/"*.sh "$INSTALL_DIR/bin/"
+chmod 755 "$INSTALL_DIR/bin/"*.sh
+CONF="$INSTALL_DIR/conf/agent.properties"
+if [ ! -f "$CONF" ]; then
+  AGENT_KEY="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  sed -e "s|__ENROLL_KEY__|${ENROLL_KEY}|g" -e "s|__AGENT_KEY__|${AGENT_KEY}|g" \
+      -e "s|^server.url=.*|server.url=${SERVER_URL}|" \
+      "$SRC_DIR/conf/agent.properties.template" > "$CONF"
+  chmod 600 "$CONF"
+  echo "Created $CONF (agent.key generated locally, mode 600)"
+else
+  chmod 600 "$CONF"
+  echo "Kept existing $CONF (agent.key unchanged)"
+fi
+echo "Installed DEMX agent to $INSTALL_DIR"
+echo "Start with: $INSTALL_DIR/bin/start.sh"

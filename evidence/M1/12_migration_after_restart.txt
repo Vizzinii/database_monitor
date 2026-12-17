@@ -1,0 +1,2 @@
+2026-12-17T22:12:50.951+08:00  INFO 416462 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Schema migration check complete: 1 migrations already applied, 0 newly applied
+2026-12-17T22:12:50.957+08:00  INFO 416462 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : DEMX schema tables (excluding OLD_DEMX_*): 14

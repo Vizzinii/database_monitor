@@ -1,0 +1,2 @@
+agent.id=9a827344-6562-4ebc-9ffc-e3b71de714d9
+agent.hostId=1020

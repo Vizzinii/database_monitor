@@ -1,0 +1,198 @@
+{
+  "total": 11,
+  "passed": 11,
+  "failed": 0,
+  "results": [
+    {
+      "name": "shorten gather_db_info_freq to 15s for failure test",
+      "pass": true,
+      "detail": "HTTP 200 {'configVersion': 5, 'scopeType': 'DB', 'scopeId': 1036, 'configKey': 'gather_db_info_freq', 'configValue': 15, 'serverTime': '2026-12-17T21:52:08.968170101+08:00'}"
+    },
+    {
+      "name": "PUT db-instance with wrong password -> 200, response never echoes password",
+      "pass": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "db.info samples turn ERROR for all 5 metrics after wrong password",
+      "pass": true,
+      "detail": "statuses=[('db.license.days_remaining', 'ERROR'), ('db.uptime_seconds', 'ERROR'), ('db.instance.version', 'ERROR'), ('db.instance.mode', 'ERROR'), ('db.instance.open', 'ERROR')]"
+    },
+    {
+      "name": "every ERROR sample has value=null (failure never written as 0)",
+      "pass": true,
+      "detail": "values=[('db.license.days_remaining', None), ('db.uptime_seconds', None), ('db.instance.version', None), ('db.instance.mode', None), ('db.instance.open', None)]"
+    },
+    {
+      "name": "every ERROR sample has a non-empty error text",
+      "pass": true,
+      "detail": "errors=[('db.license.days_remaining', 'DMException: 用户名或密码错误'), ('db.uptime_seconds', 'DMException: 用户名或密码错误'), ('db.instance.version', 'DMException: 用户名或密码错误'), ('db.instance.mode', 'DMException: 用户名或密码错误'), ('db.instance.open', 'DMException: 用户名或密码错误')]"
+    },
+    {
+      "name": "DB instance status=ERROR with lastError after wrong password",
+      "pass": true,
+      "detail": "{'status': 'ERROR', 'version': 'DM Database Server x64 V8', 'lastSuccessAt': '2026-12-17T21:52:26.309642+08:00', 'lastError': 'DMException: 用户名或密码错误'}"
+    },
+    {
+      "name": "COLLECT_HEALTH db.info has lastError and consecutiveFailures>=1; lastSuccessAt not advanced",
+      "pass": true,
+      "detail": "lastSuccessBefore=2026-12-17T21:52:12.21752+08:00 healthLastSuccess=2026-12-17T21:52:12.21752+08:00"
+    },
+    {
+      "name": "PUT db-instance with correct password -> 200, no echo",
+      "pass": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "db.info samples recover to OK after correct password restored",
+      "pass": true,
+      "detail": "statuses=[('db.license.days_remaining', 'OK'), ('db.uptime_seconds', 'OK'), ('db.instance.version', 'OK'), ('db.instance.mode', 'OK'), ('db.instance.open', 'OK')]"
+    },
+    {
+      "name": "DB instance back to ONLINE, lastError cleared, lastSuccessAt advanced",
+      "pass": true,
+      "detail": "{'status': 'ONLINE', 'version': 'DM Database Server x64 V8', 'lastSuccessAt': '2026-12-17T21:53:27.624049+08:00', 'lastError': None}"
+    },
+    {
+      "name": "COLLECT_HEALTH db.info consecutiveFailures reset to 0, lastError null after recovery",
+      "pass": true,
+      "detail": "row=[{'id': 1063, 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'resourceType': 'DB', 'resourceId': 1036, 'family': 'db.info', 'lastSuccessAt': '2026-12-17T21:53:27.624049+08:00', 'lastAttemptAt': '2026-12-17T21:53:27.624049+08:00', 'lastError': None, 'consecutiveFailures': 0, 'delayMs': 5, 'updatedAt': '2026-12-17T21:53:27.630848+08:00'}]"
+    }
+  ],
+  "state": {
+    "frequenciesOriginal": {
+      "gather_db_arch_freq": 60,
+      "gather_db_info_freq": 60,
+      "gather_db_stat_freq": 30,
+      "gather_db_tablespace_freq": 600
+    },
+    "dbBefore": {
+      "status": "ONLINE",
+      "version": "DM Database Server x64 V8",
+      "lastSuccessAt": "2026-12-17T21:51:57.114311+08:00",
+      "lastError": null
+    },
+    "configVersionAfterPasswordChange": true,
+    "errorLatest": {
+      "db.license.days_remaining": {
+        "status": "ERROR",
+        "value": null,
+        "valueText": null,
+        "error": "DMException: 用户名或密码错误",
+        "collectedAt": "2026-12-17T21:52:28.331524+08:00",
+        "batchId": "3da66080-2454-4bcd-a3da-49ca40282b41"
+      },
+      "db.uptime_seconds": {
+        "status": "ERROR",
+        "value": null,
+        "valueText": null,
+        "error": "DMException: 用户名或密码错误",
+        "collectedAt": "2026-12-17T21:52:28.331524+08:00",
+        "batchId": "3da66080-2454-4bcd-a3da-49ca40282b41"
+      },
+      "db.instance.version": {
+        "status": "ERROR",
+        "value": null,
+        "valueText": null,
+        "error": "DMException: 用户名或密码错误",
+        "collectedAt": "2026-12-17T21:52:28.331524+08:00",
+        "batchId": "3da66080-2454-4bcd-a3da-49ca40282b41"
+      },
+      "db.instance.mode": {
+        "status": "ERROR",
+        "value": null,
+        "valueText": null,
+        "error": "DMException: 用户名或密码错误",
+        "collectedAt": "2026-12-17T21:52:28.331524+08:00",
+        "batchId": "3da66080-2454-4bcd-a3da-49ca40282b41"
+      },
+      "db.instance.open": {
+        "status": "ERROR",
+        "value": null,
+        "valueText": null,
+        "error": "DMException: 用户名或密码错误",
+        "collectedAt": "2026-12-17T21:52:28.331524+08:00",
+        "batchId": "3da66080-2454-4bcd-a3da-49ca40282b41"
+      }
+    },
+    "dbAfterWrongPassword": {
+      "status": "ERROR",
+      "version": "DM Database Server x64 V8",
+      "lastSuccessAt": "2026-12-17T21:52:26.309642+08:00",
+      "lastError": "DMException: 用户名或密码错误"
+    },
+    "healthAfterWrongPassword": [
+      {
+        "id": 1063,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.info",
+        "lastSuccessAt": "2026-12-17T21:52:12.21752+08:00",
+        "lastAttemptAt": "2026-12-17T21:52:28.331524+08:00",
+        "lastError": "DMException: 用户名或密码错误",
+        "consecutiveFailures": 1,
+        "delayMs": 2,
+        "updatedAt": "2026-12-17T21:52:28.338394+08:00"
+      }
+    ],
+    "recoveredLatest": {
+      "db.license.days_remaining": {
+        "status": "OK",
+        "value": 12.0,
+        "valueText": null,
+        "collectedAt": "2026-12-17T21:53:27.624049+08:00",
+        "batchId": "66f817d6-b6a6-4059-b0d6-d1d8cc15c249"
+      },
+      "db.uptime_seconds": {
+        "status": "OK",
+        "value": 181324.0,
+        "valueText": null,
+        "collectedAt": "2026-12-17T21:53:27.624049+08:00",
+        "batchId": "66f817d6-b6a6-4059-b0d6-d1d8cc15c249"
+      },
+      "db.instance.version": {
+        "status": "OK",
+        "value": null,
+        "valueText": "DM Database Server x64 V8",
+        "collectedAt": "2026-12-17T21:53:27.624049+08:00",
+        "batchId": "66f817d6-b6a6-4059-b0d6-d1d8cc15c249"
+      },
+      "db.instance.mode": {
+        "status": "OK",
+        "value": null,
+        "valueText": "NORMAL",
+        "collectedAt": "2026-12-17T21:53:27.624049+08:00",
+        "batchId": "66f817d6-b6a6-4059-b0d6-d1d8cc15c249"
+      },
+      "db.instance.open": {
+        "status": "OK",
+        "value": 1.0,
+        "valueText": "OPEN",
+        "collectedAt": "2026-12-17T21:53:27.624049+08:00",
+        "batchId": "66f817d6-b6a6-4059-b0d6-d1d8cc15c249"
+      }
+    },
+    "dbAfterRecovery": {
+      "status": "ONLINE",
+      "version": "DM Database Server x64 V8",
+      "lastSuccessAt": "2026-12-17T21:53:27.624049+08:00",
+      "lastError": null
+    },
+    "healthAfterRecovery": [
+      {
+        "id": 1063,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.info",
+        "lastSuccessAt": "2026-12-17T21:53:27.624049+08:00",
+        "lastAttemptAt": "2026-12-17T21:53:27.624049+08:00",
+        "lastError": null,
+        "consecutiveFailures": 0,
+        "delayMs": 5,
+        "updatedAt": "2026-12-17T21:53:27.630848+08:00"
+      }
+    ]
+  }
+}

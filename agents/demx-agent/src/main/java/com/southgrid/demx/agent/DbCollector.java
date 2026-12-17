@@ -1,0 +1,397 @@
+package com.southgrid.demx.agent;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 数据库（DM8 EXAMDB）指标采集：JDBC 直连目标库，口径见 docs/metrics/metric-dictionary.md。
+ * 失败时由调用方为指标族内每个指标生成 ERROR（value=null），绝不写 0；TPS/QPS 无基线或计数器回退时为 NO_DATA。
+ */
+public class DbCollector {
+    public record DbTarget(long dbInstanceId, String host, int port, String username, String password,
+                           String instanceName, String connectParams, Map<String, Integer> frequencies) {
+        public String jdbcUrl() {
+            String params = connectParams == null ? "" : connectParams.trim();
+            if (!params.isEmpty() && !params.startsWith("?")) {
+                params = "?" + params;
+            }
+            return "jdbc:dm://" + host + ":" + port + params;
+        }
+    }
+
+    private static final class Baseline {
+        long selectStat;
+        long commitStat;
+        long rollbackStat;
+        long nanos;
+    }
+
+    private final Map<String, Baseline> baselines = new ConcurrentHashMap<>();
+    private final int queryTimeoutSec;
+
+    static {
+        try {
+            Class.forName("dm.jdbc.driver.DmDriver");
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("缺少 DM8 JDBC 驱动（lib/DmJdbcDriver.jar 是否在 classpath？）");
+        }
+    }
+
+    public DbCollector() {
+        this(5);
+    }
+
+    public DbCollector(int queryTimeoutSec) {
+        this.queryTimeoutSec = queryTimeoutSec;
+    }
+
+    public List<AgentSample> collect(String family, DbTarget target) throws Exception {
+        switch (family) {
+            case "db.info":
+                return collectInfo(target);
+            case "db.stat":
+                return collectStat(target);
+            case "db.tablespace":
+                return collectTablespace(target);
+            case "db.arch":
+                return collectArch(target);
+            default:
+                throw new IllegalArgumentException("未知指标族: " + family);
+        }
+    }
+
+    private Connection connect(DbTarget t) throws SQLException {
+        DriverManager.setLoginTimeout(5);
+        return DriverManager.getConnection(t.jdbcUrl(), t.username(), t.password());
+    }
+
+    private Statement statement(Connection c) throws SQLException {
+        Statement st = c.createStatement();
+        st.setQueryTimeout(queryTimeoutSec);
+        return st;
+    }
+
+    // ------------------------------------------------------------------ db.info
+
+    private List<AgentSample> collectInfo(DbTarget t) throws SQLException {
+        String fam = "db.info";
+        long id = t.dbInstanceId();
+        String instanceName;
+        String status;
+        String mode;
+        String version;
+        LocalDateTime startTime;
+        try (Connection c = connect(t); Statement st = statement(c)) {
+            try (ResultSet rs = st.executeQuery(
+                "SELECT INSTANCE_NAME, STATUS$, MODE$, SVR_VERSION, START_TIME FROM V$INSTANCE")) {
+                if (!rs.next()) {
+                    throw new SQLException("V$INSTANCE 无返回行");
+                }
+                instanceName = rs.getString("INSTANCE_NAME");
+                status = rs.getString("STATUS$");
+                mode = rs.getString("MODE$");
+                version = rs.getString("SVR_VERSION");
+                Timestamp ts = rs.getTimestamp("START_TIME");
+                startTime = ts == null ? null : ts.toLocalDateTime();
+            }
+            LocalDate expiry = null;
+            try (ResultSet rs = st.executeQuery("SELECT EXPIRED_DATE FROM V$LICENSE")) {
+                if (rs.next()) {
+                    Timestamp ts = rs.getTimestamp(1);
+                    if (ts != null) {
+                        expiry = ts.toLocalDateTime().toLocalDate();
+                    }
+                }
+            }
+            List<AgentSample> out = new ArrayList<>();
+            boolean open = "OPEN".equalsIgnoreCase(status == null ? "" : status.trim());
+            out.add(AgentSample.okBoth(fam, "DB", id, "db.instance.open", open ? 1.0 : 0.0, status, "bool"));
+            out.add(AgentSample.okText(fam, "DB", id, "db.instance.mode", mode, ""));
+            out.add(AgentSample.okText(fam, "DB", id, "db.instance.version", version, ""));
+            if (startTime == null) {
+                out.add(AgentSample.noData(fam, "DB", id, "db.uptime_seconds", "s", "V$INSTANCE.START_TIME 为空"));
+            } else {
+                long sec = Math.max(0L, Duration.between(startTime, LocalDateTime.now()).toSeconds());
+                out.add(AgentSample.ok(fam, "DB", id, "db.uptime_seconds", sec, "s"));
+            }
+            if (expiry == null) {
+                out.add(AgentSample.noData(fam, "DB", id, "db.license.days_remaining", "day", "V$LICENSE.EXPIRED_DATE 为空"));
+            } else {
+                long days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), expiry);
+                out.add(AgentSample.ok(fam, "DB", id, "db.license.days_remaining", days, "day"));
+            }
+            return out;
+        }
+    }
+
+    // ------------------------------------------------------------------ db.stat
+
+    private List<AgentSample> collectStat(DbTarget t) throws SQLException {
+        String fam = "db.stat";
+        long id = t.dbInstanceId();
+        long total;
+        long active;
+        long locks;
+        long waits;
+        Map<String, Long> sysstat = new LinkedHashMap<>();
+        long nowNanos = System.nanoTime();
+        try (Connection c = connect(t); Statement st = statement(c)) {
+            total = 0;
+            active = 0;
+            try (ResultSet rs = st.executeQuery("SELECT STATE, COUNT(*) CNT FROM V$SESSIONS GROUP BY STATE")) {
+                while (rs.next()) {
+                    long cnt = rs.getLong("CNT");
+                    total += cnt;
+                    if ("ACTIVE".equalsIgnoreCase(rs.getString("STATE"))) {
+                        active += cnt;
+                    }
+                }
+            }
+            locks = scalarLong(st, "SELECT COUNT(*) FROM V$LOCK");
+            waits = scalarLong(st, "SELECT COUNT(*) FROM V$TRXWAIT");
+            try (ResultSet rs = st.executeQuery("SELECT NAME, STAT_VAL FROM V$SYSSTAT WHERE NAME IN "
+                + "('select statements','transaction commit count','transaction rollback count')")) {
+                while (rs.next()) {
+                    sysstat.put(rs.getString("NAME"), rs.getLong("STAT_VAL"));
+                }
+            }
+        }
+        long selectStat = sysstat.getOrDefault("select statements", 0L);
+        long commitStat = sysstat.getOrDefault("transaction commit count", 0L);
+        long rollbackStat = sysstat.getOrDefault("transaction rollback count", 0L);
+
+        String key = t.dbInstanceId() + "|" + t.host() + "|" + t.port() + "|" + t.username();
+        Baseline prev = baselines.get(key);
+        String rateReason = null;
+        double tps = 0;
+        double qps = 0;
+        boolean rateOk = false;
+        if (prev == null) {
+            rateReason = "首次采集，暂无速率基线";
+        } else {
+            long elapsedMs = (nowNanos - prev.nanos) / 1_000_000L;
+            long dSelect = selectStat - prev.selectStat;
+            long dCommit = commitStat - prev.commitStat;
+            long dRollback = rollbackStat - prev.rollbackStat;
+            if (elapsedMs < 100) {
+                rateReason = "两次采集间隔过短，不计算速率";
+            } else if (dSelect < 0 || dCommit < 0 || dRollback < 0) {
+                rateReason = "计数器回退（实例可能重启），本次不计算速率";
+            } else {
+                tps = (dCommit + dRollback) * 1000.0 / elapsedMs;
+                qps = dSelect * 1000.0 / elapsedMs;
+                rateOk = true;
+            }
+        }
+        Baseline nb = new Baseline();
+        nb.selectStat = selectStat;
+        nb.commitStat = commitStat;
+        nb.rollbackStat = rollbackStat;
+        nb.nanos = nowNanos;
+        baselines.put(key, nb);
+
+        List<AgentSample> out = new ArrayList<>();
+        out.add(AgentSample.ok(fam, "DB", id, "db.sessions.total", total, "count"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.sessions.active", active, "count"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.locks.total", locks, "count"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.trx.wait_count", waits, "count"));
+        if (rateOk) {
+            out.add(AgentSample.ok(fam, "DB", id, "db.tps", HostCollector.round2(tps), "/s"));
+            out.add(AgentSample.ok(fam, "DB", id, "db.qps", HostCollector.round2(qps), "/s"));
+        } else {
+            out.add(AgentSample.noData(fam, "DB", id, "db.tps", "/s", rateReason));
+            out.add(AgentSample.noData(fam, "DB", id, "db.qps", "/s", rateReason));
+        }
+        return out;
+    }
+
+    private long scalarLong(Statement st, String sql) throws SQLException {
+        try (ResultSet rs = st.executeQuery(sql)) {
+            return rs.next() ? rs.getLong(1) : 0L;
+        }
+    }
+
+    // ------------------------------------------------------------------ db.tablespace
+
+    private List<AgentSample> collectTablespace(DbTarget t) throws SQLException {
+        String fam = "db.tablespace";
+        long id = t.dbInstanceId();
+        Map<String, Integer> types = new LinkedHashMap<>();
+        Map<String, Double> totals = new LinkedHashMap<>();
+        Map<String, Double> frees = new LinkedHashMap<>();
+        try (Connection c = connect(t); Statement st = statement(c)) {
+            try (ResultSet rs = st.executeQuery("SELECT NAME, TYPE$ FROM V$TABLESPACE")) {
+                while (rs.next()) {
+                    types.put(rs.getString("NAME"), rs.getInt("TYPE$"));
+                }
+            }
+            try (ResultSet rs = st.executeQuery(
+                "SELECT TABLESPACE_NAME, SUM(BYTES)/1024/1024 MB FROM DBA_DATA_FILES GROUP BY TABLESPACE_NAME")) {
+                while (rs.next()) {
+                    totals.put(rs.getString("TABLESPACE_NAME"), rs.getDouble("MB"));
+                }
+            }
+            try (ResultSet rs = st.executeQuery(
+                "SELECT TABLESPACE_NAME, SUM(BYTES)/1024/1024 MB FROM DBA_FREE_SPACE GROUP BY TABLESPACE_NAME")) {
+                while (rs.next()) {
+                    frees.put(rs.getString("TABLESPACE_NAME"), rs.getDouble("MB"));
+                }
+            }
+        }
+        double sumTotal = 0;
+        double sumFree = 0;
+        double sumUsed = 0;
+        double maxUsage = 0;
+        int count = 0;
+        StringBuilder summary = new StringBuilder();
+        for (Map.Entry<String, Integer> e : types.entrySet()) {
+            String name = e.getKey();
+            if (e.getValue() != null && e.getValue() == 2) {
+                continue; // TEMP 不计入使用率
+            }
+            double total = totals.getOrDefault(name, 0.0);
+            if (total <= 0) {
+                continue;
+            }
+            double free = frees.getOrDefault(name, 0.0);
+            double used = Math.max(0.0, total - free);
+            double pct = HostCollector.clampPercent(used * 100.0 / total);
+            count++;
+            sumTotal += total;
+            sumFree += free;
+            sumUsed += used;
+            maxUsage = Math.max(maxUsage, pct);
+            if (summary.length() > 0) {
+                summary.append(", ");
+            }
+            summary.append(name).append(' ').append(HostCollector.round2(pct)).append('%');
+        }
+        List<AgentSample> out = new ArrayList<>();
+        if (count == 0) {
+            String reason = "没有可用的非临时表空间数据";
+            for (String m : Metrics.metricsOf(fam)) {
+                out.add(AgentSample.noData(fam, "DB", id, m, unitOf(m), reason));
+            }
+            return out;
+        }
+        double overall = HostCollector.clampPercent(sumUsed * 100.0 / sumTotal);
+        String text = summary.length() > 480 ? summary.substring(0, 480) : summary.toString();
+        out.add(AgentSample.okBoth(fam, "DB", id, "db.tablespace.usage_percent", HostCollector.round2(overall), text, "%"));
+        out.add(AgentSample.okBoth(fam, "DB", id, "db.tablespace.max_usage_percent", HostCollector.round2(maxUsage), text, "%"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.tablespace.total_mb", HostCollector.round2(sumTotal), "MB"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.tablespace.used_mb", HostCollector.round2(sumUsed), "MB"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.tablespace.free_mb", HostCollector.round2(sumFree), "MB"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.tablespace.count", count, "count"));
+        return out;
+    }
+
+    private static String unitOf(String metric) {
+        switch (metric) {
+            case "db.tablespace.usage_percent":
+            case "db.tablespace.max_usage_percent":
+                return "%";
+            case "db.tablespace.total_mb":
+            case "db.tablespace.used_mb":
+            case "db.tablespace.free_mb":
+                return "MB";
+            case "db.tablespace.count":
+                return "count";
+            default:
+                return "";
+        }
+    }
+
+    // ------------------------------------------------------------------ db.arch
+
+    private List<AgentSample> collectArch(DbTarget t) throws SQLException {
+        String fam = "db.arch";
+        long id = t.dbInstanceId();
+        String archMode;
+        long archived;
+        try (Connection c = connect(t); Statement st = statement(c)) {
+            try (ResultSet rs = st.executeQuery("SELECT ARCH_MODE FROM V$DATABASE")) {
+                if (!rs.next()) {
+                    throw new SQLException("V$DATABASE 无返回行");
+                }
+                archMode = rs.getString("ARCH_MODE");
+            }
+            archived = scalarLong(st, "SELECT COUNT(*) FROM V$ARCHIVED_LOG");
+        }
+        boolean enabled = "Y".equalsIgnoreCase(archMode == null ? "" : archMode.trim());
+        List<AgentSample> out = new ArrayList<>();
+        out.add(AgentSample.okText(fam, "DB", id, "db.archive.mode", archMode, ""));
+        out.add(AgentSample.ok(fam, "DB", id, "db.archive.enabled", enabled ? 1.0 : 0.0, "bool"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.archived_log.count", archived, "count"));
+        return out;
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    public void retainBaselines(Set<Long> validDbInstanceIds) {
+        Set<String> prefix = new LinkedHashSet<>();
+        for (Long id : validDbInstanceIds) {
+            prefix.add(id + "|");
+        }
+        baselines.keySet().removeIf(k -> {
+            for (String p : prefix) {
+                if (k.startsWith(p)) {
+                    return false;
+                }
+            }
+            return true;
+        });
+    }
+
+    public static String describe(Throwable t) {
+        StringBuilder sb = new StringBuilder();
+        Set<String> seen = new LinkedHashSet<>();
+        Throwable cur = t;
+        int depth = 0;
+        while (cur != null && depth < 5) {
+            String msg = cur.getMessage();
+            if (msg != null && !msg.isBlank()) {
+                String s = cur.getClass().getSimpleName() + ": " + msg.trim().replaceAll("\\s+", " ");
+                if (seen.add(s)) {
+                    if (sb.length() > 0) {
+                        sb.append(" | ");
+                    }
+                    sb.append(s);
+                }
+            }
+            cur = cur.getCause();
+            depth++;
+        }
+        if (sb.length() == 0) {
+            sb.append(t.getClass().getSimpleName());
+        }
+        return sb.length() > 800 ? sb.substring(0, 800) : sb.toString();
+    }
+
+    public static Connection openTestConnection(String host, int port, String username, String password,
+                                                String connectParams) throws SQLException {
+        try {
+            Class.forName("dm.jdbc.driver.DmDriver");
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("缺少 DM8 JDBC 驱动");
+        }
+        String params = connectParams == null ? "" : connectParams.trim();
+        if (!params.isEmpty() && !params.startsWith("?")) {
+            params = "?" + params;
+        }
+        return DriverManager.getConnection("jdbc:dm://" + host + ":" + port + params, username, password);
+    }
+}

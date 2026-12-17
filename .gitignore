@@ -1,0 +1,19 @@
+# build outputs
+target/
+node_modules/
+dist/
+*.class
+*.log
+
+# local runtime / secrets (never commit)
+**/conf/agent.properties
+**/server.env
+**/data/state.properties
+*.jar
+!libs/DmJdbcDriver.jar
+
+# editor / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

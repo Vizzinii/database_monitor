@@ -1,0 +1,42 @@
+{
+  "mode": "probe-offline",
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "results": [
+    {
+      "name": "offline agent (heartbeat > 180s) -> AGENT_OFFLINE returned immediately (no 12s wait)",
+      "pass": true,
+      "detail": "elapsed=0.0s {'probeId': '0d91d61d-d06d-4e27-b076-73ffd320c63d', 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'dbInstanceId': None, 'host': '127.0.0.1', 'port': 5238, 'username': 'SYSDBA', 'status': 'AGENT_OFFLINE', 'success': False, 'message': 'Agent 最后一次心跳距今 300s，超过 mf_invalid_time=180s，视为离线', 'latencyMs': None, 'waitMs': 12000, 'finishedAt': '2026-12-17T21:47:38.007589+08:00', 'serverTime': '2026-12-17T21:47:38.009406651+08:00'}"
+    },
+    {
+      "name": "fresh heartbeat -> 200 (agent back ONLINE)",
+      "pass": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "GET /api/agents shows ONLINE after recovery",
+      "pass": true,
+      "detail": "ONLINE"
+    }
+  ],
+  "state": {
+    "probe": {
+      "probeId": "0d91d61d-d06d-4e27-b076-73ffd320c63d",
+      "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+      "dbInstanceId": null,
+      "host": "127.0.0.1",
+      "port": 5238,
+      "username": "SYSDBA",
+      "status": "AGENT_OFFLINE",
+      "success": false,
+      "message": "Agent 最后一次心跳距今 300s，超过 mf_invalid_time=180s，视为离线",
+      "latencyMs": null,
+      "waitMs": 12000,
+      "finishedAt": "2026-12-17T21:47:38.007589+08:00",
+      "serverTime": "2026-12-17T21:47:38.009406651+08:00"
+    },
+    "elapsedSec": 0.0
+  },
+  "finishedAt": "2026-12-17T21:47:38.014+08:00"
+}

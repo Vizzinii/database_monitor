@@ -1,0 +1,35 @@
+PASS HOST metric OK: host.cpu.usage_percent :: value=1.0 % collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.memory.usage_percent :: value=51.47 % collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.swap.usage_percent :: value=21.54 % collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.disk.usage_percent :: value=47.28 % collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.load.1m :: value=0.29 count collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.load.5m :: value=0.25 count collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.load.15m :: value=0.13 count collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.net.rx_kbps :: value=0.0 kbit/s collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.net.tx_kbps :: value=0.0 kbit/s collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.disk.read_kbps :: value=0.0 KB/s collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.disk.write_kbps :: value=0.0 KB/s collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS HOST metric OK: host.uptime_seconds :: value=144165.05 s collectedAt=2026-12-17T21:07:22.20637+08:00
+PASS DB metric OK: db.instance.open :: value=1.0 valueText=OPEN bool collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.instance.mode :: value=None valueText=NORMAL None collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.instance.version :: value=None valueText=DM Database Server x64 V8 None collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.uptime_seconds :: value=178589.0 valueText=None s collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.license.days_remaining :: value=12.0 valueText=None day collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.sessions.total :: value=2.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.sessions.active :: value=2.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.tps :: value=0.25 valueText=None /s collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.qps :: value=0.18 valueText=None /s collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.locks.total :: value=11.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.trx.wait_count :: value=0.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.tablespace.usage_percent :: value=35.44 valueText=SYSTEM 85.55%, ROLL 32.81%, MAIN 25.39%, EXDATA 12.89%, EXIDX 50.78% % collectedAt=2026-12-17T21:06:51.957947+08:00
+PASS DB metric OK: db.tablespace.max_usage_percent :: value=85.55 valueText=SYSTEM 85.55%, ROLL 32.81%, MAIN 25.39%, EXDATA 12.89%, EXIDX 50.78% % collectedAt=2026-12-17T21:06:51.957947+08:00
+PASS DB metric OK: db.tablespace.total_mb :: value=704.0 valueText=None MB collectedAt=2026-12-17T21:06:51.957947+08:00
+PASS DB metric OK: db.tablespace.used_mb :: value=249.5 valueText=None MB collectedAt=2026-12-17T21:06:51.957947+08:00
+PASS DB metric OK: db.tablespace.free_mb :: value=454.5 valueText=None MB collectedAt=2026-12-17T21:06:51.957947+08:00
+PASS DB metric OK: db.tablespace.count :: value=5.0 valueText=None count collectedAt=2026-12-17T21:06:51.957947+08:00
+PASS DB metric OK: db.archive.mode :: value=None valueText=N None collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.archive.enabled :: value=0.0 valueText=None bool collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS DB metric OK: db.archived_log.count :: value=0.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00
+PASS no ERROR samples for healthy host/EXAMDB :: hostErrors=0 dbErrors=0 sampleErr=[]
+PASS DB instance status became ONLINE with version and lastSuccessAt (from real samples) :: {'status': 'ONLINE', 'version': 'DM Database Server x64 V8', 'lastSuccessAt': '2026-12-17T21:07:52.446051+08:00', 'lastError': None}
+SUMMARY[wait-samples]: 34/34 passed

@@ -1,0 +1,316 @@
+{
+  "mode": "wait-samples",
+  "total": 34,
+  "passed": 34,
+  "failed": 0,
+  "results": [
+    {
+      "name": "HOST metric OK: host.cpu.usage_percent",
+      "pass": true,
+      "detail": "value=1.0 % collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.memory.usage_percent",
+      "pass": true,
+      "detail": "value=51.47 % collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.swap.usage_percent",
+      "pass": true,
+      "detail": "value=21.54 % collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.disk.usage_percent",
+      "pass": true,
+      "detail": "value=47.28 % collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.load.1m",
+      "pass": true,
+      "detail": "value=0.29 count collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.load.5m",
+      "pass": true,
+      "detail": "value=0.25 count collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.load.15m",
+      "pass": true,
+      "detail": "value=0.13 count collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.net.rx_kbps",
+      "pass": true,
+      "detail": "value=0.0 kbit/s collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.net.tx_kbps",
+      "pass": true,
+      "detail": "value=0.0 kbit/s collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.disk.read_kbps",
+      "pass": true,
+      "detail": "value=0.0 KB/s collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.disk.write_kbps",
+      "pass": true,
+      "detail": "value=0.0 KB/s collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "HOST metric OK: host.uptime_seconds",
+      "pass": true,
+      "detail": "value=144165.05 s collectedAt=2026-12-17T21:07:22.20637+08:00"
+    },
+    {
+      "name": "DB metric OK: db.instance.open",
+      "pass": true,
+      "detail": "value=1.0 valueText=OPEN bool collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.instance.mode",
+      "pass": true,
+      "detail": "value=None valueText=NORMAL None collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.instance.version",
+      "pass": true,
+      "detail": "value=None valueText=DM Database Server x64 V8 None collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.uptime_seconds",
+      "pass": true,
+      "detail": "value=178589.0 valueText=None s collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.license.days_remaining",
+      "pass": true,
+      "detail": "value=12.0 valueText=None day collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.sessions.total",
+      "pass": true,
+      "detail": "value=2.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.sessions.active",
+      "pass": true,
+      "detail": "value=2.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.tps",
+      "pass": true,
+      "detail": "value=0.25 valueText=None /s collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.qps",
+      "pass": true,
+      "detail": "value=0.18 valueText=None /s collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.locks.total",
+      "pass": true,
+      "detail": "value=11.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.trx.wait_count",
+      "pass": true,
+      "detail": "value=0.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.tablespace.usage_percent",
+      "pass": true,
+      "detail": "value=35.44 valueText=SYSTEM 85.55%, ROLL 32.81%, MAIN 25.39%, EXDATA 12.89%, EXIDX 50.78% % collectedAt=2026-12-17T21:06:51.957947+08:00"
+    },
+    {
+      "name": "DB metric OK: db.tablespace.max_usage_percent",
+      "pass": true,
+      "detail": "value=85.55 valueText=SYSTEM 85.55%, ROLL 32.81%, MAIN 25.39%, EXDATA 12.89%, EXIDX 50.78% % collectedAt=2026-12-17T21:06:51.957947+08:00"
+    },
+    {
+      "name": "DB metric OK: db.tablespace.total_mb",
+      "pass": true,
+      "detail": "value=704.0 valueText=None MB collectedAt=2026-12-17T21:06:51.957947+08:00"
+    },
+    {
+      "name": "DB metric OK: db.tablespace.used_mb",
+      "pass": true,
+      "detail": "value=249.5 valueText=None MB collectedAt=2026-12-17T21:06:51.957947+08:00"
+    },
+    {
+      "name": "DB metric OK: db.tablespace.free_mb",
+      "pass": true,
+      "detail": "value=454.5 valueText=None MB collectedAt=2026-12-17T21:06:51.957947+08:00"
+    },
+    {
+      "name": "DB metric OK: db.tablespace.count",
+      "pass": true,
+      "detail": "value=5.0 valueText=None count collectedAt=2026-12-17T21:06:51.957947+08:00"
+    },
+    {
+      "name": "DB metric OK: db.archive.mode",
+      "pass": true,
+      "detail": "value=None valueText=N None collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.archive.enabled",
+      "pass": true,
+      "detail": "value=0.0 valueText=None bool collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "DB metric OK: db.archived_log.count",
+      "pass": true,
+      "detail": "value=0.0 valueText=None count collectedAt=2026-12-17T21:07:52.446051+08:00"
+    },
+    {
+      "name": "no ERROR samples for healthy host/EXAMDB",
+      "pass": true,
+      "detail": "hostErrors=0 dbErrors=0 sampleErr=[]"
+    },
+    {
+      "name": "DB instance status became ONLINE with version and lastSuccessAt (from real samples)",
+      "pass": true,
+      "detail": "{'status': 'ONLINE', 'version': 'DM Database Server x64 V8', 'lastSuccessAt': '2026-12-17T21:07:52.446051+08:00', 'lastError': None}"
+    }
+  ],
+  "state": {
+    "hostSamples": {
+      "host.cpu.usage_percent": 1.0,
+      "host.memory.usage_percent": 51.47,
+      "host.swap.usage_percent": 21.54,
+      "host.disk.usage_percent": 47.28,
+      "host.load.1m": 0.29,
+      "host.load.5m": 0.25,
+      "host.load.15m": 0.13,
+      "host.net.rx_kbps": 0.0,
+      "host.net.tx_kbps": 0.0,
+      "host.disk.read_kbps": 0.0,
+      "host.disk.write_kbps": 0.0,
+      "host.uptime_seconds": 144165.05
+    },
+    "dbSamples": {
+      "db.instance.open": 1.0,
+      "db.instance.mode": null,
+      "db.instance.version": null,
+      "db.uptime_seconds": 178589.0,
+      "db.license.days_remaining": 12.0,
+      "db.sessions.total": 2.0,
+      "db.sessions.active": 2.0,
+      "db.tps": 0.25,
+      "db.qps": 0.18,
+      "db.locks.total": 11.0,
+      "db.trx.wait_count": 0.0,
+      "db.tablespace.usage_percent": 35.44,
+      "db.tablespace.max_usage_percent": 85.55,
+      "db.tablespace.total_mb": 704.0,
+      "db.tablespace.used_mb": 249.5,
+      "db.tablespace.free_mb": 454.5,
+      "db.tablespace.count": 5.0,
+      "db.archive.mode": null,
+      "db.archive.enabled": 0.0,
+      "db.archived_log.count": 0.0
+    },
+    "dbSampleTimes": [
+      "2026-12-17T21:06:51.957947+08:00",
+      "2026-12-17T21:07:52.446051+08:00"
+    ],
+    "dbSampleTimeMetric": {
+      "db.instance.open": "2026-12-17T21:07:52.446051+08:00",
+      "db.instance.mode": "2026-12-17T21:07:52.446051+08:00",
+      "db.instance.version": "2026-12-17T21:07:52.446051+08:00",
+      "db.uptime_seconds": "2026-12-17T21:07:52.446051+08:00",
+      "db.license.days_remaining": "2026-12-17T21:07:52.446051+08:00",
+      "db.sessions.total": "2026-12-17T21:07:52.446051+08:00",
+      "db.sessions.active": "2026-12-17T21:07:52.446051+08:00",
+      "db.tps": "2026-12-17T21:07:52.446051+08:00",
+      "db.qps": "2026-12-17T21:07:52.446051+08:00",
+      "db.locks.total": "2026-12-17T21:07:52.446051+08:00",
+      "db.trx.wait_count": "2026-12-17T21:07:52.446051+08:00",
+      "db.tablespace.usage_percent": "2026-12-17T21:06:51.957947+08:00",
+      "db.tablespace.max_usage_percent": "2026-12-17T21:06:51.957947+08:00",
+      "db.tablespace.total_mb": "2026-12-17T21:06:51.957947+08:00",
+      "db.tablespace.used_mb": "2026-12-17T21:06:51.957947+08:00",
+      "db.tablespace.free_mb": "2026-12-17T21:06:51.957947+08:00",
+      "db.tablespace.count": "2026-12-17T21:06:51.957947+08:00",
+      "db.archive.mode": "2026-12-17T21:07:52.446051+08:00",
+      "db.archive.enabled": "2026-12-17T21:07:52.446051+08:00",
+      "db.archived_log.count": "2026-12-17T21:07:52.446051+08:00"
+    },
+    "health": [
+      {
+        "id": 1066,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.arch",
+        "lastSuccessAt": "2026-12-17T21:07:52.446051+08:00",
+        "lastAttemptAt": "2026-12-17T21:07:52.446051+08:00",
+        "lastError": null,
+        "consecutiveFailures": 0,
+        "delayMs": 4,
+        "updatedAt": "2026-12-17T21:07:52.457935+08:00"
+      },
+      {
+        "id": 1063,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.info",
+        "lastSuccessAt": "2026-12-17T21:07:52.446051+08:00",
+        "lastAttemptAt": "2026-12-17T21:07:52.446051+08:00",
+        "lastError": null,
+        "consecutiveFailures": 0,
+        "delayMs": 4,
+        "updatedAt": "2026-12-17T21:07:52.457151+08:00"
+      },
+      {
+        "id": 1064,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.stat",
+        "lastSuccessAt": "2026-12-17T21:07:52.446051+08:00",
+        "lastAttemptAt": "2026-12-17T21:07:52.446051+08:00",
+        "lastError": null,
+        "consecutiveFailures": 0,
+        "delayMs": 4,
+        "updatedAt": "2026-12-17T21:07:52.457552+08:00"
+      },
+      {
+        "id": 1065,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.tablespace",
+        "lastSuccessAt": "2026-12-17T21:06:51.957947+08:00",
+        "lastAttemptAt": "2026-12-17T21:06:51.957947+08:00",
+        "lastError": null,
+        "consecutiveFailures": 0,
+        "delayMs": 4,
+        "updatedAt": "2026-12-17T21:06:51.975149+08:00"
+      },
+      {
+        "id": 1035,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "resourceType": "HOST",
+        "resourceId": 1020,
+        "family": "host.stat",
+        "lastSuccessAt": "2026-12-17T21:07:22.20637+08:00",
+        "lastAttemptAt": "2026-12-17T21:07:22.20637+08:00",
+        "lastError": null,
+        "consecutiveFailures": 0,
+        "delayMs": 4,
+        "updatedAt": "2026-12-17T21:07:22.224951+08:00"
+      }
+    ],
+    "dbAfter": {
+      "status": "ONLINE",
+      "version": "DM Database Server x64 V8",
+      "lastSuccessAt": "2026-12-17T21:07:52.446051+08:00",
+      "lastError": null
+    }
+  },
+  "finishedAt": "2026-12-17T21:07:52.848+08:00"
+}

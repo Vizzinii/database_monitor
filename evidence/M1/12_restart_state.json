@@ -1,0 +1,108 @@
+{
+  "oldSampleId": 2350,
+  "oldSampleBatchId": "1ccc8448-962f-480f-a1e4-7ec718ae5e16",
+  "oldBatchSampleCount": 12,
+  "oldBatchSampleIds": [
+    2355,
+    2354,
+    2353,
+    2352,
+    2351,
+    2350,
+    2349,
+    2348,
+    2347,
+    2346,
+    2345,
+    2344
+  ],
+  "agentIds": [
+    "9a827344-6562-4ebc-9ffc-e3b71de714d9"
+  ],
+  "agentStatus": "ONLINE",
+  "agentKeyMasked": "8bc1****e9d4",
+  "hostIds": [
+    1020
+  ],
+  "hostStatus": "ONLINE",
+  "dbIds": [
+    1036
+  ],
+  "dbStatus": "ONLINE",
+  "dbVersion": "DM Database Server x64 V8",
+  "dbHasPassword": true,
+  "dbFrequencies": {
+    "gather_db_arch_freq": 60,
+    "gather_db_info_freq": 60,
+    "gather_db_stat_freq": 30,
+    "gather_db_tablespace_freq": 600
+  },
+  "configVersion": 8,
+  "collectConfig": [
+    [
+      "gather_db_arch_freq",
+      60,
+      3
+    ],
+    [
+      "gather_db_info_freq",
+      60,
+      8
+    ],
+    [
+      "gather_db_stat_freq",
+      30,
+      4
+    ],
+    [
+      "gather_db_tablespace_freq",
+      600,
+      3
+    ]
+  ],
+  "sampleCount": 1000,
+  "firstSampleId": 2350,
+  "lastSampleAt": "2026-12-17T22:12:34.93557+08:00",
+  "batchCount": 242,
+  "latestBatchId": "ebf16c7b-51c2-4460-93b6-b037f2f04e40",
+  "latestBatchReceivedAt": "2026-12-17T22:12:34.93557+08:00",
+  "health": [
+    [
+      "DB",
+      1036,
+      "db.arch",
+      0,
+      "2026-12-17T22:12:04.762945+08:00"
+    ],
+    [
+      "DB",
+      1036,
+      "db.info",
+      0,
+      "2026-12-17T22:12:34.933411+08:00"
+    ],
+    [
+      "DB",
+      1036,
+      "db.stat",
+      0,
+      "2026-12-17T22:12:33.918513+08:00"
+    ],
+    [
+      "DB",
+      1036,
+      "db.tablespace",
+      0,
+      "2026-12-17T22:07:55.249466+08:00"
+    ],
+    [
+      "HOST",
+      1020,
+      "host.stat",
+      0,
+      "2026-12-17T22:12:04.762945+08:00"
+    ]
+  ],
+  "batchSampleCount": 5,
+  "batchSampleId": 3444
+}

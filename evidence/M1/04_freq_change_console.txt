@@ -1,0 +1,4 @@
+PASS before change config has gather_db_stat_freq=60 :: configVersion=3 rows=[{'id': 1039, 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'scopeType': 'DB', 'scopeId': 1036, 'configKey': 'gather_db_stat_freq', 'configValue': 60, 'enabled': True, 'configVersion': 3, 'updatedAt': '2026-12-17T21:06:50.052463+08:00'}]
+PASS PUT collect-config db.stat 60->30 -> 200, configVersion increments :: HTTP 200 before=3 after={'configVersion': 4, 'scopeType': 'DB', 'scopeId': 1036, 'configKey': 'gather_db_stat_freq', 'configValue': 30, 'serverTime': '2026-12-17T21:08:09.080569239+08:00'}
+PASS heartbeat without agent key -> 401 :: HTTP 401
+SUMMARY[freq-change]: 3/3 passed

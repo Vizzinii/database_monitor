@@ -1,0 +1,140 @@
+{
+  "total": 26,
+  "passed": 26,
+  "failed": 0,
+  "results": [
+    {
+      "name": "1. register with enroll key -> 200 + agentId",
+      "pass": true,
+      "detail": "HTTP 200 {'agentId': '22fe6d2d-c206-4814-9db5-ba2c4d97d3cc', 'hostId': 1012, 'configVersion': 2, 'heartbeatIntervalSec': 15, 'reportIntervalSec': 1, 'serverTime': '2026-12-17T20:56:29.799737391+08:00'}"
+    },
+    {
+      "name": "1b. re-register (idempotent) returns same agentId",
+      "pass": true,
+      "detail": "HTTP 200 agentId=22fe6d2d-c206-4814-9db5-ba2c4d97d3cc"
+    },
+    {
+      "name": "1c. register with missing/wrong enroll key -> 403 ENROLL_DENIED",
+      "pass": true,
+      "detail": "HTTP 403 {'code': 'ENROLL_DENIED', 'message': '注册密钥校验失败（enroll key 不匹配）', 'timestamp': '2026-12-17T20:56:29.820422232+08:00'}"
+    },
+    {
+      "name": "2. heartbeat -> 200 + configVersion",
+      "pass": true,
+      "detail": "HTTP 200 {'serverTime': '2026-12-17T20:56:29.82689184+08:00', 'heartbeatIntervalSec': 15, 'reportIntervalSec': 1, 'configVersion': 2}"
+    },
+    {
+      "name": "3. GET /agent/config (no version) -> full config",
+      "pass": true,
+      "detail": "HTTP 200 configVersion=2 host=True dbs=0"
+    },
+    {
+      "name": "3b. GET /agent/config?version=<current> -> unchanged=true",
+      "pass": true,
+      "detail": "HTTP 200 {'configVersion': 2, 'heartbeatIntervalSec': 15, 'reportIntervalSec': 1, 'serverTime': '2026-12-17T20:56:29.848081303+08:00', 'unchanged': True}"
+    },
+    {
+      "name": "3c. PUT /api/collect-config (HOST freq 60->45) bumps configVersion",
+      "pass": true,
+      "detail": "HTTP 200 {'configVersion': 3, 'scopeType': 'HOST', 'scopeId': 1012, 'configKey': 'gather_mf_stat_freq', 'configValue': 45, 'serverTime': '2026-12-17T20:56:29.85462162+08:00'}"
+    },
+    {
+      "name": "3d. config with stale version -> unchanged=false + new freq=45",
+      "pass": true,
+      "detail": "HTTP 200 host.frequencies={'gather_mf_stat_freq': 45}"
+    },
+    {
+      "name": "4. report 1 sample -> 200 ACCEPTED",
+      "pass": true,
+      "detail": "HTTP 200 {'batchId': 'm1a-batch-1-1797512189', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 4, 'processMs': 17, 'serverTime': '2026-12-17T20:56:29.885913536+08:00'}"
+    },
+    {
+      "name": "4b. GET /api/samples sees the reported sample (value 12.34)",
+      "pass": true,
+      "detail": "HTTP 200 total=1"
+    },
+    {
+      "name": "5. duplicate batch_id -> 200 DUPLICATE",
+      "pass": true,
+      "detail": "HTTP 200 {'batchId': 'm1a-batch-1-1797512189', 'duplicate': True, 'configVersion': 4, 'serverTime': '2026-12-17T20:56:29.917136442+08:00', 'status': 'DUPLICATE', 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0}"
+    },
+    {
+      "name": "5b. duplicate did not add samples",
+      "pass": true,
+      "detail": "before=1 after=1"
+    },
+    {
+      "name": "6. report with wrong X-Agent-Key -> 401 UNAUTHORIZED",
+      "pass": true,
+      "detail": "HTTP 401 {'code': 'UNAUTHORIZED', 'message': 'Agent 密钥校验失败', 'timestamp': '2026-12-17T20:56:29.935070379+08:00'}"
+    },
+    {
+      "name": "7. collectedAt 300s old -> 400 TIME_OUT_OF_WINDOW",
+      "pass": true,
+      "detail": "HTTP 400 {'code': 'TIME_OUT_OF_WINDOW', 'message': '采集时间与平台时间偏差 300s，超过允许窗口 180s，批次被拒绝（未入库）', 'timestamp': '2026-12-17T20:56:29.943727822+08:00'}"
+    },
+    {
+      "name": "7b. rejected batch recorded in INGEST_BATCH as REJECTED_TIME (isolated stat)",
+      "pass": true,
+      "detail": "[{'id': 1017, 'agentId': '22fe6d2d-c206-4814-9db5-ba2c4d97d3cc', 'batchId': 'm1a-late-1797512189', 'collectedAt': '2026-12-17T20:51:29.936+08:00', 'receivedAt': '2026-12-17T20:56:29.939393+08:00', 'status': 'REJECTED_TIME', 'configVersion': 4, 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0, 'duplicateCount': 0, 'lastDuplicateAt': None, 'errorText': 'TIME_OUT_OF_WINDOW: 采集时间与平台时间偏差 300s，超过允许窗口 180s，批次被拒绝（未入库）', 'processMs': None}]"
+    },
+    {
+      "name": "7c. rejected batch produced no samples",
+      "pass": true,
+      "detail": "total=0"
+    },
+    {
+      "name": "8. ERROR sample with value=0 is rejected (failure must not become 0)",
+      "pass": true,
+      "detail": "HTTP 400 {'code': 'INVALID_BATCH', 'message': 'samples[0] ERROR 样本 value 必须为 null（失败不得写 0）', 'timestamp': '2026-12-17T20:56:29.957730068+08:00'}"
+    },
+    {
+      "name": "9. probe claim: GET /agent/probes returns exactly one connection-test task",
+      "pass": true,
+      "detail": "got=['probeId', 'dbInstanceId', 'host', 'port', 'username', 'passwordAlg', 'passwordCipher', 'instanceName', 'connectParams', 'timeoutMs', 'expiresAt']"
+    },
+    {
+      "name": "9b. probe task carries no script/command/SQL fields",
+      "pass": true,
+      "detail": "keys=['probeId', 'dbInstanceId', 'host', 'port', 'username', 'passwordAlg', 'passwordCipher', 'instanceName', 'connectParams', 'timeoutMs', 'expiresAt']"
+    },
+    {
+      "name": "9c. POST /agent/probes/result -> DONE",
+      "pass": true,
+      "detail": "HTTP 200 {'probeId': 'e6c4e575-ad26-48fc-8c82-76cc6a8ef7bb', 'status': 'DONE', 'serverTime': '2026-12-17T20:56:30.094002341+08:00'}"
+    },
+    {
+      "name": "9d. duplicate same probe result -> idempotent 200",
+      "pass": true,
+      "detail": "HTTP 200 {'probeId': 'e6c4e575-ad26-48fc-8c82-76cc6a8ef7bb', 'status': 'DONE', 'serverTime': '2026-12-17T20:56:30.100416098+08:00'}"
+    },
+    {
+      "name": "9e. conflicting probe result -> 409 PROBE_ALREADY_DONE",
+      "pass": true,
+      "detail": "HTTP 409 {'code': 'PROBE_ALREADY_DONE', 'message': '探针已完成且结果不一致', 'timestamp': '2026-12-17T20:56:30.104468304+08:00'}"
+    },
+    {
+      "name": "9f. synchronous POST /api/probes returned SUCCESS with agent message",
+      "pass": true,
+      "detail": "HTTP 200 {'probeId': 'e6c4e575-ad26-48fc-8c82-76cc6a8ef7bb', 'agentId': '22fe6d2d-c206-4814-9db5-ba2c4d97d3cc', 'dbInstanceId': None, 'host': '127.0.0.1', 'port': 5238, 'username': 'SYSDBA', 'status': 'SUCCESS', 'success': True, 'message': '连接成功(最小客户端模拟)', 'latencyMs': 5, 'waitMs': 8000, 'finishedAt': '2026-12-17T20:56:30.089866+08:00', 'serverTime': '2026-12-17T20:56:30.186933162+08:00'}"
+    },
+    {
+      "name": "10. probe with no claim -> TIMEOUT (不可达)",
+      "pass": true,
+      "detail": "HTTP 200 {'probeId': '66eb2dbc-37e7-4886-8969-f62556683cf2', 'agentId': '22fe6d2d-c206-4814-9db5-ba2c4d97d3cc', 'dbInstanceId': None, 'host': '127.0.0.1', 'port': 5238, 'username': 'SYSDBA', 'status': 'TIMEOUT', 'success': False, 'message': '等待 Agent 回传超时（1500ms），目标不可达或 Agent 未响应', 'latencyMs': None, 'waitMs': 1500, 'finishedAt': None, 'serverTime': '2026-12-17T20:56:31.696679069+08:00'}"
+    },
+    {
+      "name": "10b. probe timeout persisted as TIMEOUT",
+      "pass": true,
+      "detail": "HTTP 200 status=TIMEOUT"
+    },
+    {
+      "name": "11. unknown probeId -> 404",
+      "pass": true,
+      "detail": "HTTP 404 {'code': 'NOT_FOUND', 'message': '探针不存在或不属于本 Agent', 'timestamp': '2026-12-17T20:56:31.70518749+08:00'}"
+    }
+  ],
+  "agentId": "22fe6d2d-c206-4814-9db5-ba2c4d97d3cc",
+  "hostId": 1012,
+  "finishedAt": "2026-12-17T20:56:31.707+08:00"
+}

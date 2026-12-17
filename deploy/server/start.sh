@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# DEMX 平台（Spring Boot 3 / Java 17）启动脚本 —— 测试机内存受限，显式限制堆。
+set -euo pipefail
+APP_HOME="${DEMX_HOME:-/opt/demx}"
+ENV_FILE="$APP_HOME/config/server.env"
+if [ -f "$ENV_FILE" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$ENV_FILE"
+  set +a
+fi
+APP_HOME="${DEMX_HOME:-$APP_HOME}"
+export DEMX_HOME="$APP_HOME"
+export DEMX_LOG_DIR="${DEMX_LOG_DIR:-$APP_HOME/logs}"
+JAVA_HOME="${DEMX_JAVA_HOME:-$APP_HOME/tools/jdk-17.0.21.1+2}"
+JAR="$APP_HOME/app/southgrid-dem-server.jar"
+PID_FILE="$APP_HOME/run/server.pid"
+LOG="$APP_HOME/logs/server.out"
+PORT="${DEMX_PORT:-18080}"
+mkdir -p "$APP_HOME/run" "$APP_HOME/logs" "$DEMX_LOG_DIR"
+if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+  echo "DEMX platform already running (pid $(cat "$PID_FILE"))"
+  exit 0
+fi
+if [ ! -f "$JAR" ]; then
+  echo "Missing application jar: $JAR" >&2
+  exit 1
+fi
+if ss -lntp 2>/dev/null | grep -q ":${PORT} "; then
+  echo "Port ${PORT} is already in use" >&2
+  exit 1
+fi
+export JAVA_HOME
+nohup setsid "$JAVA_HOME/bin/java" \
+  -Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC \
+  -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai \
+  -jar "$JAR" > "$LOG" 2>&1 < /dev/null &
+echo $! > "$PID_FILE"
+for _ in $(seq 1 90); do
+  if curl -fsS --max-time 2 "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
+    echo "DEMX platform started (pid $(cat "$PID_FILE")) at http://127.0.0.1:${PORT}/"
+    exit 0
+  fi
+  if ! kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+    echo "DEMX platform process exited during startup" >&2
+    tail -n 80 "$LOG" >&2 || true
+    exit 1
+  fi
+  sleep 1
+done
+echo "DEMX platform start timed out; see $LOG" >&2
+tail -n 80 "$LOG" >&2 || true
+exit 1

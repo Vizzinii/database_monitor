@@ -1,0 +1,84 @@
+{
+  "mode": "setup",
+  "total": 6,
+  "passed": 6,
+  "failed": 0,
+  "results": [
+    {
+      "name": "exactly one AGENT_NODE record for the real agent",
+      "pass": true,
+      "detail": "count=1 ids=['9a827344-6562-4ebc-9ffc-e3b71de714d9']"
+    },
+    {
+      "name": "agent status ONLINE and key masked (never plaintext)",
+      "pass": true,
+      "detail": "status=ONLINE masked=8bc1****e9d4"
+    },
+    {
+      "name": "HOST auto-created with inner/outer IP auto-filled from registration",
+      "pass": true,
+      "detail": "hostId=1020 innerIp=192.168.17.129 outerIp=192.168.17.129 ipList=['192.168.17.129']"
+    },
+    {
+      "name": "POST /api/db-instances EXAMDB -> 201",
+      "pass": true,
+      "detail": "HTTP 201 {'id': 1036, 'hostId': 1020, 'name': 'EXAMDB', 'dbType': 'DM8', 'host': '192.168.17.129', 'port': 5238, 'instanceName': 'EXAMSVR', 'serviceName': None, 'siteType': 'DB', 'monitorMode': 'agent', 'enabled': True, 'status': 'UNKNOWN', 'version': None, 'connectParams': None, 'description': 'W0-B EXAMDB（阶段一联调）', 'lastSuccessAt': None, 'lastError': None, 'username': 'SYSDBA', 'hasPassword': True, 'createdAt': '2026-12-17T21:06:50.052463+08:00', 'updatedAt': '2026-12-17T21:06:50.052463+08:00', 'frequencies': {'gather_db_arch_freq': 60, 'gather_db_info_freq': 60, 'gather_db_stat_freq': 60, 'gather_db_tablespace_freq': 600}}"
+    },
+    {
+      "name": "db-instance response never returns password; hasPassword=true; username present",
+      "pass": true,
+      "detail": "keys=['connectParams', 'createdAt', 'dbType', 'description', 'enabled', 'frequencies', 'hasPassword', 'host', 'hostId', 'id', 'instanceName', 'lastError', 'lastSuccessAt', 'monitorMode', 'name', 'port', 'serviceName', 'siteType', 'status', 'updatedAt', 'username', 'version']"
+    },
+    {
+      "name": "db-instance created with default frequencies (db.info 60 / db.stat 60 / tablespace 600 / arch 60)",
+      "pass": true,
+      "detail": "{'gather_db_arch_freq': 60, 'gather_db_info_freq': 60, 'gather_db_stat_freq': 60, 'gather_db_tablespace_freq': 600}"
+    }
+  ],
+  "state": {
+    "agentCount": 1,
+    "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+    "hostId": 1020,
+    "host": {
+      "id": 1020,
+      "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+      "name": "kylin10",
+      "os": "Linux",
+      "osVersion": "Kylin Linux Advanced Server V10 (Halberd)",
+      "arch": "amd64",
+      "cpuCores": 2,
+      "memTotalMb": 2908,
+      "diskTotalMb": 36794,
+      "status": "ONLINE",
+      "innerIp": "192.168.17.129",
+      "outerIp": "192.168.17.129",
+      "ipList": [
+        "192.168.17.129"
+      ],
+      "lastHeartbeatAt": "2026-12-17T21:06:35.616119+08:00",
+      "heartbeatAgeSec": 14,
+      "lastReportAt": "2026-12-17T21:06:21.469299+08:00",
+      "registeredAt": "2026-12-17T21:06:20.306991+08:00"
+    },
+    "dbInstancesBefore": 0,
+    "dbId": 1036,
+    "db": {
+      "id": 1036,
+      "name": "EXAMDB",
+      "host": "192.168.17.129",
+      "port": 5238,
+      "instanceName": "EXAMSVR",
+      "status": "UNKNOWN",
+      "username": "SYSDBA",
+      "hasPassword": true,
+      "frequencies": {
+        "gather_db_arch_freq": 60,
+        "gather_db_info_freq": 60,
+        "gather_db_stat_freq": 60,
+        "gather_db_tablespace_freq": 600
+      },
+      "lastSuccessAt": null
+    }
+  },
+  "finishedAt": "2026-12-17T21:06:50.079+08:00"
+}

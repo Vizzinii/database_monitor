@@ -1,0 +1,67 @@
+=== W0-B stage one security & port check 2026-12-17 22:36:15 CST ===
+--- host ---
+kylin10
+Linux 4.19.90-89.11.v2401.ky10.x86_64
+--- listening TCP ports ---
+State   Recv-Q  Send-Q        Local Address:Port    Peer Address:Port  Process  
+LISTEN  0       128                 0.0.0.0:22           0.0.0.0:*              
+LISTEN  0       128                       *:4236               *:*              
+LISTEN  0       128                       *:5237               *:*              
+LISTEN  0       128                    [::]:22              [::]:*              
+LISTEN  0       128                       *:5238               *:*              
+LISTEN  0       100      [::ffff:127.0.0.1]:18080              *:*      users:(("java",pid=416462,fd=12))
+agent pid=417351 server pid=416462
+--- agent listening sockets (expect none) ---
+NONE: agent has no listening TCP sockets
+--- agent listening sockets (any protocol) ---
+NONE: agent has no listening UDP sockets
+--- java processes (self-developed only) ---
+ 416462 demxdev  218356 /opt/demx/tools/jdk-17.0.21.1+2/bin/java -Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -jar /opt/de
+ 417351 demxdev  116732 /opt/demx/tools/jdk-17.0.21.1+2/bin/java -Xms64m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -Ddemx.agent.h
+--- official DEM/dmagent processes (expect none) ---
+NONE
+--- ports 32156/6363/6364/5236 (expect closed) ---
+NONE listening on 32156/6363/6364/5236
+--- memory ---
+              total        used        free      shared  buff/cache   available
+Mem:           2908        1345         343          35        1219        1310
+Swap:          3119         658        2461
+--- /api/agents (masked key only) ---
+{"items":[{"id":1019,"agentId":"9a827344-6562-4ebc-9ffc-e3b71de714d9","hostId":1020,"hostname":"kylin10","os":"Linux","osVersion":"Kylin Linux Advanced Server V10 (Halberd)","arch":"amd64","ipList":["192.168.17.129"],"cpuCores":2,"memTotalMb":2908,"diskTotalMb":36794,"version":"0.1.0","capabilities":["host","db","probe"],"status":"ONLINE","lastHeartbeatAt":"2026-12-17T22:36:10.88735+08:00","heartbeatAgeSec":4,"registeredAt":"2026-12-17T21:06:20.306991+08:00","agentKeyMasked":"8bc1****e9d4"}],"total":1}
+--- /api/db-instances (password never returned) ---
+{"items":[{"id":1036,"hostId":1020,"name":"EXAMDB","dbType":"DM8","host":"192.168.17.129","port":5238,"instanceName":"EXAMSVR","serviceName":null,"siteType":"DB","monitorMode":"agent","enabled":true,"status":"ONLINE","version":"DM Database Server x64 V8","connectParams":null,"description":"W0-B EXAMDB（阶段一联调）","lastSuccessAt":"2026-12-17T22:35:55.829754+08:00","lastError":null,"username":"SYSDBA","hasPassword":true,"createdAt":"2026-12-17T21:06:50.052463+08:00","updatedAt":"2026-12-17T22:35:55.831742+08:00","frequencies":{"gather_db_arch_freq":60,"gather_db_info_freq":60,"gather_db_stat_freq":30,"gather_db_tablespace_freq":600}}],"total":1}
+--- permission of secret files ---
+-rw------- demxdev demxdev /opt/demx/config/server.env
+-rw------- demxdev demxdev /home/demxdev/demx-agent/conf/agent.properties
+-rw------- demxdev demxdev /home/demxdev/demx-agent/data/state.properties
+-rw-rw-r-- demxdev demxdev /home/demxdev/backup/demx_legacy_20261217.dmp
+--- plaintext secret scan in server log / agent log / evidence dir ---
+pattern_len=9 hits_in_runtime_logs=0 hits_in_evidence=0
+pattern_len=16 hits_in_runtime_logs=0 hits_in_evidence=0
+pattern_len=32 hits_in_runtime_logs=0 hits_in_evidence=0
+pattern_len=32 hits_in_runtime_logs=0 hits_in_evidence=0
+--- DB credential encrypted-at-rest check ---
+
+服务器[127.0.0.1:5237]:处于普通打开状态
+登录使用时间 : 1.722(ms)
+]0;127.0.0.1 : 5237 / DEMX disql V8
+SQL> SQL> 2   
+行号       DB_INSTANCE_ID       USERNAME ENC_LEN     CHECK_RESULT 
+---------- -------------------- -------- ----------- -------------
+1          1036                 SYSDBA   52          not-plaintext
+
+已用时间: 1.636(毫秒). 执行号:37901.
+SQL> 
+行号       AGENT_ID                             AGENT_KEY_MASKED HASH_LEN    ENC_LEN    
+---------- ------------------------------------ ---------------- ----------- -----------
+1          9a827344-6562-4ebc-9ffc-e3b71de714d9 8bc1****e9d4     64          80
+
+已用时间: 0.416(毫秒). 执行号:37902.
+SQL> 
+--- old prototype backup ---
+total 336
+drwxrwxr-x 2 demxdev demxdev     92 Dec 17 20:10 .
+drwx------ 9 demxdev demxdev    222 Dec 17 21:06 ..
+-rw-rw-r-- 1 demxdev demxdev 325484 Dec 17 20:10 demx_legacy_20261217.dmp
+-rw-rw-r-- 1 demxdev demxdev   1743 Dec 17 20:10 demx_legacy_20261217.log
+-rw-rw-r-- 1 demxdev demxdev  10592 Dec 17 20:10 V001__init.sql

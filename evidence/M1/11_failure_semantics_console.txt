@@ -1,0 +1,12 @@
+PASS shorten gather_db_info_freq to 15s for failure test :: HTTP 200 {'configVersion': 5, 'scopeType': 'DB', 'scopeId': 1036, 'configKey': 'gather_db_info_freq', 'configValue': 15, 'serverTime': '2026-12-17T21:52:08.968170101+08:00'}
+PASS PUT db-instance with wrong password -> 200, response never echoes password :: HTTP 200
+PASS db.info samples turn ERROR for all 5 metrics after wrong password :: statuses=[('db.license.days_remaining', 'ERROR'), ('db.uptime_seconds', 'ERROR'), ('db.instance.version', 'ERROR'), ('db.instance.mode', 'ERROR'), ('db.instance.open', 'ERROR')]
+PASS every ERROR sample has value=null (failure never written as 0) :: values=[('db.license.days_remaining', None), ('db.uptime_seconds', None), ('db.instance.version', None), ('db.instance.mode', None), ('db.instance.open', None)]
+PASS every ERROR sample has a non-empty error text :: errors=[('db.license.days_remaining', 'DMException: 用户名或密码错误'), ('db.uptime_seconds', 'DMException: 用户名或密码错误'), ('db.instance.version', 'DMException: 用户名或密码错误'), ('db.instance.mode', 'DMException: 用户名或密码错误'), ('db.instance.open', 'DMException: 用户名或密码错误')]
+PASS DB instance status=ERROR with lastError after wrong password :: {'status': 'ERROR', 'version': 'DM Database Server x64 V8', 'lastSuccessAt': '2026-12-17T21:52:26.309642+08:00', 'lastError': 'DMException: 用户名或密码错误'}
+PASS COLLECT_HEALTH db.info has lastError and consecutiveFailures>=1; lastSuccessAt not advanced :: lastSuccessBefore=2026-12-17T21:52:12.21752+08:00 healthLastSuccess=2026-12-17T21:52:12.21752+08:00
+PASS PUT db-instance with correct password -> 200, no echo :: HTTP 200
+PASS db.info samples recover to OK after correct password restored :: statuses=[('db.license.days_remaining', 'OK'), ('db.uptime_seconds', 'OK'), ('db.instance.version', 'OK'), ('db.instance.mode', 'OK'), ('db.instance.open', 'OK')]
+PASS DB instance back to ONLINE, lastError cleared, lastSuccessAt advanced :: {'status': 'ONLINE', 'version': 'DM Database Server x64 V8', 'lastSuccessAt': '2026-12-17T21:53:27.624049+08:00', 'lastError': None}
+PASS COLLECT_HEALTH db.info consecutiveFailures reset to 0, lastError null after recovery :: row=[{'id': 1063, 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'resourceType': 'DB', 'resourceId': 1036, 'family': 'db.info', 'lastSuccessAt': '2026-12-17T21:53:27.624049+08:00', 'lastAttemptAt': '2026-12-17T21:53:27.624049+08:00', 'lastError': None, 'consecutiveFailures': 0, 'delayMs': 5, 'updatedAt': '2026-12-17T21:53:27.630848+08:00'}]
+SUMMARY[failure-semantics]: 11/11 passed

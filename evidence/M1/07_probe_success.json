@@ -1,0 +1,41 @@
+{
+  "mode": "probe-success",
+  "total": 3,
+  "passed": 3,
+  "failed": 0,
+  "results": [
+    {
+      "name": "POST /api/probes (dbInstanceId, real agent) -> SUCCESS via real JDBC probe",
+      "pass": true,
+      "detail": "HTTP 200 {'probeId': 'e23165e4-c267-49af-b73e-442b4d269be5', 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'dbInstanceId': 1036, 'host': '192.168.17.129', 'port': 5238, 'username': 'SYSDBA', 'status': 'SUCCESS', 'success': True, 'message': '连接成功：EXAMSVR (DM Database Server x64 V8)', 'latencyMs': 11, 'waitMs': 12000, 'finishedAt': '2026-12-17T21:47:07.370179+08:00', 'serverTime': '2026-12-17T21:47:07.382492052+08:00'}"
+    },
+    {
+      "name": "probe returned latencyMs and finishedAt",
+      "pass": true,
+      "detail": "latencyMs=11"
+    },
+    {
+      "name": "GET /api/probes/{id} shows persisted SUCCESS",
+      "pass": true,
+      "detail": "HTTP 200 status=SUCCESS"
+    }
+  ],
+  "state": {
+    "probe": {
+      "probeId": "e23165e4-c267-49af-b73e-442b4d269be5",
+      "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+      "dbInstanceId": 1036,
+      "host": "192.168.17.129",
+      "port": 5238,
+      "username": "SYSDBA",
+      "status": "SUCCESS",
+      "success": true,
+      "message": "连接成功：EXAMSVR (DM Database Server x64 V8)",
+      "latencyMs": 11,
+      "waitMs": 12000,
+      "finishedAt": "2026-12-17T21:47:07.370179+08:00",
+      "serverTime": "2026-12-17T21:47:07.382492052+08:00"
+    }
+  },
+  "finishedAt": "2026-12-17T21:47:07.384+08:00"
+}

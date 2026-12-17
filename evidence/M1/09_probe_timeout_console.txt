@@ -1,0 +1,2 @@
+PASS heartbeat fresh but agent not claiming -> TIMEOUT after waitMs ~3s :: elapsed=3.02s {'probeId': '016b7bae-004c-4413-aef8-a9ed3da8f447', 'agentId': '9a827344-6562-4ebc-9ffc-e3b71de714d9', 'dbInstanceId': None, 'host': '127.0.0.1', 'port': 5238, 'username': 'SYSDBA', 'status': 'TIMEOUT', 'success': False, 'message': '等待 Agent 回传超时（3000ms），目标不可达或 Agent 未响应', 'latencyMs': None, 'waitMs': 3000, 'finishedAt': None, 'serverTime': '2026-12-17T21:47:34.908121738+08:00'}
+SUMMARY[probe-timeout]: 1/1 passed
