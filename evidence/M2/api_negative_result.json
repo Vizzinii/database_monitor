@@ -1,0 +1,223 @@
+{
+  "passed": 34,
+  "total": 34,
+  "results": [
+    {
+      "name": "未登录访问 14 个受保护 /api/** 端点全部 401",
+      "ok": true,
+      "detail": "{'/api/hosts': 401, '/api/hosts/1020': 401, '/api/agents': 401, '/api/db-instances': 401, '/api/db-instances/1036': 401, '/api/samples': 401, '/api/collect-health': 401, '/api/ingest-batches': 401, '/api/collect-config?scopeType=DB&scopeId=1036': 401, '/api/dashboard': 401, '/api/system-config': 401, '/api/alert-rules': 401, '/api/alert-events': 401, '/api/metric-catalog': 401}",
+      "at": "2026-12-18 01:15:29"
+    },
+    {
+      "name": "未登录 401 响应体为 {code:UNAUTHENTICATED,message,timestamp}",
+      "ok": true,
+      "detail": "{'code': 'UNAUTHENTICATED', 'message': '未登录或会话已过期，请重新登录', 'timestamp': '2026-12-18T01:15:30.078129095+08:00'}",
+      "at": "2026-12-18 01:15:30"
+    },
+    {
+      "name": "健康检查 /api/health 白名单（未登录 200 UP）",
+      "ok": true,
+      "detail": "{'status': 'UP', 'version': '0.1.0', 'time': '2026-12-18T01:15:31.607401189+08:00', 'database': 'UP'}",
+      "at": "2026-12-18 01:15:32"
+    },
+    {
+      "name": "/api/auth/me 未登录 200 {authEnabled:true,authenticated:false}",
+      "ok": true,
+      "detail": "{'authEnabled': True, 'authenticated': False, 'username': None}",
+      "at": "2026-12-18 01:15:34"
+    },
+    {
+      "name": "未登录的写操作（PUT system-config）被 401 拦截",
+      "ok": true,
+      "detail": "{'status': 401, 'code': 'UNAUTHENTICATED'}",
+      "at": "2026-12-18 01:15:37"
+    },
+    {
+      "name": "伪造/未知会话 Cookie 访问被 401 拒绝",
+      "ok": true,
+      "detail": "401",
+      "at": "2026-12-18 01:15:39"
+    },
+    {
+      "name": "错误口令登录 401 BAD_CREDENTIALS（提示不区分账号/密码）",
+      "ok": true,
+      "detail": "{'code': 'BAD_CREDENTIALS', 'message': '账号或密码错误', 'timestamp': '2026-12-18T01:15:39.968083679+08:00'}",
+      "at": "2026-12-18 01:15:40"
+    },
+    {
+      "name": "不存在账号（即使口令正确）401 BAD_CREDENTIALS",
+      "ok": true,
+      "detail": "401",
+      "at": "2026-12-18 01:15:42"
+    },
+    {
+      "name": "空登录体 401（不 500）",
+      "ok": true,
+      "detail": "401",
+      "at": "2026-12-18 01:15:44"
+    },
+    {
+      "name": "管理员登录 200 authenticated=true",
+      "ok": true,
+      "detail": "{'authenticated': True, 'authEnabled': True, 'username': 'admin'}",
+      "at": "2026-12-18 01:15:45"
+    },
+    {
+      "name": "会话 Cookie：HttpOnly + SameSite=Strict + Path=/ + Max-Age=8h",
+      "ok": true,
+      "detail": "{'hasHttpOnly': True, 'hasSameSiteStrict': True, 'hasPathRoot': True, 'maxAge8h': True}",
+      "at": "2026-12-18 01:15:45"
+    },
+    {
+      "name": "会话令牌为 256bit 随机值（base64url 长度 43，不含可猜测信息）",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-18 01:15:45"
+    },
+    {
+      "name": "登录后访问 /api/hosts 200",
+      "ok": true,
+      "detail": "200",
+      "at": "2026-12-18 01:15:47"
+    },
+    {
+      "name": "/api/auth/me 登录后 authenticated=true username=admin",
+      "ok": true,
+      "detail": "{'authEnabled': True, 'authenticated': True, 'username': 'admin'}",
+      "at": "2026-12-18 01:15:49"
+    },
+    {
+      "name": "同一会话 Cookie 在另一客户端可用（会话共享）",
+      "ok": true,
+      "detail": "200",
+      "at": "2026-12-18 01:15:50"
+    },
+    {
+      "name": "退出登录 200 且清除 Cookie（Max-Age=0）",
+      "ok": true,
+      "detail": "DEMX_SESSION=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Strict",
+      "at": "2026-12-18 01:15:52"
+    },
+    {
+      "name": "退出后旧会话 Cookie 立即失效（服务端会话已删除）→ 401",
+      "ok": true,
+      "detail": "401",
+      "at": "2026-12-18 01:15:54"
+    },
+    {
+      "name": "重新登录 200",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-18 01:15:55"
+    },
+    {
+      "name": "接口响应不含敏感字段（passwordEnc/passwordCipher/agentKeyEnc/agentKeyHash/masterKey/enrollKey 等）",
+      "ok": true,
+      "detail": "{'hits': [], 'passwordField': 0}",
+      "at": "2026-12-18 01:16:20"
+    },
+    {
+      "name": "主机/DB 对象只暴露掩码或 hasPassword：host 无密钥字段，db hasPassword=true 且无 password",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-18 01:16:20"
+    },
+    {
+      "name": "DB_INSTANCE 响应只有 username/hasPassword，无密码/密文字段",
+      "ok": true,
+      "detail": "['hasPassword']",
+      "at": "2026-12-18 01:16:20"
+    },
+    {
+      "name": "Agent 列表只显示 agentKeyMasked（形如 xxxx****xxxx），无明文 key 字段",
+      "ok": true,
+      "detail": "['8bc1****e9d4']",
+      "at": "2026-12-18 01:16:20"
+    },
+    {
+      "name": "系统配置接口 service_key=******（masked=true），无明文",
+      "ok": true,
+      "detail": "******",
+      "at": "2026-12-18 01:16:20"
+    },
+    {
+      "name": "错误/未知探针查询 404 返回通用错误体不泄露堆栈",
+      "ok": true,
+      "detail": "{'code': 'NOT_FOUND', 'message': '探针不存在: not-exist', 'timestamp': '2026-12-18T01:16:19.63971589+08:00'}",
+      "at": "2026-12-18 01:16:20"
+    },
+    {
+      "name": "查询不存在的规则 404",
+      "ok": true,
+      "detail": "404",
+      "at": "2026-12-18 01:16:22"
+    },
+    {
+      "name": "修改不存在的规则 404",
+      "ok": true,
+      "detail": "404",
+      "at": "2026-12-18 01:16:23"
+    },
+    {
+      "name": "删除不存在的规则 404",
+      "ok": true,
+      "detail": "404",
+      "at": "2026-12-18 01:16:25"
+    },
+    {
+      "name": "规则阈值为字符串等类型错误 → 400 INVALID_REQUEST（不 500）",
+      "ok": true,
+      "detail": "{'code': 'INVALID_REQUEST', 'message': '请求体不是合法 JSON 或字段类型不符', 'timestamp': '2026-12-18T01:16:26.089502704+08:00'}",
+      "at": "2026-12-18 01:16:26"
+    },
+    {
+      "name": "同主机同名数据库监控对象重复创建 → 409 DUPLICATE_NAME",
+      "ok": true,
+      "detail": "{'code': 'DUPLICATE_NAME', 'message': '同一主机下已存在同名数据库监控对象: EXAMDB', 'timestamp': '2026-12-18T01:16:27.490104988+08:00'}",
+      "at": "2026-12-18 01:16:28"
+    },
+    {
+      "name": "直连测试缺少口令/凭据 → 400（不尝试空口令连接）",
+      "ok": true,
+      "detail": "{'code': 'INVALID_REQUEST', 'message': 'username/password 必填（编辑已有实例时 password 留空表示使用已保存凭据）', 'timestamp': '2026-12-18T01:16:29.479314718+08:00'}",
+      "at": "2026-12-18 01:16:30"
+    },
+    {
+      "name": "代理测试缺少参数 → 400",
+      "ok": true,
+      "detail": "{'code': 'INVALID_REQUEST', 'message': '需要 dbInstanceId，或 ad-hoc 方式的 agentId/host/port/username/password', 'timestamp': '2026-12-18T01:16:31.019275508+08:00'}",
+      "at": "2026-12-18 01:16:31"
+    },
+    {
+      "name": "直连测试使用已保存凭据（dbInstanceId=1036，不传密码）成功",
+      "ok": true,
+      "detail": "{'status': 200, 'success': True, 'message': '连接成功：DM Database Server x64 V8'}",
+      "at": "2026-12-18 01:16:33"
+    },
+    {
+      "name": "指标目录返回 32 项（12 主机 + 20 数据库）",
+      "ok": true,
+      "detail": "32",
+      "at": "2026-12-18 01:16:35"
+    },
+    {
+      "name": "告警事件接口 200 且返回 total 字段",
+      "ok": true,
+      "detail": "1",
+      "at": "2026-12-18 01:16:37"
+    }
+  ],
+  "evidence": {
+    "setCookieFlags": {
+      "hasHttpOnly": true,
+      "hasSameSiteStrict": true,
+      "hasPathRoot": true,
+      "maxAge8h": true
+    },
+    "directSavedCred": {
+      "success": true,
+      "message": "连接成功：DM Database Server x64 V8",
+      "latencyMs": 14
+    }
+  }
+}

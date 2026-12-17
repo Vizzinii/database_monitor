@@ -6,7 +6,9 @@
 1. 若无 `SCHEMA_VERSION` 则建表；
 2. 读取 `classpath:db/migrations/V*.sql`（来源 `southgrid-dem/deploy/db/migrations/`，Maven 构建时打进 jar）；
 3. 按文件名序执行尚未记录的版本（按分号切分、忽略注释；在 `SCHEMA_VERSION` 记录 version/description/sha256 checksum/applied_at）；
-4. 再次启动只做检查、不重复执行（日志：`Schema migration check complete: 1 migrations already applied, 0 newly applied`）。
+4. 再次启动只做检查、不重复执行（日志：`Schema migration check complete: 2 migrations already applied, 0 newly applied`）。
+
+当前迁移：`V001__init.sql`（阶段一 14 张表）、`V002__stage2_alerts.sql`（阶段二：`ALERT_STATE` 连续命中状态表 + `ALERT_EVENT` 资源索引 + `SYSTEM_CONFIG.service_key` 掩码占位，4 条语句）。已部署实例从阶段一升级到阶段二只需替换 jar 并重启（平台启动时自动应用 V002，2026-12-18 实测：`Applied migration V002__stage2_alerts.sql (4 statements)`，重新部署后 `2 migrations already applied, 0 newly applied`，阶段一数据未动）。
 
 **不要手工重复执行 V001**（表已存在会报错）；空库初始化直接启动平台即可。
 

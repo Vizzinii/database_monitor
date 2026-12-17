@@ -17,3 +17,6 @@ dist/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Baidu sync temp files
+*.baiduyun.*

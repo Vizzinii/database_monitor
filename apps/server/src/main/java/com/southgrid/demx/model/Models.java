@@ -65,6 +65,22 @@ public final class Models {
                             String resultMessage, Long resultLatencyMs) {
     }
 
+    public record AlertRule(long id, String name, String targetType, String metric, String compareOp,
+                            double thresholdValue, int consecutiveTimes, int durationSec, String severity,
+                            boolean enabled, String description, LocalDateTime createdAt, LocalDateTime updatedAt) {
+    }
+
+    public record AlertEvent(long id, long ruleId, String resourceType, long resourceId, String status,
+                             LocalDateTime startedAt, LocalDateTime resolvedAt, Double triggerValue, Double lastValue,
+                             int consecutiveCount, LocalDateTime lastEvaluatedAt, String message,
+                             LocalDateTime createdAt, LocalDateTime updatedAt) {
+    }
+
+    public record AlertState(long id, long ruleId, String resourceType, long resourceId, int consecutiveCount,
+                             LocalDateTime firstHitAt, LocalDateTime lastEvaluatedAt, Double lastValue,
+                             LocalDateTime updatedAt) {
+    }
+
     // ------------------------------------------------------------------ agent requests
 
     public record RegisterRequest(String agentId, String hostname, String os, String osVersion, String arch,
@@ -103,5 +119,19 @@ public final class Models {
     public record ProbeRequest(Long dbInstanceId, String agentId, String host, Integer port, String username,
                                String password, String instanceName, String connectParams, Integer waitMs,
                                Integer timeoutMs) {
+    }
+
+    // ------------------------------------------------------------------ stage 2 requests
+
+    public record AlertRuleRequest(String name, String targetType, String metric, String compareOp,
+                                   Double thresholdValue, Integer consecutiveTimes, Integer durationSec,
+                                   String severity, Boolean enabled, String description) {
+    }
+
+    public record SystemConfigUpdateRequest(String value) {
+    }
+
+    public record DirectTestRequest(Long dbInstanceId, String host, Integer port, String username, String password,
+                                    String connectParams, String instanceName) {
     }
 }

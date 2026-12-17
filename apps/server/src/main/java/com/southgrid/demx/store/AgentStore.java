@@ -157,4 +157,21 @@ public class AgentStore {
     public void updateHostsForDbInstances(long hostId, String host, LocalDateTime now) {
         jdbc.update("UPDATE DB_INSTANCE SET HOST=?, UPDATED_AT=? WHERE HOST_ID=?", host, Rows.ts(now), hostId);
     }
+
+    /** 失联判定：心跳早于 cutoff 的 ONLINE Agent → OFFLINE。 */
+    public int markStaleAgents(LocalDateTime cutoff, LocalDateTime now) {
+        return jdbc.update("UPDATE AGENT_NODE SET STATUS='OFFLINE', UPDATED_AT=? WHERE STATUS='ONLINE' "
+            + "AND (LAST_HEARTBEAT_AT IS NULL OR LAST_HEARTBEAT_AT < ?)", Rows.ts(now), Rows.ts(cutoff));
+    }
+
+    /** 失联判定：心跳早于 cutoff 的 ONLINE 主机 → UNKNOWN。 */
+    public int markStaleHosts(LocalDateTime cutoff, LocalDateTime now) {
+        return jdbc.update("UPDATE HOST SET STATUS='UNKNOWN', UPDATED_AT=? WHERE STATUS='ONLINE' "
+            + "AND (LAST_HEARTBEAT_AT IS NULL OR LAST_HEARTBEAT_AT < ?)", Rows.ts(now), Rows.ts(cutoff));
+    }
+
+    public int markHostsOnlineByAgent(String agentId, LocalDateTime reportAt) {
+        return jdbc.update("UPDATE HOST SET STATUS='ONLINE', LAST_REPORT_AT=?, UPDATED_AT=? WHERE AGENT_ID=?",
+            Rows.ts(reportAt), Rows.ts(reportAt), agentId);
+    }
 }

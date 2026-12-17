@@ -54,10 +54,11 @@ public class AgentService {
     private final CryptoService crypto;
     private final TimeService times;
     private final DemxProperties props;
+    private final AlertEngine alerts;
     private final TransactionTemplate tx;
 
     public AgentService(AgentStore agents, ConfigStore configs, IngestStore ingest, ProbeStore probes,
-                        CryptoService crypto, TimeService times, DemxProperties props,
+                        CryptoService crypto, TimeService times, DemxProperties props, AlertEngine alerts,
                         org.springframework.transaction.PlatformTransactionManager txManager) {
         this.agents = agents;
         this.configs = configs;
@@ -66,6 +67,7 @@ public class AgentService {
         this.crypto = crypto;
         this.times = times;
         this.props = props;
+        this.alerts = alerts;
         this.tx = new TransactionTemplate(txManager);
     }
 
@@ -122,8 +124,8 @@ public class AgentService {
             refreshAgent(existing, req, now);
         }
         Host host = agents.findHostByAgentId(existing.agentId());
-        log.info("Agent {} {} agentId={} hostId={} hostname={}",
-            created ? "registered" : "re-registered", existing.agentId(), existing.agentId(),
+        log.info("Agent {} agentId={} hostId={} hostname={}",
+            created ? "registered" : "re-registered", existing.agentId(),
             host == null ? null : host.id(), req.hostname());
         return registerResponse(existing, host);
     }
@@ -329,7 +331,14 @@ public class AgentService {
 
         try {
             final List<SampleInput> samples = normalized;
-            return tx.execute(status -> writeAccepted(agent, batchId, collectedAt, receivedAt, req, samples));
+            Map<String, Object> resp = tx.execute(status -> writeAccepted(agent, batchId, collectedAt, receivedAt, req, samples));
+            // 告警评估在入库事务提交之后执行：告警评估异常不影响样本入库（错误只进日志）
+            try {
+                alerts.evaluate(normalized, collectedAt);
+            } catch (RuntimeException ex) {
+                log.error("Alert evaluation failed for agent={} batchId={}: {}", agent.agentId(), batchId, ex.getMessage(), ex);
+            }
+            return resp;
         } catch (DuplicateKeyException e) {
             IngestBatch raced = ingest.findBatch(agent.agentId(), batchId);
             if (raced != null) {

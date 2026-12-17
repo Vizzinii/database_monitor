@@ -44,8 +44,8 @@ demx:
     probe-timeout-ms: 5000
     max-batch-samples: 500
   auth:
-    # 阶段二最小登录启用；阶段一保持关闭（无页面）
-    enabled: false
+    # 阶段二最小登录（单管理员）；默认关闭，测试环境在 server.env 中设为 true
+    enabled: ${DEMX_AUTH_ENABLED:false}
     username: ${DEMX_AUTH_USER:admin}
     password: ${DEMX_AUTH_PASSWORD:}
 

@@ -1,7 +1,7 @@
-# 自研 Agent ↔ 平台 协议 v1.0（W0-B）
+# 自研 Agent ↔ 平台 协议 v1.1（W0-B）
 
 - 日期：2026-12-17
-- 状态：v1.0 定稿，W0-B 阶段一实现依据
+- 状态：v1.1（阶段二增补：管理 API 登录会话、告警规则/事件、系统配置、直连测试、首页/详情视图；`/agent/**` 端点与 v1.0 相同，无破坏性变化）
 - 依据：[W0B_技术设计方案_20261217.md](<../../../W0B_技术设计方案_20261217.md>)、[W0B_执行计划_20261217.md](<../../../W0B_执行计划_20261217.md>)、[Agent 最小接口草案](<_调研_20261216/w0a/agent-minimal-interface.md>)
 - 边界：**全部为 Agent 主动出站的 HTTP 请求**；Agent 不监听任何入站端口；平台不主动连接被监控主机。探针只承载“连接测试”，不是命令/脚本通道（远程命令 W1 不做）。
 - 传输：W0-B 测试环境走 HTTP `http://127.0.0.1:18080`（回环/本机），正式 TLS 留 W1。平台基地址即 `server.url`，**不带 `/dem` 后缀**。
@@ -235,7 +235,7 @@ cipherText = Base64( nonce[12 bytes] || AES-256-GCM(key=deriveKey, plaintext=UTF
 | `PUT /api/collect-config` | body `{scopeType:"DB"|"HOST", scopeId:1, configKey:"gather_db_stat_freq", configValue:30}`；`configVersion+1`；返回新版本 |
 | `POST /api/probes` | 发起代理测试（同步等待）：`{dbInstanceId:1, waitMs:12000, timeoutMs:5000}` 或 `{agentId:"...", host:"...", port:5238, username:"...", password:"...", instanceName:"...", connectParams:"", waitMs, timeoutMs}`；返回 `{probeId,status:"SUCCESS"|"FAILED"|"TIMEOUT"|"AGENT_OFFLINE",success,message,latencyMs,agentId,waitMs}` |
 | `GET /api/probes/{probeId}` | 探针状态/结果 |
-| `GET /api/samples?resourceType=&resourceId=&metric=&limit=` | 最近样本（按 `received_at` 倒序；默认 limit 100，最大 1000），用于联调/阶段二查询基础 |
+| `GET /api/samples?resourceType=&resourceId=&metric=&limit=` | 最近样本（默认 limit 100，最大 1000）；实现按样本自增 ID 倒序（SEQ_DEMX 单调，与 received_at 同序） |
 | `GET /api/collect-health?resourceType=&resourceId=` | 采集健康度行 |
 
 `POST /api/db-instances` 请求体：
@@ -263,4 +263,67 @@ cipherText = Base64( nonce[12 bytes] || AES-256-GCM(key=deriveKey, plaintext=UTF
 
 ## 7. 版本变更记录
 
+- 2026-12-18 v1.1：阶段二增补 §8（登录会话/告警规则与事件/系统配置/直连测试/首页详情视图/失联后台判定）；明确 `/api/samples` 实现排序键；Agent 协议端点不变。
 - 2026-12-17 v1.0：定稿。确定 `X-Agent-Id`+`X-Agent-Key`+首次 `X-Agent-Enroll-Key`；`config` 拉取由 heartbeat/report 响应 `configVersion` 触发；`INGEST_BATCH(agent_id,batch_id)` 幂等 + 拒收隔离记录；档案口令主密钥落库 + Agent 派生密钥下发；探针短轮询领取、平台同步等待 12s；阶段一内部 API 清单。
+
+## 8. 阶段二增补：管理 API 登录会话与告警/配置/视图接口（v1.1）
+
+> 以下为 2026-12-18 阶段二实现新增；`/agent/**` 端点与 §4 完全不变。
+
+### 8.1 最小登录（仅保护 `/api/**`，`/agent/**`、静态前端资源不受影响）
+
+- 开关：环境变量 `DEMX_AUTH_ENABLED`（默认 false；测试环境 true）、`DEMX_AUTH_USER`、`DEMX_AUTH_PASSWORD`；单管理员，RBAC/多用户/持久会话/W1。
+- `POST /api/auth/login` body `{username,password}` → 200 `{authenticated:true,authEnabled:true,username}` 并 `Set-Cookie: DEMX_SESSION=<256bit base64url>; Path=/; Max-Age=28800; HttpOnly; SameSite=Strict`；错误 → 401 `BAD_CREDENTIALS`（不区分账号/口令）。开关关闭时直接返回 authenticated=true。
+- `POST /api/auth/logout` → 200，服务端立即删除会话 + 清 Cookie（Max-Age=0）。
+- `GET /api/auth/me` → 200 `{authEnabled,authenticated,username}`（未登录不报 401）。
+- 鉴权失败（未带/伪造/过期 Cookie）：401 `{code:"UNAUTHENTICATED",message,timestamp}`；前端收到 401 广播回登录页。
+- 白名单：`/api/health`、`/api/auth/login`、`/api/auth/logout`、`/api/auth/me`。会话保存在平台内存（8h 滑动过期）；平台重启后需重新登录。
+
+### 8.2 首页 / 详情视图（全部来自真实表数据）
+
+| 方法/路径 | 说明 |
+|---|---|
+| `GET /api/dashboard` | `{generatedAt,hosts:{total,normal,warning,unknown},databases:{total,normal,warning,stopped,disabled,unknown},alerts:{activeTotal,bySeverity:{CRITICAL,WARN,INFO},hostActive,dbActive},recentAlerts:[...],recentAlertTotal}`。主机：ONLINE 且无活动告警=normal，ONLINE 且有活动告警=warning，其余 unknown；数据库：enabled=false=disabled；ONLINE 无活动=normal / 有活动=warning；ERROR=stopped；其余 unknown。**无数据时 total=0，不伪造条数** |
+| `GET /api/hosts`（列表项扩展） | 每项新增 `latest`（各指标最新一条样本摘要 `{value,valueText,unit,status,error,collectedAt,receivedAt}`）、`activeAlerts`（活动告警条数）、`uptimeSeconds`；原有字段不变 |
+| `GET /api/db-instances` / `{id}`（扩展） | 每项新增 `latest`、`activeAlerts`；原有字段不变 |
+| `GET /api/hosts/{id}/overview` | `{host,health:[...],history:{<metric>:[{value,status,collectedAt}]},agent:{...同 /api/agents 项},alerts:[...最近 50 条 HOST 告警]}` |
+| `GET /api/db-instances/{id}/overview` | `{database,health:[...],history:{db.tps,db.qps,db.sessions.total,db.sessions.active,db.tablespace.usage_percent,db.uptime_seconds},alerts:[...最近 50 条 DB 告警],host:{...}}` |
+| `GET /api/metric-catalog` | 32 项已采指标目录 `{items:[{metric,label,unit,targetType,family}]}`（告警规则表单下拉数据源） |
+
+### 8.3 告警规则（`ALERT_RULE` + V002 `ALERT_STATE`）
+
+- `GET /api/alert-rules` → `{items:[rule],total}`；`GET/PUT/DELETE /api/alert-rules/{id}`；`POST /api/alert-rules` → 201。
+- 请求体：`{name,targetType:"HOST"|"DB",metric,compareOp:">"|">="|"<"|"<="|"=="|"!=",thresholdValue,consecutiveTimes(1-1000),durationSec(0-86400),severity:"CRITICAL"|"WARN"|"INFO",enabled,description}`；PUT 可只传需修改字段（其余沿用原值）。
+- 校验（400 `INVALID_REQUEST`）：name 必填≤200；metric 必须在候选目录且 targetType 与指标归属匹配（HOST 仅 host.*，DB 仅 db.*）；比较符/级别枚举；阈值有限数值；consecutiveTimes 1–1000；durationSec 0–86400。
+- 状态机（每次 `/agent/report` 入库提交后同步评估，串行化；只评估 `status=OK` 且 `value` 非空样本）：
+  - 命中：`ALERT_STATE.consecutiveCount+1`（首次命中记 firstHitAt、不报警）；达到 `consecutiveTimes` 且 `durationSec=0` 或 `collectedAt-firstHitAt ≥ durationSec` → 若不存在 ACTIVE 则创建唯一一条 ACTIVE（triggerValue=首次触发值、startedAt=该样本 collectedAt、message 含对象/指标/条件/次数）；已有 ACTIVE → 仅更新 lastValue/lastEvaluatedAt/consecutiveCount，不新建（去重合并）。
+  - 非命中：连续计数清零；若有 ACTIVE → 自动 `RESOLVED`（resolvedAt=该样本 collectedAt、lastValue=该值、consecutiveCount=0、message 追加“已恢复正常…”）；无 ACTIVE → 不产生事件。
+  - `ERROR` / `NO_DATA` 样本**完全忽略**：不推进计数、不创建事件、不解决已有事件（采集失败不消警、无数据不误报）。
+  - 连续计数持久化在 `ALERT_STATE`（V002，唯一 rule×resource），平台重启不丢；`ALERT_EVENT` 历史持久化。
+  - 修改规则定义（PUT）→ 清空该规则连续计数；若 enabled 由 true→false → 该规则 ACTIVE 事件 RESOLVED（消息注明规则已停用）；DELETE → 先 RESOLVED 活动事件再删规则与状态（历史事件保留）。
+  - 评估异常只写平台日志，不影响样本入库（入库事务已提交）。
+
+### 8.4 告警事件
+
+- `GET /api/alert-events?status=&ruleId=&resourceType=&resourceId=&limit=` → `{items:[event],total}`，默认按最后评估时间倒序；`GET /api/alert-events/{id}`。
+- 事件字段：`{id,ruleId,ruleName,severity,metric,compareOp,thresholdValue,resourceType,resourceId,resourceName,status:"ACTIVE"|"RESOLVED",startedAt,resolvedAt,triggerValue,lastValue,consecutiveCount,lastEvaluatedAt,message}`。
+- W0-B 告警事件只读（不提供手动认领/忽略/关闭；W1/W2 完整处置）。
+
+### 8.5 系统配置最小页（`SYSTEM_CONFIG`）
+
+- `GET /api/system-config` → `{items:[{configKey,configValue,masked,defaultValue,description,group,editable,updatedAt}],total}`；`masked=1` 的项（`service_key`）`configValue`/`defaultValue` 永远 `"******"`。
+- `PUT /api/system-config/{key}` body `{value}`：
+  - `service_key`：8–128 字符，落库明文只写不读；响应仅 `{configKey,masked:true,saved:true,updatedAt}`，不回显新值/旧值，日志不记录值；启动时若为占位/空则生成 32–48 hex 随机值（`SystemConfigService` ApplicationRunner）。
+  - 数值项：`mf_invalid_time`、`db_invalid_time`、`process_invalid_time` 10–86400（秒，process 仅记录不实现）；`dem_page_refresh_freq`、`dashboard_refresh_freq` 5–3600（秒）；非法 → 400；未知 key → 404。写入后立即生效（`LivenessService` 与前端每次读取 `SYSTEM_CONFIG`）。
+- 迁移 V002 新增 `service_key`（masked=1）+ `ALERT_STATE` 表（4 条语句：建表、唯一索引、事件资源索引、插入 service_key 占位）。
+
+### 8.6 直连测试与前端静态包
+
+- `POST /api/db-instances/test-connection` body `{dbInstanceId?}` 或 `{host,port,username,password,connectParams?}`；编辑已有实例时 `password` 留空可复用已保存凭据（传 `dbInstanceId`）。平台进程 JDBC 直连 DM8（`jdbc:dm://host:port[?connectParams]`），返回 `{mode:"direct",success:boolean,message,latencyMs,host,port,username,serverTime}`；成功消息取 `V$INSTANCE.SVR_VERSION`（失败原因截断≤500、口令打码）。连接失败返回 HTTP 200 + success=false（与代理测试一致）。密码/连接串只用于本次连接，不落日志。
+- 平台将 `apps/web/dist` 作为 classpath:`/static` 打入 jar；SPA 路由 `/`、`/login`、`/hosts`、`/hosts/{id}`、`/databases`、`/databases/{id}`、`/alerts/rules`、`/system` 由 `WebRoutesController` forward 到 `index.html`。
+
+### 8.7 失联判定（后台任务）
+
+- `LivenessService`：`@Scheduled(fixedDelay=5000)`；`now-last_heartbeat_at > mf_invalid_time`(默认180s) → `AGENT_NODE.STATUS=OFFLINE`、`HOST.STATUS=UNKNOWN`；`DB_INSTANCE.UPDATED_AT`（每次上报刷新）早于 `now-db_invalid_time`(默认300s)且 enabled 且状态 ONLINE/ERROR → `STATUS=UNKNOWN`。
+- 恢复：心跳/上报把 AGENT/HOST 写回 ONLINE；DB 收到 OK 样本写回 ONLINE、收到 ERROR 写回 ERROR（且 lastError 有值）。判定期望边界：阈值后首个 5s tick 内翻转（实测主机 180–205s、数据库 300–325s）。
+- 页面展示口径：非 ONLINE/启用状态 → 连接状态“未知/—/禁用”；数值列显示“—”而非缓存值/0；首页计数与列表同源一致。

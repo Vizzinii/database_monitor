@@ -1,0 +1,41 @@
+﻿TOTAL 0/0
+PASS 管理员登录
+PASS 前置：EXAMDB 存在且 ONLINE，主机 ONLINE 且 innerIp=192.168.17.129 :: {'db': 'ONLINE', 'host': 'ONLINE', 'innerIp': '192.168.17.129'}
+PASS 系统配置：service_key 属性值/默认值显示 ******、data-config-value 为掩码 :: service_key	******	******	远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）	—	修改
+PASS 修改 service_key 弹窗不回显原值（原值显示 ******） :: 修改配置 - service_key | 配置项 | service_key | 属性值* | 原值 | ******（不回显） | 描述 | 远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用） | service_key 为只写掩码项：平台只保存新值、不返回明文；保存成功后页面、接口、日志都只出现 ***
+PASS 保存 service_key 后页面仍只显示 ******，不回显新值 :: service_key	******	******	远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）	—	修改
+PASS GET /api/system-config 中 service_key 仅有掩码，不含两次新值 :: ******
+PASS PUT /api/system-config/service_key 响应仅 {configKey,masked:true,saved:true,updatedAt}，不回显明文 :: {'configKey': 'service_key', 'masked': True, 'saved': True, 'updatedAt': '2026-12-18T00:28:20.725455936+08:00'}
+PASS 再次 GET 仍为 ******，两次提交的新值都不出现
+PASS 库中 service_key 已更新为最后一次提交的新值（长度匹配 29）且 MASKED=1（只输出长度，不输出值） :: ['1          CHK LEN=29 MASKED=1']
+PASS 平台日志 server.log/server.out 中检索两次 service_key 新值：命中 0 :: ['/opt/demx/logs/server.log:0', '/opt/demx/logs/server.out:0']
+PASS 数值配置 dem_page_refresh_freq 60→45 保存成功并显示 45 :: dem_page_refresh_freq	45	60	页面自动刷新周期（秒）	2026-12-18 00:29:26	修改
+PASS 非法数值（刷新频率 2s < 最小值 5）被拒 400 且提示范围 :: dem_page_refresh_freq 取值范围 5-3600（秒）
+PASS 非法数值（失联阈值非整数）被拒 400 :: 配置项 mf_invalid_time 必须为整数
+PASS 不存在的配置项 PUT 返回 404 :: NOT_FOUND
+PASS 恢复 dem_page_refresh_freq=60 :: {'configKey': 'dem_page_refresh_freq', 'configValue': 60, 'saved': True, 'updatedAt': '2026-12-18T00:29:34.435029653+08:00'}
+PASS 测试准备：HOST.inner_ip/outer_ip/ip_list 置空，configVersion+1（模拟未配置网络的主机） :: {'innerIp': None, 'outerIp': None}
+PASS 主机未配置网络时 POST /api/db-instances 返回 400 HOST_NETWORK_NOT_CONFIGURED :: {'code': 'HOST_NETWORK_NOT_CONFIGURED', 'message': '主机未配置网络（inner_ip 为空），不能添加数据库监控', 'timestamp': '2026-12-18T00:30:06.907209773+08:00'}
+PASS 主机未配置网络：添加实例弹窗主机下拉为空（仅占位提示“主机下拉为空”）并有提示文案 :: {'options': ['（主机下拉为空：暂无已配置网络的主机）'], 'hint': '主机下拉为空：还没有主机配置内网 IP。请先到“主机监控 → 配置网络”为 Agent 主机填写内网 IP。'}
+PASS 未配置网络时点“保存并关闭”：表单校验提示请选择主机（不写入） :: 请选择主机（主机未配置网络时下拉为空，请先到“主机监控 → 配置网络”填写内网 IP）
+PASS 主机页“配置网络”弹窗打开时内网 IP 为空（真实读取 HOST.inner_ip=NULL）
+PASS 配置网络保存成功：HOST.inner_ip/outer_ip/ip_list 恢复为 192.168.17.129 :: {'innerIp': '192.168.17.129', 'outerIp': '192.168.17.129', 'ipList': ['192.168.17.129']}
+PASS 改网络同步 DB_INSTANCE.host=192.168.17.129 且全局配置版本 configVersion 递增 :: {'dbHost': '192.168.17.129', 'configVersionBefore': 12, 'configVersionAfter': 14}
+PASS 配置网络后：添加实例弹窗主机下拉可选 kylin10（192.168.17.129），无“下拉为空”提示 :: ['请选择主机', 'kylin10（192.168.17.129）']
+PASS 直连测试 · 错误口令：失败并提示原因（DMException 用户名或密码错误），无明文口令 :: 直连测试：失败FAILED耗时 1010 ms | 连接失败：用户名或密码错误
+PASS 直连测试 · 错误端口 5239：失败并提示连接被拒（Connection refused） :: 直连测试：失败FAILED耗时 1001 ms | 连接失败：Communication error | ConnectException: Connection refused
+PASS 直连测试 · 正确口令：成功并显示数据库版本 :: 直连测试：成功SUCCESS耗时 6 ms | 连接成功：DM Database Server x64 V8
+PASS 代理测试 · 错误口令：经真实 Agent JDBC 测试返回 FAILED + 原因（用户名或密码错误） :: {'elapsed': 2.15, 'text': '代理测试：失败FAILED耗时 1004 ms | 连接失败：DMException: 用户名或密码错误'}
+PASS 代理测试 · 错误端口 5239：经真实 Agent JDBC 返回 FAILED + 连接被拒原因 :: {'elapsed': 2.17, 'text': '代理测试：失败FAILED耗时 1002 ms | 连接失败：DMException: Communication error | ConnectException: Connection refused'}
+PASS 代理测试 · 正确口令：经真实 Agent 领取探针并回传 SUCCESS（含实例名/版本） :: {'elapsed': 1.31, 'text': '代理测试：成功SUCCESS耗时 3 ms | 连接成功：EXAMSVR (DM Database Server x64 V8)'}
+PASS 保存并关闭：新实例已写库（DB_INSTANCE 新增 1 条，hasPassword=true 无明文、频率默认、configVersion+1） :: {'id': 8101, 'status': 'UNKNOWN', 'port': 5238, 'hasPassword': True, 'frequencies': {'gather_db_arch_freq': 60, 'gather_db_info_freq': 60, 'gather_db_stat_freq': 60, 'gather_db_tablespace_freq': 600}}
+PASS 新实例保存后首次显示“未知”（UNKNOWN），尚无样本（不显示假 0/正常） :: [DM8] EXAMDB_UI_M2 | 192.168.17.129:5238 | 	 | — | 未知 | 	—	—	—	—	—	—	—	—	—	--	--	打开编辑删除
+PASS Agent 下一周期拉取配置并采集：新实例状态 UNKNOWN → ONLINE（≤120s） :: {'seconds': 35.1, 'status': 'ONLINE'}
+PASS 新实例有真实样本入库（样本 resourceId=新 id，status OK） :: {'total': 5, 'first': {'metric': 'db.archived_log.count', 'value': 0.0, 'valueText': None, 'status': 'OK'}}
+PASS 刷新后新实例列表行显示“正常”与真实指标（会话/TPS/QPS/许可证等） :: [DM8] EXAMDB_UI_M2 | 192.168.17.129:5238 | 	 | 正常 | 	2.21天	11天	OPEN	NORMAL	2	无数据	无数据	0	7	--	--	打开编辑删除
+PASS 新实例详情页 20 项指标表 + 活动告警区渲染 :: 20
+PASS 删除测试实例后恢复现场：只剩 EXAMDB，且 EXAMDB 仍 ONLINE :: ['EXAMDB']
+PASS 直连测试 · 不可达地址 10.255.255.1：失败并给出原因（不静默成功） :: {'elapsed': 7.39, 'message': '连接失败：Communication error | SocketTimeoutException: Connect timed out'}
+PASS 代理测试 · 不可达地址 10.255.255.1：返回 FAILED 或 TIMEOUT 并提示不可达（≤15s 内给出结论） :: {'status': 'FAILED', 'elapsed': 6.76, 'message': '连接超时（超过 5000ms）'}
+PASS 浏览器全程无 pageerror（前端运行时异常）
+TOTAL 39/39

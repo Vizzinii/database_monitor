@@ -1,0 +1,263 @@
+﻿===== 0. 时间 / 主机 =====
+2026-12-18 01:14:59 CST
+kylin10
+
+===== 1. 进程与监听（平台仅 127.0.0.1:18080；Agent 无 TCP/UDP 监听） =====
+LISTEN  0       128                       *:4236               *:*              
+LISTEN  0       128                       *:5237               *:*              
+LISTEN  0       128                       *:5238               *:*              
+LISTEN  0       100      [::ffff:127.0.0.1]:18080              *:*      users:(("java",pid=445719,fd=12))
+-- java/dmserver/dmap processes --
+387334 rss_kb=798156 dmserver ./dmserver /dm/data/DEMXDB/DEMXDB/dm.ini 
+1188 rss_kb=241740 dmserver /dm/dmdbms/bin/dmserver path=/dm/data/EXAMDB/dm.ini -noconsole 
+445719 rss_kb=205848 java /opt/demx/tools/jdk-17.0.21.1+2/bin/java -Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m 
+441666 rss_kb=117220 java /opt/demx/tools/jdk-17.0.21.1+2/bin/java -Xms64m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=32m 
+1190 rss_kb=4720 dmap /dm/dmdbms/bin/dmap dmap_ini=/dm/dmdbms/bin/dmap.ini 
+-- official DEM/dmagent processes (expect 0) --
+0
+-- demx-agent listening sockets (expect none) --
+0
+
+===== 2. 内存 / 文件权限 =====
+              total        used        free      shared  buff/cache   available
+Mem:           2908        1401         624          43         882        1248
+600 /opt/demx/config/server.env
+600 /home/demxdev/demx-agent/conf/agent.properties
+600 /home/demxdev/demx-agent/data/state.properties
+600 /home/demxdev/.demx-auth.pass
+
+===== 3. 迁移历史 SCHEMA_VERSION（V001、V002） =====
+
+登录使用时间 : 3.675(ms)
+]0;127.0.0.1 : 5237 / DEMX disql V8
+SQL> SQL> 
+行号       VERSION DESCRIPTION             CK                       APPLIED            
+---------- ------- ----------------------- ------------------------ -------------------
+1          001     V001__init.sql          sha256:4ce7789f81b434cad 2026-12-17 20:39:11
+2          002     V002__stage2_alerts.sql sha256:3ad384730d3e54a0f 2026-12-17 23:28:37
+
+已用时间: 0.157(毫秒). 执行号:97201.
+SQL> 
+行号       TABLE_NAME    
+---------- --------------
+1          AGENT_NODE
+2          ALERT_EVENT
+3          ALERT_RULE
+4          ALERT_STATE
+5          COLLECT_CONFIG
+6          COLLECT_HEALTH
+7          CONFIG_STATE
+8          DB_CREDENTIAL
+9          DB_INSTANCE
+10         HOST
+11         INGEST_BATCH
+12         METRIC_SAMPLE
+13         PROBE_TASK
+14         SCHEMA_VERSION
+15         SYSTEM_CONFIG
+
+15 rows got
+
+已用时间: 3.897(毫秒). 执行号:97202.
+SQL> 2   3   4   5   6   7   8   9   10  11  12  13  14  15  
+行号       K              V                   
+---------- -------------- --------------------
+1          TABLES         15
+2          AGENT_NODE     1
+3          HOST           1
+4          DB_INSTANCE    1
+5          COLLECT_CONFIG 5
+6          DB_CREDENTIAL  1
+7          INGEST_BATCH   599
+8          METRIC_SAMPLE  7586
+9          COLLECT_HEALTH 9
+10         PROBE_TASK     14
+11         SYSTEM_CONFIG  6
+12         ALERT_RULE     1
+13         ALERT_EVENT    1
+14         ALERT_STATE    0
+15         CONFIG_VERSION 16
+
+15 rows got
+
+已用时间: 2.369(毫秒). 执行号:97203.
+SQL> 
+
+===== 4. 资源运行态（主机 / 数据库 / Agent） =====
+
+登录使用时间 : 3.817(ms)
+]0;127.0.0.1 : 5237 / DEMX disql V8
+SQL> SQL> 
+行号       ID                   NAME    STATUS INNER_IP       OUTER_IP       HB       RPT     
+---------- -------------------- ------- ------ -------------- -------------- -------- --------
+1          1020                 kylin10 ONLINE 192.168.17.129 192.168.17.129 01:14:52 01:14:37
+
+已用时间: 0.127(毫秒). 执行号:97401.
+SQL> 
+行号       ID                   HOST_ID              NAME   DB_TYPE HOST           PORT        ENABLED     STATUS VERSION                   ERR 
+---------- -------------------- -------------------- ------ ------- -------------- ----------- ----------- ------ ------------------------- ----
+1          1036                 1020                 EXAMDB DM8     192.168.17.129 5238        1           ONLINE DM Database Server x64 V8 NULL
+
+已用时间: 0.111(毫秒). 执行号:97402.
+SQL> 
+行号       AGENT_ID                             HOSTNAME VERSION STATUS AGENT_KEY_MASKED HB      
+---------- ------------------------------------ -------- ------- ------ ---------------- --------
+1          9a827344-6562-4ebc-9ffc-e3b71de714d9 kylin10  0.1.0   ONLINE 8bc1****e9d4     01:14:52
+
+已用时间: 0.106(毫秒). 执行号:97403.
+SQL> 
+行号       DB_INSTANCE_ID       USERNAME ENC_LEN     KEY_ID   
+---------- -------------------- -------- ----------- ---------
+1          1036                 SYSDBA   52          master-v1
+
+已用时间: 0.115(毫秒). 执行号:97404.
+SQL> 
+行号       SCOPE_TYPE SCOPE_ID             CONFIG_KEY                CONFIG_VALUE
+---------- ---------- -------------------- ------------------------- ------------
+1          DB         1036                 gather_db_arch_freq       60
+2          DB         1036                 gather_db_info_freq       60
+3          DB         1036                 gather_db_stat_freq       30
+4          DB         1036                 gather_db_tablespace_freq 600
+5          HOST       1020                 gather_mf_stat_freq       60
+
+已用时间: 0.099(毫秒). 执行号:97405.
+SQL> 
+
+===== 5. 告警规则 / 事件 / 连续状态（阶段二 2.6 真实链路留痕） =====
+
+登录使用时间 : 2.891(ms)
+]0;127.0.0.1 : 5237 / DEMX disql V8
+SQL> SQL> 
+行号       ID                   NAME                                 TARGET_TYPE METRIC            COMPARE_OP THR                       N           DUR         SEVERITY ENABLED    
+---------- -------------------- ------------------------------------ ----------- ----------------- ---------- ------------------------- ----------- ----------- -------- -----------
+1          7267                 M2自动化-数据库会话数告警            DB          db.sessions.total >=         9.900000000000000E+01     2           0           WARN     0
+
+已用时间: 0.201(毫秒). 执行号:97601.
+SQL> 
+行号       ID                   RULE_ID              RT RID                  STATUS   STARTED             RESOLVED            TV                        LV                        CNT        
+---------- -------------------- -------------------- -- -------------------- -------- ------------------- ------------------- ------------------------- ------------------------- -----------
+1          7303                 7267                 DB 1036                 RESOLVED 2026-12-18 00:07:22 2026-12-18 00:10:54 1.000000000000000E+00     2.000000000000000E+00     0
+
+已用时间: 0.156(毫秒). 执行号:97602.
+SQL> 未选定行
+
+已用时间: 0.141(毫秒). 执行号:97603.
+SQL> 
+行号       RULE_ID              RT RID                  STATUS   N                   
+---------- -------------------- -- -------------------- -------- --------------------
+1          7267                 DB 1036                 RESOLVED 1
+
+已用时间: 0.649(毫秒). 执行号:97604.
+SQL> 
+
+===== 6. 系统配置（掩码项不输出明文：只输出长度/是否掩码） =====
+
+登录使用时间 : 2.220(ms)
+]0;127.0.0.1 : 5237 / DEMX disql V8
+SQL> SQL> 
+行号       CONFIG_KEY             MASKED      VAL             DESCR                                                                                                  
+---------- ---------------------- ----------- --------------- -------------------------------------------------------------------------------------------------------
+1          dashboard_refresh_freq 0           10              大盘刷新周期（秒）
+2          db_invalid_time        0           300             数据库失联阈值（秒）
+3          dem_page_refresh_freq  0           60              页面自动刷新周期（秒）
+4          mf_invalid_time        0           180             主机/Agent 失联阈值（秒）
+5          process_invalid_time   0           300             进程失联阈值（秒，W0-B 仅记录不实现）
+6          service_key            1           ****** (len=29) 远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）
+
+6 rows got
+
+已用时间: 0.191(毫秒). 执行号:97801.
+SQL> 
+
+===== 7. 样本现状（ERROR 样本 value 非空计数应为 0） =====
+
+登录使用时间 : 2.240(ms)
+]0;127.0.0.1 : 5237 / DEMX disql V8
+SQL> SQL> 
+行号       STATUS  N                   
+---------- ------- --------------------
+1          ERROR   25
+2          NO_DATA 12
+3          OK      7549
+
+已用时间: 2.407(毫秒). 执行号:97901.
+SQL> 2   3   
+行号       K                  V                   
+---------- ------------------ --------------------
+1          ERROR_with_value   0
+2          NO_DATA_with_value 0
+3          ERROR_without_text 0
+
+已用时间: 1.161(毫秒). 执行号:97902.
+SQL> 
+行号       RT   FAM           METRICS              ROWS_               
+---------- ---- ------------- -------------------- --------------------
+1          DB   db.arch       3                    696
+2          DB   db.info       5                    1165
+3          DB   db.stat       6                    2730
+4          DB   db.tablespace 6                    162
+5          HOST host.stat     12                   2796
+
+已用时间: 4.274(毫秒). 执行号:97903.
+SQL> 
+行号       STATUS           N                    SAMPLES              ERRS                 NODATA               DUP                 
+---------- ---------------- -------------------- -------------------- -------------------- -------------------- --------------------
+1          ACCEPTED         588                  7586                 25                   12                   1
+2          REJECTED_INVALID 2                    2                    0                    0                    0
+3          REJECTED_TIME    9                    109                  0                    0                    0
+
+已用时间: 0.320(毫秒). 执行号:97904.
+SQL> 
+行号       RT   RID                  METRIC                      VALUE                     STATUS  COLLECTED          
+---------- ---- -------------------- --------------------------- ------------------------- ------- -------------------
+1          DB   8101                 db.instance.open            1.000000000000000E+00     OK      2026-12-18 00:31:48
+2          DB   1036                 db.instance.open            1.000000000000000E+00     OK      2026-12-18 01:14:37
+3          DB   1036                 db.license.days_remaining   1.100000000000000E+01     OK      2026-12-18 01:14:37
+4          DB   8101                 db.license.days_remaining   1.100000000000000E+01     OK      2026-12-18 00:31:48
+5          DB   1036                 db.qps                      1.900000000000000E-01     OK      2026-12-18 01:14:37
+6          DB   8101                 db.qps                      NULL                      NO_DATA 2026-12-18 00:31:48
+7          DB   1036                 db.sessions.total           2.000000000000000E+00     OK      2026-12-18 01:14:37
+8          DB   8101                 db.sessions.total           2.000000000000000E+00     OK      2026-12-18 00:31:48
+9          DB   8101                 db.tablespace.usage_percent 3.565000000000000E+01     OK      2026-12-18 00:31:48
+10         DB   1036                 db.tablespace.usage_percent 3.572000000000000E+01     OK      2026-12-18 01:07:27
+11         DB   8101                 db.tps                      NULL                      NO_DATA 2026-12-18 00:31:48
+12         DB   1036                 db.tps                      2.600000000000000E-01     OK      2026-12-18 01:14:37
+13         HOST 1020                 host.cpu.usage_percent      5.000000000000000E-01     OK      2026-12-18 01:14:37
+14         HOST 1020                 host.memory.usage_percent   5.697000000000000E+01     OK      2026-12-18 01:14:37
+15         HOST 1020                 host.uptime_seconds         1.590007900000000E+05     OK      2026-12-18 01:14:37
+
+15 rows got
+
+已用时间: 6.736(毫秒). 执行号:97905.
+SQL> 
+
+===== 8. 探针状态统计（含阶段二真实 Agent 领取回传） =====
+
+登录使用时间 : 3.263(ms)
+]0;127.0.0.1 : 5237 / DEMX disql V8
+SQL> SQL> 
+行号       STATUS        N                   
+---------- ------------- --------------------
+1          AGENT_OFFLINE 2
+2          FAILED        7
+3          SUCCESS       4
+4          TIMEOUT       1
+
+已用时间: 0.392(毫秒). 执行号:98201.
+SQL> 
+
+===== 9. 明文扫描（日志/证据/仓库目录：口令、密钥模式命中应为 0；脚本不打印命中值） =====
+secret_patterns=5 files_scanned=185 hits=NONE
+
+===== 10. 阶段二前端静态包（jar 内 classpath:/static） =====
+BOOT-INF/classes/static/
+BOOT-INF/classes/static/assets/
+BOOT-INF/classes/static/assets/index-B1PTr8ud.js
+BOOT-INF/classes/static/assets/index-g1vx89rD.css
+BOOT-INF/classes/static/index.html
+-- jar sha256 --
+6baa0b3c9415598ba4a1e5749a516cb14d5ee51055c99c19c6377e2076d72e92 /opt/demx/app/southgrid-dem-server.jar
+6baa0b3c9415598ba4a1e5749a516cb14d5ee51055c99c19c6377e2076d72e92 /home/demxdev/southgrid-dem/apps/server/target/southgrid-dem-server.jar
+
+===== END =====
+

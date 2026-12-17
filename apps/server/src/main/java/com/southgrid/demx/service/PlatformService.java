@@ -50,10 +50,11 @@ public class PlatformService {
     private final ProbeStore probes;
     private final CryptoService crypto;
     private final TimeService times;
+    private final AlertEngine alerts;
     private final TransactionTemplate tx;
 
     public PlatformService(AgentStore agents, ConfigStore configs, IngestStore ingest, ProbeStore probes,
-                           CryptoService crypto, TimeService times,
+                           CryptoService crypto, TimeService times, AlertEngine alerts,
                            org.springframework.transaction.PlatformTransactionManager txManager) {
         this.agents = agents;
         this.configs = configs;
@@ -61,6 +62,7 @@ public class PlatformService {
         this.probes = probes;
         this.crypto = crypto;
         this.times = times;
+        this.alerts = alerts;
         this.tx = new TransactionTemplate(txManager);
     }
 
@@ -109,6 +111,12 @@ public class PlatformService {
         m.put("heartbeatAgeSec", ageSec(h.lastHeartbeatAt()));
         m.put("lastReportAt", times.iso(h.lastReportAt()));
         m.put("registeredAt", times.iso(h.registeredAt()));
+        Map<String, Object> latest = latestMetrics("HOST", h.id(), 1000);
+        m.put("latest", latest);
+        m.put("activeAlerts", alerts.countActive("HOST", h.id()));
+        Object uptime = latest.containsKey("host.uptime_seconds")
+            ? ((Map<?, ?>) latest.get("host.uptime_seconds")).get("value") : null;
+        m.put("uptimeSeconds", uptime);
         return m;
     }
 
@@ -141,7 +149,48 @@ public class PlatformService {
             freq.put(row.configKey(), row.configValue());
         }
         m.put("frequencies", freq);
+        Map<String, Object> latest = latestMetrics("DB", d.id(), 1000);
+        m.put("latest", latest);
+        m.put("activeAlerts", alerts.countActive("DB", d.id()));
         return m;
+    }
+
+    /** 某资源各指标最近一条样本（按 ID 倒序扫描，后到的同指标忽略）。返回 metric -> 样本摘要。 */
+    public Map<String, Object> latestMetrics(String resourceType, long resourceId, int scanLimit) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (var s : ingest.listSamples(resourceType, resourceId, null, null, null, null, null, scanLimit)) {
+            if (out.containsKey(s.metric())) {
+                continue;
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("value", s.value());
+            m.put("valueText", s.valueText());
+            m.put("unit", s.unit());
+            m.put("status", s.status());
+            m.put("error", s.errorText());
+            m.put("collectedAt", times.iso(s.collectedAt()));
+            m.put("receivedAt", times.iso(s.receivedAt()));
+            m.put("sampleId", s.id());
+            out.put(s.metric(), m);
+        }
+        return out;
+    }
+
+    /** 指标历史序列（按时间升序，供详情页趋势），最多 limit 个点。 */
+    public List<Map<String, Object>> history(String resourceType, long resourceId, String metric, int limit) {
+        int n = Math.max(1, Math.min(limit, 500));
+        List<com.southgrid.demx.model.Models.MetricSample> rows = ingest.listSamples(resourceType, resourceId, metric,
+            null, null, null, null, n);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            com.southgrid.demx.model.Models.MetricSample s = rows.get(i);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("value", s.value());
+            m.put("status", s.status());
+            m.put("collectedAt", times.iso(s.collectedAt()));
+            out.add(m);
+        }
+        return out;
     }
 
     private Long ageSec(LocalDateTime at) {

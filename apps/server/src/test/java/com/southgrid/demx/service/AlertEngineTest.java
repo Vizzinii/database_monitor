@@ -1,0 +1,453 @@
+package com.southgrid.demx.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.config.DemxProperties;
+import com.southgrid.demx.model.Models.AlertEvent;
+import com.southgrid.demx.model.Models.AlertRule;
+import com.southgrid.demx.model.Models.AlertRuleRequest;
+import com.southgrid.demx.model.Models.AlertState;
+import com.southgrid.demx.model.Models.SampleInput;
+import com.southgrid.demx.store.AgentStore;
+import com.southgrid.demx.store.AlertStore;
+import com.southgrid.demx.store.ConfigStore;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionStatus;
+
+/**
+ * 告警引擎状态机自动化测试（执行计划 2.6）：
+ * 首次不报警、第 N 次创建、重复命中合并去重、正常恢复、失败不消警、无数据不误报、
+ * “重启”后连续计数与事件仍在。
+ *
+ * 用内存实现替换 AlertStore（表结构/语义与 DEMXDB 的 V001/V002 一致），因此不依赖测试机可连通。
+ * 真实 DM8 + HTTP 集成证据见 tests/m2_alert_e2e.py 与验收记录。
+ */
+class AlertEngineTest {
+    private InMemoryAlertStore store;
+    private AlertEngine engine;
+    private final LocalDateTime t0 = LocalDateTime.of(2026, 12, 17, 23, 0, 0);
+    private long ruleId;
+
+    /** 内存版 AlertStore：语义模仿表（按 rule×resource 唯一 ACTIVE；状态唯一 rule×resource）。 */
+    static class InMemoryAlertStore extends AlertStore {
+        long seq = 5000;
+        final List<AlertRule> rules = new ArrayList<>();
+        final List<AlertEvent> events = new ArrayList<>();
+        final List<AlertState> states = new ArrayList<>();
+
+        InMemoryAlertStore() {
+        }
+
+        @Override
+        public long nextId() {
+            return seq++;
+        }
+
+        @Override
+        public List<AlertRule> listRules() {
+            return new ArrayList<>(rules);
+        }
+
+        @Override
+        public AlertRule findRule(long id) {
+            return rules.stream().filter(r -> r.id() == id).findFirst().orElse(null);
+        }
+
+        @Override
+        public List<AlertRule> findEnabledRules(String targetType, String metric) {
+            return rules.stream().filter(r -> r.enabled() && r.targetType().equals(targetType)
+                && r.metric().equals(metric)).toList();
+        }
+
+        @Override
+        public void insertRule(AlertRule r) {
+            rules.add(r);
+        }
+
+        @Override
+        public void updateRule(AlertRule r) {
+            rules.removeIf(x -> x.id() == r.id());
+            rules.add(r);
+        }
+
+        @Override
+        public void deleteRule(long id) {
+            rules.removeIf(x -> x.id() == id);
+        }
+
+        @Override
+        public void deleteStatesForRule(long ruleId) {
+            states.removeIf(s -> s.ruleId() == ruleId);
+        }
+
+        @Override
+        public AlertEvent findEvent(long id) {
+            return events.stream().filter(e -> e.id() == id).findFirst().orElse(null);
+        }
+
+        @Override
+        public AlertEvent findActiveEvent(long ruleId, String resourceType, long resourceId) {
+            return events.stream().filter(e -> e.ruleId() == ruleId && e.resourceType().equals(resourceType)
+                && e.resourceId() == resourceId && "ACTIVE".equals(e.status())).findFirst().orElse(null);
+        }
+
+        @Override
+        public List<AlertEvent> listEvents(String status, Long ruleId, String resourceType, Long resourceId, int limit) {
+            return events.stream()
+                .filter(e -> status == null || status.equals(e.status()))
+                .filter(e -> ruleId == null || e.ruleId() == ruleId)
+                .filter(e -> resourceType == null || resourceType.equals(e.resourceType()))
+                .filter(e -> resourceId == null || e.resourceId() == resourceId)
+                .sorted(Comparator.comparing(AlertEvent::id).reversed()).limit(limit).toList();
+        }
+
+        @Override
+        public void insertEvent(AlertEvent e) {
+            events.add(e);
+        }
+
+        @Override
+        public void updateEvent(AlertEvent e) {
+            events.removeIf(x -> x.id() == e.id());
+            events.add(e);
+        }
+
+        @Override
+        public List<AlertEvent> listActiveEvents() {
+            return events.stream().filter(e -> "ACTIVE".equals(e.status())).toList();
+        }
+
+        @Override
+        public void resolveActiveEventsForRule(long ruleId, LocalDateTime now, String note) {
+            for (int i = 0; i < events.size(); i++) {
+                AlertEvent e = events.get(i);
+                if (e.ruleId() == ruleId && "ACTIVE".equals(e.status())) {
+                    events.set(i, new AlertEvent(e.id(), e.ruleId(), e.resourceType(), e.resourceId(), "RESOLVED",
+                        e.startedAt(), now, e.triggerValue(), e.lastValue(), e.consecutiveCount(), e.lastEvaluatedAt(),
+                        e.message(), e.createdAt(), now));
+                }
+            }
+        }
+
+        @Override
+        public AlertState findState(long ruleId, String resourceType, long resourceId) {
+            return states.stream().filter(s -> s.ruleId() == ruleId && s.resourceType().equals(resourceType)
+                && s.resourceId() == resourceId).findFirst().orElse(null);
+        }
+
+        @Override
+        public void insertState(AlertState s) {
+            states.add(s);
+        }
+
+        @Override
+        public void updateState(AlertState s) {
+            states.removeIf(x -> x.id() == s.id());
+            states.add(s);
+        }
+
+        int countEvents() {
+            return events.size();
+        }
+
+        int countActive() {
+            return (int) events.stream().filter(e -> "ACTIVE".equals(e.status())).count();
+        }
+    }
+
+    private static class NoopTxManager extends AbstractPlatformTransactionManager {
+        @Override
+        protected Object doGetTransaction() {
+            return new Object();
+        }
+
+        @Override
+        protected void doBegin(Object transaction, TransactionDefinition definition) {
+        }
+
+        @Override
+        protected void doCommit(DefaultTransactionStatus status) {
+        }
+
+        @Override
+        protected void doRollback(DefaultTransactionStatus status) {
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        store = new InMemoryAlertStore();
+        engine = newEngine();
+        ruleId = engine.createRule(new AlertRuleRequest("主机 CPU 过高", "HOST", "host.cpu.usage_percent", ">", 80.0, 3,
+            0, "CRITICAL", true, "连续 3 次超 80% 告警")).get("id") instanceof Number n ? n.longValue() : 0L;
+    }
+
+    private AlertEngine newEngine() {
+        AgentStore agents = mock(AgentStore.class);
+        ConfigStore configs = mock(ConfigStore.class);
+        when(agents.findHostById(anyLong())).thenReturn(null);
+        when(configs.findDb(anyLong())).thenReturn(null);
+        PlatformTransactionManager txm = mock(PlatformTransactionManager.class);
+        when(txm.getTransaction(any())).thenReturn(new org.springframework.transaction.support.SimpleTransactionStatus());
+        return new AlertEngine(store, agents, configs, new TimeService(new DemxProperties()), txm);
+    }
+
+    private List<SampleInput> hostSample(String status, Double value) {
+        return List.of(new SampleInput("host.stat", "HOST", 1020L, "host.cpu.usage_percent", value, null, "%",
+            status, "ERROR".equals(status) ? "读取 /proc/stat 失败" : null));
+    }
+
+    private int eval(List<SampleInput> samples, int minute) {
+        return engine.evaluate(samples, t0.plusMinutes(minute));
+    }
+
+    @Test
+    void ruleValidationRejectsUnknownMetricAndMismatchedTarget() {
+        assertThrowsBadRequest(() -> engine.createRule(new AlertRuleRequest("x", "HOST", "no.such.metric", ">", 1.0, 1,
+            0, "WARN", true, null)));
+        assertThrowsBadRequest(() -> engine.createRule(new AlertRuleRequest("x", "HOST", "db.tps", ">", 1.0, 1,
+            0, "WARN", true, null)));
+        assertThrowsBadRequest(() -> engine.createRule(new AlertRuleRequest("x", "DB", "db.tps", "~", 1.0, 5,
+            0, "WARN", true, null)));
+        assertThrowsBadRequest(() -> engine.createRule(new AlertRuleRequest("x", "DB", "db.tps", ">", 1.0, 0,
+            0, "WARN", true, null)));
+        assertEquals(1, store.listRules().size(), "非法规则不应入库");
+    }
+
+    private void assertThrowsBadRequest(Runnable r) {
+        RuntimeException e = org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, r::run);
+        assertEquals("INVALID_REQUEST", ((com.southgrid.demx.common.ApiException) e).code());
+    }
+
+    @Test
+    void firstAndSecondHitsDoNotAlertThirdCreatesExactlyOneActiveEvent() {
+        eval(hostSample("OK", 85.0), 0);
+        assertEquals(1, store.findState(ruleId, "HOST", 1020L).consecutiveCount());
+        assertEquals(0, store.countEvents(), "首次命中计数不报警");
+        eval(hostSample("OK", 86.0), 1);
+        assertEquals(2, store.findState(ruleId, "HOST", 1020L).consecutiveCount());
+        assertEquals(0, store.countEvents(), "第 N-1 次仍不报警");
+        eval(hostSample("OK", 87.0), 2);
+        assertEquals(1, store.countEvents(), "第 N 次创建一条 ACTIVE");
+        AlertEvent e = store.listActiveEvents().get(0);
+        assertEquals("ACTIVE", e.status());
+        assertEquals(87.0, e.triggerValue());
+        assertEquals(3, e.consecutiveCount());
+        assertEquals(t0.plusMinutes(2), e.startedAt());
+        assertNull(e.resolvedAt());
+        assertTrue(e.message().contains("host.cpu.usage_percent"));
+    }
+
+    @Test
+    void repeatedHitsMergeIntoTheSameActiveEvent() {
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        eval(hostSample("OK", 87.0), 2);
+        eval(hostSample("OK", 88.0), 3);
+        eval(hostSample("OK", 89.0), 4);
+        assertEquals(1, store.countEvents(), "重复命中不新建事件");
+        assertEquals(1, store.countActive());
+        AlertEvent e = store.listActiveEvents().get(0);
+        assertEquals(5, e.consecutiveCount());
+        assertEquals(89.0, e.lastValue());
+        assertEquals(87.0, e.triggerValue(), "触发值保留第一次触发时的值");
+        assertEquals(t0.plusMinutes(4), e.lastEvaluatedAt());
+        assertEquals(t0.plusMinutes(2), e.startedAt(), "开始时间不变");
+    }
+
+    @Test
+    void recoveryResolvesEventAndResetsStreak() {
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        eval(hostSample("OK", 87.0), 2);
+        eval(hostSample("OK", 10.0), 3);
+        assertEquals(1, store.countEvents());
+        assertEquals(0, store.countActive(), "恢复正常自动 RESOLVED");
+        AlertEvent e = store.listEvents(null, null, null, null, 10).get(0);
+        assertEquals("RESOLVED", e.status());
+        assertEquals(t0.plusMinutes(3), e.resolvedAt());
+        assertEquals(10.0, e.lastValue());
+        assertEquals(0, e.consecutiveCount());
+        assertEquals(0, store.findState(ruleId, "HOST", 1020L).consecutiveCount());
+        // 恢复后再次连续命中可重新触发新事件
+        eval(hostSample("OK", 90.0), 4);
+        eval(hostSample("OK", 91.0), 5);
+        assertEquals(1, store.countEvents(), "恢复后第 1、2 次命中不触发");
+        eval(hostSample("OK", 92.0), 6);
+        assertEquals(2, store.countEvents(), "再次连续 3 次后创建新事件");
+        assertEquals(1, store.countActive());
+    }
+
+    @Test
+    void errorSampleDoesNotCreateAlertAndDoesNotResolveActiveAlert() {
+        // 无活动事件：ERROR 不误报、不推进计数
+        eval(hostSample("ERROR", null), 0);
+        eval(hostSample("ERROR", null), 1);
+        eval(hostSample("ERROR", null), 2);
+        assertEquals(0, store.countEvents(), "采集失败不误报");
+        AlertState s0 = store.findState(ruleId, "HOST", 1020L);
+        assertTrue(s0 == null || s0.consecutiveCount() == 0, "ERROR 不推进连续计数（不产生/不改写状态行）");
+
+        eval(hostSample("OK", 85.0), 3);
+        eval(hostSample("OK", 86.0), 4);
+        eval(hostSample("OK", 87.0), 5);
+        assertEquals(1, store.countActive());
+        AlertEvent before = store.listActiveEvents().get(0);
+        // 活动期间连续 ERROR（采集失败）：不消警、事件不变、状态计数不变
+        for (int i = 6; i < 20; i++) {
+            eval(hostSample("ERROR", null), i);
+        }
+        assertEquals(1, store.countActive(), "采集失败不静默消警");
+        AlertEvent after = store.listActiveEvents().get(0);
+        assertEquals(before.id(), after.id());
+        assertEquals(before.consecutiveCount(), after.consecutiveCount());
+        assertEquals(before.lastEvaluatedAt(), after.lastEvaluatedAt());
+        assertNull(after.resolvedAt());
+        // 失败之后（没有正常样本）也不应因为“没命中”而被判恢复
+        assertEquals("ACTIVE", store.findActiveEvent(ruleId, "HOST", 1020L).status());
+    }
+
+    @Test
+    void noDataSampleNeitherTriggersNorResolves() {
+        eval(hostSample("NO_DATA", null), 0);
+        eval(hostSample("NO_DATA", null), 1);
+        eval(hostSample("NO_DATA", null), 2);
+        assertEquals(0, store.countEvents(), "无数据不误报");
+        eval(hostSample("OK", 85.0), 3);
+        eval(hostSample("OK", 86.0), 4);
+        eval(hostSample("OK", 87.0), 5);
+        assertEquals(1, store.countActive());
+        eval(hostSample("NO_DATA", null), 6);
+        eval(hostSample("NO_DATA", null), 7);
+        assertEquals(1, store.countActive(), "无数据不消警、不误报");
+        assertEquals(3, store.findActiveEvent(ruleId, "HOST", 1020L).consecutiveCount());
+        // NO_DATA 打断后，正常非命中样本才恢复
+        eval(hostSample("OK", 5.0), 8);
+        assertEquals(0, store.countActive(), "正常样本才恢复");
+    }
+
+    @Test
+    void streakPersistsAcrossRestartAndCountsContinue() {
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        assertEquals(2, store.findState(ruleId, "HOST", 1020L).consecutiveCount());
+        // 模拟平台重启：新引擎实例读取同一持久存储（ALERT_STATE）
+        engine = newEngine();
+        eval(hostSample("OK", 87.0), 2);
+        assertEquals(1, store.countEvents(), "重启前的 2 次命中计数不丢，重启后第 3 次触发");
+        assertEquals("ACTIVE", store.listActiveEvents().get(0).status());
+        eval(hostSample("OK", 88.0), 3);
+        assertEquals(1, store.countEvents());
+        assertEquals(4, store.listActiveEvents().get(0).consecutiveCount());
+        // 再重启：活动事件仍在，恢复前不重复建事件
+        engine = newEngine();
+        assertEquals(1, store.countActive(), "重启后 ACTIVE 事件仍在");
+        eval(hostSample("OK", 89.0), 4);
+        assertEquals(1, store.countEvents(), "重启后重复命中仍合并到同一事件");
+        assertEquals(5, store.listActiveEvents().get(0).consecutiveCount(), "重启后连续计数接着累计");
+        eval(hostSample("OK", 1.0), 5);
+        assertEquals("RESOLVED", store.listEvents(null, null, null, null, 10).get(0).status());
+    }
+
+    @Test
+    void consecutiveOneAlertsOnFirstHitAndOtherOperatorsWork() {
+        long id = ((Number) engine.createRule(new AlertRuleRequest("会话数 >= 10", "DB", "db.sessions.total", ">=", 10.0, 1,
+            0, "WARN", true, null)).get("id")).longValue();
+        List<SampleInput> s = List.of(new SampleInput("db.stat", "DB", 1036L, "db.sessions.total", 10.0, null, "count",
+            "OK", null));
+        engine.evaluate(s, t0);
+        AlertEvent e = store.listActiveEvents().stream().filter(x -> x.ruleId() == id).findFirst().orElse(null);
+        assertNotNull(e, ">= 阈值边界命中；consecutiveTimes=1 首次命中即告警");
+        assertEquals("ACTIVE", e.status());
+        // 未命中（9 < 10）→ 恢复
+        engine.evaluate(List.of(new SampleInput("db.stat", "DB", 1036L, "db.sessions.total", 9.0, null, "count", "OK",
+            null)), t0.plusMinutes(1));
+        assertEquals(0, store.countActive());
+        assertTrue(AlertEngine.compare(5.0, "<", 10.0));
+        assertFalse(AlertEngine.compare(10.0, "<", 10.0));
+        assertTrue(AlertEngine.compare(10.0, "==", 10.0));
+        assertTrue(AlertEngine.compare(9.0, "!=", 10.0));
+        // 无规则匹配的指标不产生任何事件/状态
+        engine.evaluate(List.of(new SampleInput("db.stat", "DB", 1036L, "db.qps", 999.0, null, "/s", "OK", null)), t0);
+        assertEquals(0, store.countActive());
+    }
+
+    @Test
+    void durationConditionRequiresElapsedTime() {
+        long id = ((Number) engine.createRule(new AlertRuleRequest("CPU 持续 5 分钟", "HOST", "host.cpu.usage_percent", ">",
+            80.0, 2, 300, "WARN", true, null)).get("id")).longValue();
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        assertEquals(0, store.countEvents(), "次数达到但持续时间不足（已持续 60s < 300s）不触发");
+        eval(hostSample("OK", 87.0), 5);
+        AlertEvent e = store.listActiveEvents().stream().filter(x -> x.ruleId() == id).findFirst().orElse(null);
+        assertNotNull(e, "持续 300s 且连续命中满足后触发");
+        assertEquals(3, e.consecutiveCount());
+    }
+
+    @Test
+    void disablingRuleResolvesActiveEventAndClearsStateButKeepsHistory() {
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        eval(hostSample("OK", 87.0), 2);
+        assertEquals(1, store.countActive());
+        engine.updateRule(ruleId, new AlertRuleRequest(null, null, null, null, null, null, null, null, false, null));
+        assertEquals(0, store.countActive(), "停用规则后活动事件关闭");
+        assertEquals(1, store.countEvents(), "历史事件保留");
+        assertNull(store.findState(ruleId, "HOST", 1020L), "改规则定义清空连续计数");
+        // 停用后不再评估
+        eval(hostSample("OK", 99.0), 3);
+        eval(hostSample("OK", 99.0), 4);
+        eval(hostSample("OK", 99.0), 5);
+        assertEquals(1, store.countEvents());
+    }
+
+    @Test
+    void editingThresholdClearsStreakSoOldHitsDoNotCombineWithNewDefinition() {
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        engine.updateRule(ruleId, new AlertRuleRequest(null, null, null, null, 70.0, null, null, null, null, null));
+        assertNull(store.findState(ruleId, "HOST", 1020L));
+        eval(hostSample("OK", 85.0), 2);
+        assertEquals(0, store.countEvents(), "旧规则的 2 次命中不应与新阈值的 1 次拼成 3 次");
+        eval(hostSample("OK", 86.0), 3);
+        eval(hostSample("OK", 87.0), 4);
+        assertEquals(1, store.countEvents());
+    }
+
+    @Test
+    void activeSummaryCountsPerSeverityAndResourceType() {
+        Map<String, Object> before = engine.activeSummary();
+        assertEquals(0, before.get("activeTotal"));
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        eval(hostSample("OK", 87.0), 2);
+        Map<String, Object> after = engine.activeSummary();
+        assertEquals(1, after.get("activeTotal"));
+        assertEquals(1, after.get("hostActive"));
+        assertEquals(0, after.get("dbActive"));
+        @SuppressWarnings("unchecked")
+        Map<String, Integer> sev = (Map<String, Integer>) after.get("bySeverity");
+        assertEquals(1, sev.get("CRITICAL"));
+        assertEquals(0, sev.get("WARN"));
+    }
+}

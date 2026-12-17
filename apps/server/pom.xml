@@ -61,6 +61,12 @@
                 <targetPath>db/migrations</targetPath>
                 <filtering>false</filtering>
             </resource>
+            <!-- 前端产物（宿主机 npm run build 后同步）：打包进 jar 的 classpath:/static -->
+            <resource>
+                <directory>${project.basedir}/../web/dist</directory>
+                <targetPath>static</targetPath>
+                <filtering>false</filtering>
+            </resource>
         </resources>
         <plugins>
             <plugin>

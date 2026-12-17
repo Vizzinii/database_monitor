@@ -1,0 +1,36 @@
+﻿PASS 未登录访问根路径跳转到登录页 :: http://127.0.0.1:18080/login
+PASS 登录页标题
+PASS 登录页三个字段(账号/密码/登录)
+PASS 错误口令提示 :: 账号或密码错误
+PASS 登录成功进入首页 :: http://127.0.0.1:18080/
+PASS 左侧主导航仅渲染已实现入口 首页/监控/告警/系统 :: ['首页', '监控', '告警', '系统']
+PASS 首页告警总览数字存在 :: 0
+PASS 首页数据库总览含 EXAMDB 总数 :: 数据库总览
+数据库总数：1
+正常运行
+1
+已停止
+0
+告警中
+0
+禁用
+0
+未知
+0
+PASS 主机列表有 kylin10 且连接状态正常 :: [Linux] kylin10	 | 正常 | 	1.84天	 | 2.5% | 2核 | 	 | 56.45% | 2.84GB | 	 | 20.97% | 	 | 47.38% | 35.93GB | 	0 KB/s	0 KB/s	2.45 kbit/s	2.06 kbit/s	--	--	打开配置网络
+PASS 主机列表 CPU 为真实数值（非假 0）
+PASS 主机详情有基础信息/代理信息/已采指标
+PASS 主机详情 12 项指标行 :: 12
+PASS Agent密钥掩码显示（不回显明文）
+PASS 数据库列表有 EXAMDB 且状态正常 :: [DM8] EXAMDB | 192.168.17.129:5238 | 	 | 正常 | 	2.24天	11天	OPEN	NORMAL	1	0.31/s	0.21/s	0	7	--	--	打开编辑删除
+PASS 数据库列表有 OPEN/NORMAL/会话等真实字段
+PASS 数据库详情 20 项指标行 :: 20
+PASS 用户名可见，密码不回显
+PASS 告警事件页有状态筛选
+PASS 系统配置 service_key 掩码显示 ****** :: service_key	******	******	远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）	—	修改
+PASS 系统配置含 mf_invalid_time/db_invalid_time 等阈值
+PASS 无未预期的浏览器 console error / pageerror（仅错误口令登录的 1 条预期 401 资源日志已单列） :: {'unexpected': [], 'expected401': 1}
+PASS 无 5xx 请求
+PASS 退出登录回到登录页
+PASS 退出后直接访问 /hosts 被重定向登录 :: http://127.0.0.1:18080/login
+TOTAL 24/24

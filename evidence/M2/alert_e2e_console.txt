@@ -1,0 +1,31 @@
+﻿TOTAL 0/0
+PASS 登录成功（管理员会话） :: {'authenticated': True, 'authEnabled': True, 'username': 'admin'}
+PASS 准备：无同名自动化规则残留
+PASS 创建告警规则 201（id=7267） :: {'id': 7267, 'name': 'M2自动化-数据库会话数告警', 'targetType': 'DB', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 1.0, 'consecutiveTimes': 2, 'durationSec': 0, 'severity': 'WARN', 'enabled': True, 'description': 'M2 自动化：EXAMDB 会话总数 >= 1 连续 2 次；用于触
+PASS 5 项非法规则被拒绝（400 INVALID_REQUEST） :: [{'case': '未知指标', 'status': 400, 'code': 'INVALID_REQUEST'}, {'case': 'targetType 与指标不匹配', 'status': 400, 'code': 'INVALID_REQUEST'}, {'case': '非法比较符', 'status': 400, 'code': 'INVALID_REQUEST'}, {'case': '连续次数 0', 'status': 400, 'code': 'INVALID_REQUEST'}, {'c
+PASS 创建规则时尚未命中样本：没有告警事件
+PASS 连续命中达到 N=2 后创建 1 条 ACTIVE 事件 :: {'id': 7303, 'consecutiveCount': 2, 'startedAt': '2026-12-18T00:07:22.283433+08:00', 'triggerValue': 1.0}
+PASS 事件字段完整：ruleId/resourceType/resourceId/severity/startedAt/message :: 对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）
+PASS 触发值 = 首次触发样本值且 consecutiveCount==2 :: 1.0
+PASS 创建 ACTIVE 事件时 RESOLVED_AT 为空
+PASS 重复命中合并：事件总数仍为 1，同一事件 id，连续计数递增 :: {'id': 7303, 'count': 3, 'events': 1}
+PASS 平台重启（stop→start，health UP） :: ['{"status":"UP","version":"0.1.0","time":"2026-12-18T00:08:29.134945152+08:00","database":"UP"}']
+PASS 平台重启后需重新登录（旧会话不保留，重新登录 200） :: {'authenticated': True, 'authEnabled': True, 'username': 'admin'}
+PASS 重启后：仍为同一 ACTIVE 事件（id 不变、计数不丢、仅 1 条） :: {'id': 7303, 'count': 4}
+PASS 重启后继续命中仍合并到同一 ACTIVE 事件（计数继续递增、未新建） :: {'count': 5}
+PASS 临时把 EXAMDB 监控口令改错（PUT 200，响应无 password 字段） :: {'status': 200, 'hasPassword': True}
+PASS 错口令后采集失败：db.sessions.total 样本 status=ERROR 且 value=null、有错误文本 :: {'error': 'DMException: 用户名或密码错误', 'value': None}
+PASS 采集失败后 DB_INSTANCE.status=ERROR、lastError 文本存在 :: {'status': 'ERROR', 'lastError': 'DMException: 用户名或密码错误'}
+PASS 采集失败（ERROR）不消警：事件仍 ACTIVE、id 不变、连续计数未推进、未新建事件 :: {'status': 'ACTIVE', 'count': 5, 'beforeError': 5, 'resolvedAt': None}
+PASS ERROR 持续期间事件列表仍只有 1 条 ACTIVE（无新事件、无误报） :: 1
+PASS 恢复 EXAMDB 正确口令（PUT 200） :: 200
+PASS 恢复口令后样本回到 OK（value 非空） :: 2.0
+PASS 恢复后 DB_INSTANCE.status 回到 ONLINE、lastError 清空 :: {'status': 'ONLINE', 'lastError': None}
+PASS 恢复后仍命中：仍为同一 ACTIVE 事件（未重复建） :: [7303]
+PASS 修改规则阈值 1 → 99（PUT 200） :: 99.0
+PASS 新阈值下正常样本不再命中 → 事件自动 RESOLVED、resolvedAt 有值、lastValue=会话数 :: {'status': 'RESOLVED', 'resolvedAt': '2026-12-18T00:10:54.76268+08:00', 'lastValue': 2.0}
+PASS RESOLVED 后不再有 ACTIVE 事件；历史事件保留 1 条
+PASS 恢复后继续采集不再产生新事件（幂稳） :: 1
+PASS 停用自动化规则（enabled=false）
+PASS 最终：主机/数据库均为正常、无活动告警 :: {'host': 'ONLINE', 'db': 'ONLINE', 'hostActive': 0, 'dbActive': 0}
+TOTAL 29/29

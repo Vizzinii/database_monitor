@@ -1,0 +1,512 @@
+{
+  "passed": 29,
+  "total": 29,
+  "results": [
+    {
+      "name": "登录成功（管理员会话）",
+      "ok": true,
+      "detail": "{'authenticated': True, 'authEnabled': True, 'username': 'admin'}",
+      "at": "2026-12-18 00:06:41"
+    },
+    {
+      "name": "准备：无同名自动化规则残留",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-18 00:06:45"
+    },
+    {
+      "name": "创建告警规则 201（id=7267）",
+      "ok": true,
+      "detail": "{'id': 7267, 'name': 'M2自动化-数据库会话数告警', 'targetType': 'DB', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 1.0, 'consecutiveTimes': 2, 'durationSec': 0, 'severity': 'WARN', 'enabled': True, 'description': 'M2 自动化：EXAMDB 会话总数 >= 1 连续 2 次；用于触发→去重→失败不消警→恢复→RESOLVED 证据', 'createdAt': '2026-12-18T00:06:45.644926+08:00', 'updatedAt': '2026-12-18T00:06:45.644926+08:00'}",
+      "at": "2026-12-18 00:06:46"
+    },
+    {
+      "name": "5 项非法规则被拒绝（400 INVALID_REQUEST）",
+      "ok": true,
+      "detail": "[{'case': '未知指标', 'status': 400, 'code': 'INVALID_REQUEST'}, {'case': 'targetType 与指标不匹配', 'status': 400, 'code': 'INVALID_REQUEST'}, {'case': '非法比较符', 'status': 400, 'code': 'INVALID_REQUEST'}, {'case': '连续次数 0', 'status': 400, 'code': 'INVALID_REQUEST'}, {'case': '阈值缺失', 'status': 400, 'code': 'INVALID_REQUEST'}]",
+      "at": "2026-12-18 00:06:52"
+    },
+    {
+      "name": "创建规则时尚未命中样本：没有告警事件",
+      "ok": true,
+      "detail": "0",
+      "at": "2026-12-18 00:06:54"
+    },
+    {
+      "name": "连续命中达到 N=2 后创建 1 条 ACTIVE 事件",
+      "ok": true,
+      "detail": "{'id': 7303, 'consecutiveCount': 2, 'startedAt': '2026-12-18T00:07:22.283433+08:00', 'triggerValue': 1.0}",
+      "at": "2026-12-18 00:07:25"
+    },
+    {
+      "name": "事件字段完整：ruleId/resourceType/resourceId/severity/startedAt/message",
+      "ok": true,
+      "detail": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）",
+      "at": "2026-12-18 00:07:25"
+    },
+    {
+      "name": "触发值 = 首次触发样本值且 consecutiveCount==2",
+      "ok": true,
+      "detail": "1.0",
+      "at": "2026-12-18 00:07:25"
+    },
+    {
+      "name": "创建 ACTIVE 事件时 RESOLVED_AT 为空",
+      "ok": true,
+      "detail": "None",
+      "at": "2026-12-18 00:07:25"
+    },
+    {
+      "name": "重复命中合并：事件总数仍为 1，同一事件 id，连续计数递增",
+      "ok": true,
+      "detail": "{'id': 7303, 'count': 3, 'events': 1}",
+      "at": "2026-12-18 00:07:54"
+    },
+    {
+      "name": "平台重启（stop→start，health UP）",
+      "ok": true,
+      "detail": "['{\"status\":\"UP\",\"version\":\"0.1.0\",\"time\":\"2026-12-18T00:08:29.134945152+08:00\",\"database\":\"UP\"}']",
+      "at": "2026-12-18 00:08:30"
+    },
+    {
+      "name": "平台重启后需重新登录（旧会话不保留，重新登录 200）",
+      "ok": true,
+      "detail": "{'authenticated': True, 'authEnabled': True, 'username': 'admin'}",
+      "at": "2026-12-18 00:08:31"
+    },
+    {
+      "name": "重启后：仍为同一 ACTIVE 事件（id 不变、计数不丢、仅 1 条）",
+      "ok": true,
+      "detail": "{'id': 7303, 'count': 4}",
+      "at": "2026-12-18 00:08:32"
+    },
+    {
+      "name": "重启后继续命中仍合并到同一 ACTIVE 事件（计数继续递增、未新建）",
+      "ok": true,
+      "detail": "{'count': 5}",
+      "at": "2026-12-18 00:08:56"
+    },
+    {
+      "name": "临时把 EXAMDB 监控口令改错（PUT 200，响应无 password 字段）",
+      "ok": true,
+      "detail": "{'status': 200, 'hasPassword': True}",
+      "at": "2026-12-18 00:09:01"
+    },
+    {
+      "name": "错口令后采集失败：db.sessions.total 样本 status=ERROR 且 value=null、有错误文本",
+      "ok": true,
+      "detail": "{'error': 'DMException: 用户名或密码错误', 'value': None}",
+      "at": "2026-12-18 00:09:25"
+    },
+    {
+      "name": "采集失败后 DB_INSTANCE.status=ERROR、lastError 文本存在",
+      "ok": true,
+      "detail": "{'status': 'ERROR', 'lastError': 'DMException: 用户名或密码错误'}",
+      "at": "2026-12-18 00:09:27"
+    },
+    {
+      "name": "采集失败（ERROR）不消警：事件仍 ACTIVE、id 不变、连续计数未推进、未新建事件",
+      "ok": true,
+      "detail": "{'status': 'ACTIVE', 'count': 5, 'beforeError': 5, 'resolvedAt': None}",
+      "at": "2026-12-18 00:09:31"
+    },
+    {
+      "name": "ERROR 持续期间事件列表仍只有 1 条 ACTIVE（无新事件、无误报）",
+      "ok": true,
+      "detail": "1",
+      "at": "2026-12-18 00:09:43"
+    },
+    {
+      "name": "恢复 EXAMDB 正确口令（PUT 200）",
+      "ok": true,
+      "detail": "200",
+      "at": "2026-12-18 00:09:45"
+    },
+    {
+      "name": "恢复口令后样本回到 OK（value 非空）",
+      "ok": true,
+      "detail": "2.0",
+      "at": "2026-12-18 00:10:28"
+    },
+    {
+      "name": "恢复后 DB_INSTANCE.status 回到 ONLINE、lastError 清空",
+      "ok": true,
+      "detail": "{'status': 'ONLINE', 'lastError': None}",
+      "at": "2026-12-18 00:10:30"
+    },
+    {
+      "name": "恢复后仍命中：仍为同一 ACTIVE 事件（未重复建）",
+      "ok": true,
+      "detail": "[7303]",
+      "at": "2026-12-18 00:10:32"
+    },
+    {
+      "name": "修改规则阈值 1 → 99（PUT 200）",
+      "ok": true,
+      "detail": "99.0",
+      "at": "2026-12-18 00:10:33"
+    },
+    {
+      "name": "新阈值下正常样本不再命中 → 事件自动 RESOLVED、resolvedAt 有值、lastValue=会话数",
+      "ok": true,
+      "detail": "{'status': 'RESOLVED', 'resolvedAt': '2026-12-18T00:10:54.76268+08:00', 'lastValue': 2.0}",
+      "at": "2026-12-18 00:10:57"
+    },
+    {
+      "name": "RESOLVED 后不再有 ACTIVE 事件；历史事件保留 1 条",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-18 00:10:58"
+    },
+    {
+      "name": "恢复后继续采集不再产生新事件（幂稳）",
+      "ok": true,
+      "detail": "1",
+      "at": "2026-12-18 00:11:35"
+    },
+    {
+      "name": "停用自动化规则（enabled=false）",
+      "ok": true,
+      "detail": "False",
+      "at": "2026-12-18 00:11:36"
+    },
+    {
+      "name": "最终：主机/数据库均为正常、无活动告警",
+      "ok": true,
+      "detail": "{'host': 'ONLINE', 'db': 'ONLINE', 'hostActive': 0, 'dbActive': 0}",
+      "at": "2026-12-18 00:11:41"
+    }
+  ],
+  "evidence": {
+    "rule": {
+      "id": 7267,
+      "name": "M2自动化-数据库会话数告警",
+      "targetType": "DB",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 1.0,
+      "consecutiveTimes": 2,
+      "durationSec": 0,
+      "severity": "WARN",
+      "enabled": true,
+      "description": "M2 自动化：EXAMDB 会话总数 >= 1 连续 2 次；用于触发→去重→失败不消警→恢复→RESOLVED 证据",
+      "createdAt": "2026-12-18T00:06:45.644926+08:00",
+      "updatedAt": "2026-12-18T00:06:45.644926+08:00"
+    },
+    "ruleBody": {
+      "name": "M2自动化-数据库会话数告警",
+      "targetType": "DB",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 1,
+      "consecutiveTimes": 2,
+      "durationSec": 0,
+      "severity": "WARN",
+      "enabled": true,
+      "description": "M2 自动化：EXAMDB 会话总数 >= 1 连续 2 次；用于触发→去重→失败不消警→恢复→RESOLVED 证据"
+    },
+    "ruleValidationNegatives": [
+      {
+        "case": "未知指标",
+        "status": 400,
+        "code": "INVALID_REQUEST"
+      },
+      {
+        "case": "targetType 与指标不匹配",
+        "status": 400,
+        "code": "INVALID_REQUEST"
+      },
+      {
+        "case": "非法比较符",
+        "status": 400,
+        "code": "INVALID_REQUEST"
+      },
+      {
+        "case": "连续次数 0",
+        "status": 400,
+        "code": "INVALID_REQUEST"
+      },
+      {
+        "case": "阈值缺失",
+        "status": 400,
+        "code": "INVALID_REQUEST"
+      }
+    ],
+    "eventAtTrigger": {
+      "id": 7303,
+      "ruleId": 7267,
+      "ruleName": "M2自动化-数据库会话数告警",
+      "severity": "WARN",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 1.0,
+      "resourceType": "DB",
+      "resourceId": 1036,
+      "resourceName": "EXAMDB",
+      "status": "ACTIVE",
+      "startedAt": "2026-12-18T00:07:22.283433+08:00",
+      "resolvedAt": null,
+      "triggerValue": 1.0,
+      "lastValue": 1.0,
+      "consecutiveCount": 2,
+      "lastEvaluatedAt": "2026-12-18T00:07:22.283433+08:00",
+      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
+    },
+    "latestSamplesAtTrigger": [
+      {
+        "id": 7297,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "batchId": "c3240c2b-9661-4988-a054-f9daf4ab7dc2",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.stat",
+        "metric": "db.sessions.total",
+        "value": 1.0,
+        "valueText": null,
+        "unit": "count",
+        "status": "OK",
+        "error": null,
+        "collectedAt": "2026-12-18T00:07:22.283433+08:00",
+        "receivedAt": "2026-12-18T00:07:22.287115+08:00"
+      },
+      {
+        "id": 7286,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "batchId": "55dd31c4-03e8-4cb1-bd40-6e62432d108f",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.stat",
+        "metric": "db.sessions.total",
+        "value": 2.0,
+        "valueText": null,
+        "unit": "count",
+        "status": "OK",
+        "error": null,
+        "collectedAt": "2026-12-18T00:06:53.138203+08:00",
+        "receivedAt": "2026-12-18T00:06:53.140882+08:00"
+      },
+      {
+        "id": 7261,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "batchId": "6203e6e4-d70b-41f8-80fe-5be3e6c47f9e",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.stat",
+        "metric": "db.sessions.total",
+        "value": 2.0,
+        "valueText": null,
+        "unit": "count",
+        "status": "OK",
+        "error": null,
+        "collectedAt": "2026-12-18T00:06:21.957647+08:00",
+        "receivedAt": "2026-12-18T00:06:21.959462+08:00"
+      },
+      {
+        "id": 7251,
+        "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+        "batchId": "a9253458-f9ef-47c2-b23b-9bf528ad5dca",
+        "resourceType": "DB",
+        "resourceId": 1036,
+        "family": "db.stat",
+        "metric": "db.sessions.total",
+        "value": 2.0,
+        "valueText": null,
+        "unit": "count",
+        "status": "OK",
+        "error": null,
+        "collectedAt": "2026-12-18T00:05:52.761338+08:00",
+        "receivedAt": "2026-12-18T00:05:52.764917+08:00"
+      }
+    ],
+    "eventAfterDedupe": {
+      "id": 7303,
+      "ruleId": 7267,
+      "ruleName": "M2自动化-数据库会话数告警",
+      "severity": "WARN",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 1.0,
+      "resourceType": "DB",
+      "resourceId": 1036,
+      "resourceName": "EXAMDB",
+      "status": "ACTIVE",
+      "startedAt": "2026-12-18T00:07:22.283433+08:00",
+      "resolvedAt": null,
+      "triggerValue": 1.0,
+      "lastValue": 1.0,
+      "consecutiveCount": 3,
+      "lastEvaluatedAt": "2026-12-18T00:07:53.462552+08:00",
+      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
+    },
+    "restartOutput": [
+      "DEMX platform stopped (pid 434863)",
+      "DEMX platform started (pid 435579) at http://127.0.0.1:18080/"
+    ],
+    "eventAfterRestart": {
+      "id": 7303,
+      "ruleId": 7267,
+      "ruleName": "M2自动化-数据库会话数告警",
+      "severity": "WARN",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 1.0,
+      "resourceType": "DB",
+      "resourceId": 1036,
+      "resourceName": "EXAMDB",
+      "status": "ACTIVE",
+      "startedAt": "2026-12-18T00:07:22.283433+08:00",
+      "resolvedAt": null,
+      "triggerValue": 1.0,
+      "lastValue": 2.0,
+      "consecutiveCount": 4,
+      "lastEvaluatedAt": "2026-12-18T00:08:22.605435+08:00",
+      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
+    },
+    "eventAfterRestartContinued": {
+      "id": 7303,
+      "ruleId": 7267,
+      "ruleName": "M2自动化-数据库会话数告警",
+      "severity": "WARN",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 1.0,
+      "resourceType": "DB",
+      "resourceId": 1036,
+      "resourceName": "EXAMDB",
+      "status": "ACTIVE",
+      "startedAt": "2026-12-18T00:07:22.283433+08:00",
+      "resolvedAt": null,
+      "triggerValue": 1.0,
+      "lastValue": 2.0,
+      "consecutiveCount": 5,
+      "lastEvaluatedAt": "2026-12-18T00:08:53.967738+08:00",
+      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
+    },
+    "errorSample": {
+      "id": 7373,
+      "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+      "batchId": "4530d4d8-dde5-4625-9e7f-29ab26a27fd5",
+      "resourceType": "DB",
+      "resourceId": 1036,
+      "family": "db.stat",
+      "metric": "db.sessions.total",
+      "value": null,
+      "valueText": null,
+      "unit": "count",
+      "status": "ERROR",
+      "error": "DMException: 用户名或密码错误",
+      "collectedAt": "2026-12-18T00:09:24.189001+08:00",
+      "receivedAt": "2026-12-18T00:09:24.192066+08:00"
+    },
+    "dbStateDuringError": {
+      "status": "ERROR",
+      "lastError": "DMException: 用户名或密码错误"
+    },
+    "eventDuringError": {
+      "id": 7303,
+      "ruleId": 7267,
+      "ruleName": "M2自动化-数据库会话数告警",
+      "severity": "WARN",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 1.0,
+      "resourceType": "DB",
+      "resourceId": 1036,
+      "resourceName": "EXAMDB",
+      "status": "ACTIVE",
+      "startedAt": "2026-12-18T00:07:22.283433+08:00",
+      "resolvedAt": null,
+      "triggerValue": 1.0,
+      "lastValue": 2.0,
+      "consecutiveCount": 5,
+      "lastEvaluatedAt": "2026-12-18T00:08:53.967738+08:00",
+      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
+    },
+    "recoveredSample": {
+      "id": 7407,
+      "agentId": "9a827344-6562-4ebc-9ffc-e3b71de714d9",
+      "batchId": "897f2ce0-4e97-4943-914a-fd1ba91a33ee",
+      "resourceType": "DB",
+      "resourceId": 1036,
+      "family": "db.stat",
+      "metric": "db.sessions.total",
+      "value": 2.0,
+      "valueText": null,
+      "unit": "count",
+      "status": "OK",
+      "error": null,
+      "collectedAt": "2026-12-18T00:10:23.5523+08:00",
+      "receivedAt": "2026-12-18T00:10:23.554257+08:00"
+    },
+    "eventAfterRecover": {
+      "id": 7303,
+      "ruleId": 7267,
+      "ruleName": "M2自动化-数据库会话数告警",
+      "severity": "WARN",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 1.0,
+      "resourceType": "DB",
+      "resourceId": 1036,
+      "resourceName": "EXAMDB",
+      "status": "ACTIVE",
+      "startedAt": "2026-12-18T00:07:22.283433+08:00",
+      "resolvedAt": null,
+      "triggerValue": 1.0,
+      "lastValue": 2.0,
+      "consecutiveCount": 6,
+      "lastEvaluatedAt": "2026-12-18T00:10:23.5523+08:00",
+      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
+    },
+    "ruleAfterThresholdChange": {
+      "id": 7267,
+      "name": "M2自动化-数据库会话数告警",
+      "targetType": "DB",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 99.0,
+      "consecutiveTimes": 2,
+      "durationSec": 0,
+      "severity": "WARN",
+      "enabled": true,
+      "description": "M2 自动化：EXAMDB 会话总数 >= 1 连续 2 次；用于触发→去重→失败不消警→恢复→RESOLVED 证据",
+      "createdAt": "2026-12-18T00:06:45.644926+08:00",
+      "updatedAt": "2026-12-18T00:10:32.825031+08:00"
+    },
+    "eventResolved": {
+      "id": 7303,
+      "ruleId": 7267,
+      "ruleName": "M2自动化-数据库会话数告警",
+      "severity": "WARN",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 99.0,
+      "resourceType": "DB",
+      "resourceId": 1036,
+      "resourceName": "EXAMDB",
+      "status": "RESOLVED",
+      "startedAt": "2026-12-18T00:07:22.283433+08:00",
+      "resolvedAt": "2026-12-18T00:10:54.76268+08:00",
+      "triggerValue": 1.0,
+      "lastValue": 2.0,
+      "consecutiveCount": 0,
+      "lastEvaluatedAt": "2026-12-18T00:10:54.76268+08:00",
+      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）；已恢复正常：当前值 2 不满足 >= 99"
+    },
+    "ruleFinal": {
+      "id": 7267,
+      "name": "M2自动化-数据库会话数告警",
+      "targetType": "DB",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 99.0,
+      "consecutiveTimes": 2,
+      "durationSec": 0,
+      "severity": "WARN",
+      "enabled": false,
+      "description": "M2 自动化：EXAMDB 会话总数 >= 1 连续 2 次；用于触发→去重→失败不消警→恢复→RESOLVED 证据",
+      "createdAt": "2026-12-18T00:06:45.644926+08:00",
+      "updatedAt": "2026-12-18T00:11:36.14388+08:00"
+    }
+  }
+}

@@ -12,6 +12,8 @@ import java.util.Set;
  */
 public final class MetricCatalog {
     private static final Map<String, List<String>> FAMILIES = new LinkedHashMap<>();
+    /** metric -> {中文名, 单位, 对象类型}；告警规则表单与页面标签共用。 */
+    private static final Map<String, String[]> INFO = new LinkedHashMap<>();
 
     static {
         FAMILIES.put("host.stat", List.of(
@@ -30,6 +32,42 @@ public final class MetricCatalog {
             "db.tablespace.used_mb", "db.tablespace.free_mb", "db.tablespace.count"));
         FAMILIES.put("db.arch", List.of(
             "db.archive.mode", "db.archive.enabled", "db.archived_log.count"));
+        info("host.cpu.usage_percent", "CPU 使用率", "%", "HOST");
+        info("host.memory.usage_percent", "内存使用率", "%", "HOST");
+        info("host.swap.usage_percent", "交换区使用率", "%", "HOST");
+        info("host.disk.usage_percent", "文件系统使用率", "%", "HOST");
+        info("host.load.1m", "1 分钟平均负载", "count", "HOST");
+        info("host.load.5m", "5 分钟平均负载", "count", "HOST");
+        info("host.load.15m", "15 分钟平均负载", "count", "HOST");
+        info("host.net.rx_kbps", "网络接收速率", "kbit/s", "HOST");
+        info("host.net.tx_kbps", "网络发送速率", "kbit/s", "HOST");
+        info("host.disk.read_kbps", "磁盘读速率", "KB/s", "HOST");
+        info("host.disk.write_kbps", "磁盘写速率", "KB/s", "HOST");
+        info("host.uptime_seconds", "主机运行时长", "s", "HOST");
+        info("db.instance.open", "实例是否 OPEN", "bool", "DB");
+        info("db.instance.mode", "实例模式", "text", "DB");
+        info("db.instance.version", "数据库版本", "text", "DB");
+        info("db.uptime_seconds", "实例运行时长", "s", "DB");
+        info("db.license.days_remaining", "许可证到期剩余天数", "day", "DB");
+        info("db.sessions.total", "会话总数", "count", "DB");
+        info("db.sessions.active", "活跃会话数", "count", "DB");
+        info("db.locks.total", "锁总数", "count", "DB");
+        info("db.trx.wait_count", "等待事务数", "count", "DB");
+        info("db.tps", "每秒事务数 TPS", "/s", "DB");
+        info("db.qps", "每秒查询数 QPS", "/s", "DB");
+        info("db.tablespace.usage_percent", "表空间总体使用率", "%", "DB");
+        info("db.tablespace.max_usage_percent", "单表空间最高使用率", "%", "DB");
+        info("db.tablespace.total_mb", "非临时表空间总容量", "MB", "DB");
+        info("db.tablespace.used_mb", "表空间已用容量", "MB", "DB");
+        info("db.tablespace.free_mb", "表空间空闲容量", "MB", "DB");
+        info("db.tablespace.count", "表空间数", "count", "DB");
+        info("db.archive.mode", "归档模式", "text", "DB");
+        info("db.archive.enabled", "是否开启归档", "bool", "DB");
+        info("db.archived_log.count", "归档日志记录数", "count", "DB");
+    }
+
+    private static void info(String metric, String label, String unit, String targetType) {
+        INFO.put(metric, new String[] {label, unit, targetType});
     }
 
     private MetricCatalog() {
@@ -57,5 +95,22 @@ public final class MetricCatalog {
         Set<String> all = new LinkedHashSet<>();
         FAMILIES.values().forEach(all::addAll);
         return all;
+    }
+
+    public static List<Map<String, Object>> describeAll() {
+        List<Map<String, Object>> list = new java.util.ArrayList<>();
+        for (String family : FAMILIES.keySet()) {
+            for (String metric : metricsOf(family)) {
+                String[] info = INFO.getOrDefault(metric, new String[] {metric, "", "host.stat".equals(family) ? "HOST" : "DB"});
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("metric", metric);
+                m.put("label", info[0]);
+                m.put("unit", info[1]);
+                m.put("targetType", info[2]);
+                m.put("family", family);
+                list.add(m);
+            }
+        }
+        return list;
     }
 }

@@ -1,0 +1,154 @@
+package com.southgrid.demx.service;
+
+import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.config.DemxProperties;
+import com.southgrid.demx.model.Models.SystemConfigUpdateRequest;
+import com.southgrid.demx.store.ConfigStore;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Service;
+
+/**
+ * 系统配置最小页：service_key 等配置项掩码显示、修改不回显；关键阈值/刷新频率读取自 SYSTEM_CONFIG。
+ * 真实值（masked=1）只写入、不读出：任何接口都只返回 "******"。
+ */
+@Service
+public class SystemConfigService implements ApplicationRunner {
+    private static final Logger log = LoggerFactory.getLogger(SystemConfigService.class);
+    public static final String MASK = "******";
+    private static final Map<String, String> DEFAULTS = new LinkedHashMap<>();
+    private static final Map<String, int[]> NUMERIC_BOUNDS = new LinkedHashMap<>();
+    private static final Map<String, String> GROUP = new LinkedHashMap<>();
+
+    static {
+        DEFAULTS.put("mf_invalid_time", "180");
+        DEFAULTS.put("db_invalid_time", "300");
+        DEFAULTS.put("process_invalid_time", "300");
+        DEFAULTS.put("dem_page_refresh_freq", "60");
+        DEFAULTS.put("dashboard_refresh_freq", "10");
+        DEFAULTS.put("service_key", MASK);
+        NUMERIC_BOUNDS.put("mf_invalid_time", new int[] {10, 86400});
+        NUMERIC_BOUNDS.put("db_invalid_time", new int[] {10, 86400});
+        NUMERIC_BOUNDS.put("process_invalid_time", new int[] {10, 86400});
+        NUMERIC_BOUNDS.put("dem_page_refresh_freq", new int[] {5, 3600});
+        NUMERIC_BOUNDS.put("dashboard_refresh_freq", new int[] {5, 3600});
+        GROUP.put("service_key", "8.其他功能");
+        for (String k : List.of("mf_invalid_time", "db_invalid_time", "process_invalid_time", "dem_page_refresh_freq",
+            "dashboard_refresh_freq")) {
+            GROUP.put(k, "失联与刷新");
+        }
+    }
+
+    private final ConfigStore configs;
+    private final TimeService times;
+    private final DemxProperties props;
+    private final SecureRandom random = new SecureRandom();
+
+    public SystemConfigService(ConfigStore configs, TimeService times, DemxProperties props) {
+        this.configs = configs;
+        this.times = times;
+        this.props = props;
+    }
+
+    /** 启动时确保 service_key 有真实随机值（默认配置/迁移占位时生成），不记录值到日志。 */
+    @Override
+    public void run(ApplicationArguments args) {
+        try {
+            LocalDateTime now = times.now();
+            String current = configs.systemConfig("service_key");
+            if (current == null) {
+                configs.insertSystemConfig("service_key", randomSecret(), true,
+                    "远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）", now);
+                log.info("System config service_key initialized (masked, value not logged)");
+            } else if (current.startsWith("__PENDING") || current.isBlank() || MASK.equals(current)) {
+                configs.updateSystemConfig("service_key", randomSecret(), now);
+                log.info("System config service_key generated (masked, value not logged)");
+            }
+        } catch (RuntimeException e) {
+            log.error("service_key bootstrap failed: {}", e.getMessage());
+        }
+    }
+
+    private String randomSecret() {
+        byte[] raw = new byte[24];
+        random.nextBytes(raw);
+        return HexFormat.of().formatHex(raw);
+    }
+
+    public List<Map<String, Object>> list() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> row : configs.listSystemConfig()) {
+            String key = (String) row.get("configKey");
+            boolean masked = Boolean.TRUE.equals(row.get("masked")) || "service_key".equals(key);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("configKey", key);
+            m.put("configValue", masked ? MASK : row.get("configValue"));
+            m.put("masked", masked);
+            m.put("defaultValue", DEFAULTS.getOrDefault(key, ""));
+            m.put("description", row.get("description"));
+            m.put("group", GROUP.getOrDefault(key, "其他"));
+            m.put("editable", true);
+            m.put("updatedAt", times.iso((LocalDateTime) row.get("updatedAt")));
+            out.add(m);
+        }
+        return out;
+    }
+
+    public Map<String, Object> update(String key, SystemConfigUpdateRequest req) {
+        if (key == null || !DEFAULTS.containsKey(key)) {
+            throw ApiException.notFound("配置项不存在: " + key);
+        }
+        if (req == null || req.value() == null) {
+            throw ApiException.badRequest("value 必填");
+        }
+        String value = req.value().trim();
+        LocalDateTime now = times.now();
+        if ("service_key".equals(key)) {
+            if (value.isEmpty() || MASK.equals(value)) {
+                throw ApiException.badRequest("请填写新的 service_key（不能为空或仅星号）");
+            }
+            if (value.length() < 8 || value.length() > 128) {
+                throw ApiException.badRequest("service_key 长度需为 8-128 字符");
+            }
+            configs.updateSystemConfig(key, value, now);
+            Map<String, Object> resp = new LinkedHashMap<>();
+            resp.put("configKey", key);
+            resp.put("masked", true);
+            resp.put("saved", true);
+            resp.put("updatedAt", times.iso(now));
+            log.info("System config updated: key=service_key (value hidden)");
+            return resp;
+        }
+        int[] bounds = NUMERIC_BOUNDS.get(key);
+        int number;
+        try {
+            number = Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            throw ApiException.badRequest("配置项 " + key + " 必须为整数");
+        }
+        if (number < bounds[0] || number > bounds[1]) {
+            throw ApiException.badRequest(key + " 取值范围 " + bounds[0] + "-" + bounds[1] + "（秒）");
+        }
+        configs.updateSystemConfig(key, Integer.toString(number), now);
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("configKey", key);
+        resp.put("configValue", number);
+        resp.put("saved", true);
+        resp.put("updatedAt", times.iso(now));
+        if ("mf_invalid_time".equals(key)) {
+            // 探针离线阈值读取 SYSTEM_CONFIG.mf_invalid_time（无需额外同步）
+            log.info("mf_invalid_time updated to {}s (applies to agent probe offline check and liveness scheduler)", number);
+        }
+        return resp;
+    }
+}

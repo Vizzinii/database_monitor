@@ -54,6 +54,28 @@ public class ConfigStore {
         }
     }
 
+    public List<java.util.Map<String, Object>> listSystemConfig() {
+        return jdbc.query("SELECT CONFIG_KEY, CONFIG_VALUE, MASKED, DESCRIPTION, UPDATED_AT FROM SYSTEM_CONFIG "
+            + "ORDER BY CONFIG_KEY", (rs, i) -> {
+                java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("configKey", rs.getString("CONFIG_KEY"));
+                m.put("configValue", rs.getString("CONFIG_VALUE"));
+                m.put("masked", Rows.bool(rs, "MASKED"));
+                m.put("description", rs.getString("DESCRIPTION"));
+                m.put("updatedAt", Rows.ldt(rs, "UPDATED_AT"));
+                return m;
+            });
+    }
+
+    public void updateSystemConfig(String key, String value, LocalDateTime now) {
+        jdbc.update("UPDATE SYSTEM_CONFIG SET CONFIG_VALUE=?, UPDATED_AT=? WHERE CONFIG_KEY=?", value, Rows.ts(now), key);
+    }
+
+    public void insertSystemConfig(String key, String value, boolean masked, String description, LocalDateTime now) {
+        jdbc.update("INSERT INTO SYSTEM_CONFIG (CONFIG_KEY, CONFIG_VALUE, MASKED, DESCRIPTION, UPDATED_AT) "
+            + "VALUES (?,?,?,?,?)", key, value, masked ? 1 : 0, description, Rows.ts(now));
+    }
+
     // ------------------------------------------------------------ collect config
 
     public static CollectConfigRow mapConfig(ResultSet rs, int rowNum) throws SQLException {
@@ -152,6 +174,12 @@ public class ConfigStore {
             jdbc.update("UPDATE DB_INSTANCE SET STATUS=?, LAST_SUCCESS_AT=?, LAST_ERROR=?, UPDATED_AT=? WHERE ID=?",
                 status, Rows.ts(lastSuccessAt), lastError, Rows.ts(now), id);
         }
+    }
+
+    /** 失联判定：启用中的 ONLINE/ERROR 数据库实例，距上次上报（UPDATED_AT 由每次上报刷新）超过 db_invalid_time → UNKNOWN。 */
+    public int markStaleDbs(LocalDateTime cutoff, LocalDateTime now) {
+        return jdbc.update("UPDATE DB_INSTANCE SET STATUS='UNKNOWN', UPDATED_AT=? WHERE ENABLED=1 "
+            + "AND STATUS IN ('ONLINE','ERROR') AND (UPDATED_AT IS NULL OR UPDATED_AT < ?)", Rows.ts(now), Rows.ts(cutoff));
     }
 
     // ------------------------------------------------------------ credentials
