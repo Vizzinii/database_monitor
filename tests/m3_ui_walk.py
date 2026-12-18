@@ -45,7 +45,7 @@ def main():
         rec.check("未登录访问根路径跳转登录页", "/login" in page.url, page.url)
         shot("m3_01_login")
         rec.check("登录页标题/字段（官方对照项：系统名+账号/密码/登录）",
-                  page.locator(".login-title").inner_text() == "达梦企业管理系统" and page.locator(".login-field input").count() == 2 and page.locator(".login-submit").count() == 1)
+                  page.locator(".login-title").inner_text() == "数据库监控平台" and page.locator(".login-field input").count() == 2 and page.locator(".login-submit").count() == 1)
         page.fill("input[name=username]", "admin")
         page.fill("input[name=password]", "wrong-password")
         page.click(".login-submit")

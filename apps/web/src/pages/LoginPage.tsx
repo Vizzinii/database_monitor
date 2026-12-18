@@ -60,7 +60,7 @@ export default function LoginPage({ onLoggedIn }: { onLoggedIn: () => Promise<vo
         <div className="login-art-caption">主机与数据库监控 · 真实采集 · 阈值告警</div>
       </div>
       <div className="login-card">
-        <h1 className="login-title">达梦企业管理系统</h1>
+        <h1 className="login-title">数据库监控平台</h1>
         <form onSubmit={submit} noValidate>
           <label className="login-field">
             <span className="login-field-icon"><IconUser size={18} /></span>

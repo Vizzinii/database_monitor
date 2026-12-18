@@ -2,7 +2,7 @@
 
 - 日期：2026-12-17
 - 适用范围：W0-B 阶段一（数据通道打通）已实现的**主机 12 项 + 数据库 20 项**；指标名与平台 `MetricCatalog`、Agent `Metrics` 枚举一致。
-- 口径依据：W0-A 的 `behavior-record.md` §3/§5、`ui-field-checklist.md`、达梦 V8 `V$` 视图实测（EXAMDB 5238，2026-12-17）。
+- 口径依据：W0-A 的 `behavior-record.md` §3/§5、`ui-field-checklist.md`、DM8 `V$` 视图实测（EXAMDB 5238，2026-12-17）。
 - 通用约定：
   - 样本 `status` ∈ `OK` / `ERROR` / `NO_DATA`；**ERROR 与 NO_DATA 的 `value` 必须为 null，绝不写 0**；ERROR 必带 `error` 文本。
   - `OK` 数值指标有 `value`（DOUBLE）；文本型指标（mode/version/archive.mode）有 `valueText`、`value=null`；`open`/`archive.enabled` 同时给数值 0/1 与文本。
@@ -57,7 +57,7 @@
 | `db.tps` | 每秒事务数 | /s | `SELECT NAME, STAT_VAL FROM V$SYSSTAT WHERE NAME IN ('select statements','transaction commit count','transaction rollback count')`；`((Δcommit + Δrollback) / Δsec)` | 同上 → ERROR | **首次采集无基线**、两次采集间隔 <100ms、或任一计数器回退（实例重启）→ NO_DATA，附原因到 `error` |
 | `db.qps` | 每秒查询数 | /s | 同上，`Δselect statements / Δsec` | 同上 → ERROR | 同上 |
 
-- 说明：达梦 `V$SYSSTAT` 列名为 `STAT_VAL`（不是 VALUE）；`V$SESSIONS` 仅显示当前登录用户可见的会话（`SYSDBA` 可看全部）；因此 W0-B 用 `SYSDBA` 口径与 W0-A 页面“会话 6 / TPS 3 / QPS 2”同源。实测 2026-12-17 21:07：会话 total=2 / active=2、locks=11、trx.wait=0、tps=0.25、qps=0.18（空闲环境）；`db.tps/qps` 首次为 NO_DATA，下一周期起为 OK。
+- 说明：DM8 `V$SYSSTAT` 列名为 `STAT_VAL`（不是 VALUE）；`V$SESSIONS` 仅显示当前登录用户可见的会话（`SYSDBA` 可看全部）；因此 W0-B 用 `SYSDBA` 口径与 W0-A 页面“会话 6 / TPS 3 / QPS 2”同源。实测 2026-12-17 21:07：会话 total=2 / active=2、locks=11、trx.wait=0、tps=0.25、qps=0.18（空闲环境）；`db.tps/qps` 首次为 NO_DATA，下一周期起为 OK。
 - 速率单位为以两次采集为窗口的瞬时值，不是 5m/1h 汇总（多级汇总 W1）。
 
 ## 4. 表空间（family `db.tablespace`，6 项）

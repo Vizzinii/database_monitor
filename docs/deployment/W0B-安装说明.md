@@ -8,9 +8,9 @@
 | 组件 | 说明 | 前置 |
 |---|---|---|
 | 平台 `southgrid-dem-server.jar` | Spring Boot 3 可执行 jar（内嵌前端静态包与 V001/V002 迁移脚本） | Java 17（Temurin 17.0.21.1 已测）；仅监听 `127.0.0.1:18080`（可改） |
-| 元数据库 | 达梦 DM8 实例中的独立 schema（测试机：DEMXDB 5237，schema `DEMX`；验收 fresh：schema `DEMX_M3`） | DM8 已启动；一个具备 `RESOURCE` 角色（CREATE TABLE 等）的用户；空 schema 首次启动自动迁移 |
+| 元数据库 | DM8 实例中的独立 schema（测试机：DEMXDB 5237，schema `DEMX`；验收 fresh：schema `DEMX_M3`） | DM8 已启动；一个具备 `RESOURCE` 角色（CREATE TABLE 等）的用户；空 schema 首次启动自动迁移 |
 | 自研 Agent | `demx-agent.jar` + `DmJdbcDriver.jar` + `bin/*.sh`（离线包 `demx-agent-0.1.0.tar.gz`） | Java 17；只主动出站，不监听任何端口 |
-| 被监控数据库 | 达梦 DM8（如 EXAMDB 5238），账号需可见 `V$*`/`DBA_*` 视图（W0-B 用 SYSDBA 口径） | JDBC 网络可达（Agent 直连 + 平台直连测试） |
+| 被监控数据库 | DM8（如 EXAMDB 5238），账号需可见 `V$*`/`DBA_*` 视图（W0-B 用 SYSDBA 口径） | JDBC 网络可达（Agent 直连 + 平台直连测试） |
 
 测试机已有工具（本环境）：`/opt/demx/tools/jdk-17.0.21.1+2`、`/opt/demx/tools/apache-maven-3.9.16`（仅构建机需要 Maven；运行机只要 JDK 17）。
 
@@ -60,7 +60,7 @@ curl -s http://127.0.0.1:18080/api/health
 demx-agent-0.1.0.tar.gz
 ├── install.sh                      # 安装脚本（生成 agent.key 到 conf/agent.properties，600）
 ├── demx-agent.jar                  # 自研 Agent（shade，含 Jackson）
-├── lib/DmJdbcDriver.jar            # 第三方达梦 JDBC 驱动
+├── lib/DmJdbcDriver.jar            # 第三方 DM JDBC 驱动
 ├── bin/{start.sh,stop.sh,status.sh}
 └── conf/agent.properties.template
 ```

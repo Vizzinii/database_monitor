@@ -19,7 +19,7 @@ W0-B 从零重建自研平台（旧原型 `database-monitor/` 冻结停用，表
 | 加密 | 平台侧 AES-256-GCM（JDK 自带 `javax.crypto`）；落库主密钥 `DEMX_MASTER_KEY`，下发 Agent 用 `SHA-256("demx-db-cred-v1|"+agentId+"|"+agentKey)` 派生 | 不引第三方 KMS；主密钥不离开平台；满足评审“落库主密钥+下发派生密钥”口径 |
 | Agent | Java 17 独立进程：`java.net.http.HttpClient` + Jackson + DM8 JDBC；无 Spring；`maven-shade-plugin` 打可执行 fat jar + 系统范围驱动 | 启动快、内存小（Xmx128m）；符合计划“Java 17 Agent，不依赖官方 dmagent”；主动出站、无监听端口 |
 | 前端 | 阶段二：React + TypeScript + Vite，宿主机 `npm run build` 后上传静态包（测试机无 Node） | 计划指定；内存限制下不在测试机跑 Node 构建 |
-| 存储 | 达梦 DM8 实例 DEMXDB（5237）/模式 DEMX，V001 新建 14 张表；旧 6 张 `DEMX_*` 备份并改名 `OLD_DEMX_*` | 计划与评审要求；不沿用旧原型表 |
+| 存储 | DM8 实例 DEMXDB（5237）/模式 DEMX，V001 新建 14 张表；旧 6 张 `DEMX_*` 备份并改名 `OLD_DEMX_*` | 计划与评审要求；不沿用旧原型表 |
 | 运行 | 平台 `-Xms128m -Xmx320m`、Agent `-Xms64m -Xmx128m`（`-XX:+UseSerialGC`）；平台绑定 `127.0.0.1:18080`；系统默认 Java 8 不动，启动脚本显式 `JAVA_HOME=/opt/demx/tools/jdk-17.0.21.1+2` | 2.9 GB 内存；与官方 dmagent（Java 8）隔离 |
 | 驱动 | `libs/DmJdbcDriver.jar` = 测试机 `/dm/dmdbms/drivers/jdbc/DmJdbcDriver8.jar`（8.1.4.170，SHA-256 `755556ed…a7d0328`） | DM8 标准 JDBC 驱动，属第三方依赖，需在依赖清单登记（阶段三扫描）；不得使用官方 DEM/dmagent 组件 |
 | 最小鉴权 | 阶段一管理接口不鉴权（回环）；阶段二加最小会话登录（单管理员 + 开关）；RBAC 留 W1 | W0-B 边界 |
