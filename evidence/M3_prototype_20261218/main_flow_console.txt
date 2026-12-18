@@ -1,0 +1,36 @@
+TOTAL 0/0
+PASS fresh 实例：管理员登录成功（新环境新管理员口令） :: {'authenticated': True, 'authEnabled': True, 'username': 'admin'}
+PASS fresh 实例健康：/api/health UP + database UP :: {'status': 'UP', 'version': '0.1.0', 'time': '2026-12-18T10:28:50.950361342+08:00', 'database': 'UP'}
+PASS 空库基线：首页主机总数 1（Agent 已自动注册并 ONLINE）、数据库总数 0、告警 0 :: {'hosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'databases': {'total': 0, 'normal': 0, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}
+PASS Agent 自动注册（AGENT_NODE=1）且 ONLINE、host ONLINE、agentKeyMasked 为掩码、无明文密钥字段 :: {'agent': {'id': 1000, 'agentId': '40b0eba6-b58d-47ab-a20b-e4acb860be27', 'hostId': 1001, 'hostname': 'kylin10', 'os': 'Linux', 'osVersion': 'Kylin Linux Advanced Server V10 (Halberd)', 'arch': 'amd64', 'ipList': ['192.168.17.129'], 'cpuCores': 2, 'memTotalMb': 2908, 'diskTotalMb': 36794, 'version':
+PASS fresh 实例的 hostId/agentId 与主实例（1020/9a827344…）不同（独立环境） :: {'hostId': 1001, 'agentId': '40b0eba6-b58d-47ab-a20b-e4acb860be27'}
+PASS 空库首页：数据库总览空态显示“当前没有管理任何数据库”且数值为 --（不显示假 0） :: 数据库总览 | 数据库总数：-- | 正常运行 | -- | 已停止 | -- | 告警中 | -- | 禁用 | -- | 未知 | -- | 当前没有管理任何数据库，请前往“监控 → 数据库”添加实例。
+PASS 空库首页：主机总览总数 1 / 正常运行 1
+PASS 空库首页 → 主机列表：kylin10 显示“正常”并有真实 CPU/内存数值（非假 0） :: [Linux] kylin10	 | 正常 | 	2.23天	 | 0.5% | 2核 | 	 | 71.28% | 2.84GB | 	 | 20.06% | 	 | 47.55% | 35.93GB | 	0 KB/s	0 KB/s	0 kbit/s	0 kbit/s	--	--	打开配置网络
+PASS 空库数据库列表：空态提示（暂无数据库监控对象），无假数据行
+PASS 添加实例表单：主机下拉自动带出已注册主机的 inner_ip（kylin10 / 192.168.17.129） :: ['请选择主机', 'kylin10（192.168.17.129）']
+PASS 直连测试 · 错误口令：FAILED 且提示“用户名或密码错误”，页面不含明文口令 :: {'status': 'FAILED', 'text': '直连测试：失败FAILED耗时 1006 ms\n连接失败：用户名或密码错误'}
+PASS 直连测试 · 错误端口 5239：FAILED 且给出连接被拒原因 :: {'status': 'FAILED', 'text': '直连测试：失败FAILED耗时 1001 ms\n连接失败：Communication error | ConnectException: Connection refused'}
+PASS 直连测试 · 正确口令：SUCCESS 并返回 DM Database Server 版本 :: {'status': 'SUCCESS', 'text': '直连测试：成功SUCCESS耗时 5 ms\n连接成功：DM Database Server x64 V8'}
+PASS 代理测试 · 错误口令：经 fresh 自研 Agent 探针回传 FAILED + 原因（用户名或密码错误） :: {'elapsed': 1.77, 'status': 'FAILED', 'text': '代理测试：失败FAILED耗时 1120 ms\n连接失败：DMException: 用户名或密码错误'}
+PASS 代理测试 · 错误端口 5239：经 fresh Agent 返回 FAILED + 连接被拒原因 :: {'elapsed': 2.18, 'status': 'FAILED', 'text': '代理测试：失败FAILED耗时 1001 ms\n连接失败：DMException: Communication error | ConnectException: Connection refused'}
+PASS 代理测试 · 正确口令：fresh Agent 实时领取并回传 SUCCESS（EXAMSVR / DM Database Server） :: {'elapsed': 0.95, 'status': 'SUCCESS', 'text': '代理测试：成功SUCCESS耗时 24 ms\n连接成功：EXAMSVR (DM Database Server x64 V8)'}
+PASS 保存并关闭：fresh 库 DB_INSTANCE 新增 EXAMDB（hasPassword=true、无明文、DM8、默认频率 60/60/600/60） :: {'id': 1043, 'name': 'EXAMDB', 'status': 'UNKNOWN', 'hasPassword': True, 'frequencies': {'gather_db_arch_freq': 60, 'gather_db_info_freq': 60, 'gather_db_stat_freq': 60, 'gather_db_tablespace_freq': 600}}
+PASS 保存后 Agent 下一周期拉取配置并采集：状态 → ONLINE（≤120s，实测耗时记录） :: {'statusAfterSave': 'UNKNOWN', 'onlineAfterSec': 16.9}
+PASS 真实样本入库：主机 12 项 + 数据库 20 项指标均 OK 入库（fresh 模式 SQL） :: {'hostMetrics': 12, 'dbMetrics': 20}
+PASS SQL：fresh DB 样本落库且 ERROR 样本带 value 的条数 = 0；凭据为密文（长度>20）；DB_INSTANCE=ONLINE；迁移 001/002 :: QL> 
+行号       NAME   STATUS VERSION                   DB_TYPE HOST           PORT       
+---------- ------ ------ ------------------------- ------- -------------- -----------
+1          EXAMDB ONLINE DM Database Server x64 V8 DM8     192.168.17.129 5238
+
+已用时间: 0.504(毫秒). 执行号:335306.
+SQL> 
+行号       U
+PASS API /api/samples：fresh DB 有真实 OK 样本（value 非空；tps/qps 首次可 NO_DATA） :: {'total': 34, 'first': {'id': 1114, 'agentId': '40b0eba6-b58d-47ab-a20b-e4acb860be27', 'batchId': 'a51ef649-a887-4914-81e0-47ff4f070601', 'resourceType': 'DB', 'resourceId': 1043, 'family': 'db.arch', 'metric': 'db.archived_log.count', 'value': 0.0, 'valueText': None, 'unit': 'count', 'status': 'OK'
+PASS API DB 详情：status=ONLINE、version 为真实 DM 版本、hasPassword=true、无 password/passwordEnc 字段 :: {'status': 'ONLINE', 'version': 'DM Database Server x64 V8', 'hasPassword': True}
+PASS 页面数据库列表：EXAMDB 显示“正常”+ OPEN/NORMAL/会话等真实字段 :: [DM8] EXAMDB | 192.168.17.129:5238 | 	 | 正常 | 	2.62天	11天	OPEN	NORMAL	2	0.58/s	0.45/s	0	14	--	--	打开编辑删除
+PASS 页面数据库详情：20 项已采指标行、用户名可见、密码不回显（“已加密保存”） :: 20
+PASS 浏览器全过程无 pageerror（前端运行时异常）
+PASS 直连测试 · 不可达地址 10.255.255.1：success=false 且给出原因（不静默成功） :: {'elapsed': 7.43, 'message': '连接失败：Communication error | SocketTimeoutException: Connect timed out'}
+PASS 代理测试 · 不可达地址：返回 FAILED 或 TIMEOUT，≤15s 左右给出结论（经 fresh Agent） :: {'status': 'FAILED', 'elapsed': 7.35, 'message': '连接超时（超过 5000ms）'}
+TOTAL 27/27

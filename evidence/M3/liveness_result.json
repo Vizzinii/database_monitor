@@ -7,134 +7,137 @@
       "name": "登录 fresh 实例（18081）",
       "ok": true,
       "detail": "{'authenticated': True, 'authEnabled': True, 'username': 'admin'}",
-      "at": "2026-12-18 11:10:51"
+      "at": "2026-12-18 14:46:00"
     },
     {
       "name": "初始：主机/数据库/Agent 均 ONLINE",
       "ok": true,
-      "detail": "{'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostHeartbeatAgeSec': 6, 'agentHeartbeatAgeSec': 11, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}",
-      "at": "2026-12-18 11:11:03"
+      "detail": "{'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostLastHeartbeatAt': '2026-12-18T14:46:03.909235+08:00', 'dbLastReportAt': '2026-12-18T14:45:19.737153+08:00', 'dbReportAgeSec': 46, 'hostHeartbeatAgeSec': 1, 'agentHeartbeatAgeSec': 6, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}",
+      "at": "2026-12-18 14:46:11"
     },
     {
       "name": "阈值来自系统配置：mf_invalid_time=180s、db_invalid_time=300s",
       "ok": true,
       "detail": "{'mf_invalid_time': '180', 'db_invalid_time': '300', 'dem_page_refresh_freq': '60'}",
-      "at": "2026-12-18 11:11:04"
+      "at": "2026-12-18 14:46:13"
     },
     {
       "name": "停止 fresh 自研 Agent 进程（仅 fresh Agent，不影响主实例 Agent）",
       "ok": true,
-      "detail": "['DEMX agent stopped (pid 516574)', 'M3_AGENT_STOPPED']",
-      "at": "2026-12-18 11:11:19"
+      "detail": "['DEMX agent stopped (pid 550182)', 'M3_AGENT_STOPPED']",
+      "at": "2026-12-18 14:46:31"
     },
     {
       "name": "阈值未到（约 25s）：主机仍 ONLINE 正常，不提前误判",
       "ok": true,
-      "detail": "{'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostHeartbeatAgeSec': 67, 'agentHeartbeatAgeSec': 73, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}",
-      "at": "2026-12-18 11:12:20"
+      "detail": "{'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostLastHeartbeatAt': '2026-12-18T14:46:18.977728+08:00', 'dbLastReportAt': '2026-12-18T14:46:20.024224+08:00', 'dbReportAgeSec': 53, 'hostHeartbeatAgeSec': 52, 'agentHeartbeatAgeSec': 57, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}",
+      "at": "2026-12-18 14:47:17"
     },
     {
       "name": "主机失联后列表显示“未知”，数值列显示“—”（不显示过期值/0/正常）",
       "ok": true,
       "detail": "[Linux] kylin10\t — 未知 \t—\t — \t — \t — \t — \t—\t—\t—\t—\t--\t--\t打开配置网络",
-      "at": "2026-12-18 11:14:33"
+      "at": "2026-12-18 14:49:48"
     },
     {
       "name": "主机阈值 180s 到、数据库阈值 300s 未到：数据库此时仍为正常（两阈值独立生效）",
       "ok": true,
-      "detail": "[DM8] EXAMDB 192.168.17.129:5238 \t 正常 \t2.65天\t11天\tOPEN\tNORMAL\t2\t0.43/s\t0.33/s\t0\t14\t--\t--\t打开编辑删除",
-      "at": "2026-12-18 11:14:34"
+      "detail": "[DM8] EXAMDB 192.168.17.129:5238 \t 正常 \t2.80天\t11天\tOPEN\tNORMAL\t1\t0.45/s\t0.33/s\t0\t7\t--\t--\t打开编辑删除",
+      "at": "2026-12-18 14:49:50"
     },
     {
       "name": "首页主机总览：正常 0 / 未知 1（与主机列表一致）",
       "ok": true,
       "detail": "{'total': 1, 'normal': 0, 'warning': 0, 'unknown': 1}",
-      "at": "2026-12-18 11:14:42"
+      "at": "2026-12-18 14:49:59"
     },
     {
       "name": "首页数据库总览：正常 0 / 未知 1（与数据库列表一致）",
       "ok": true,
       "detail": "{'total': 1, 'normal': 0, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 1}",
-      "at": "2026-12-18 11:16:35"
+      "at": "2026-12-18 14:51:52"
     },
     {
       "name": "数据库失联后列表显示“未知”，数值列显示“—”（不显示过期值/0/正常）",
       "ok": true,
       "detail": "[DM8] EXAMDB 192.168.17.129:5238 \t — 未知 \t—\t—\t—\t—\t—\t—\t—\t—\t—\t--\t--\t打开编辑删除",
-      "at": "2026-12-18 11:16:37"
+      "at": "2026-12-18 14:51:54"
     },
     {
       "name": "Agent 离线时发起代理测试：立即 AGENT_OFFLINE（耗时 < 3s，不等待 12s 超时）",
       "ok": true,
-      "detail": "{'status': 'AGENT_OFFLINE', 'elapsedSec': 1.18, 'message': 'Agent 状态为 OFFLINE，不在线'}",
-      "at": "2026-12-18 11:16:38"
+      "detail": "{'status': 'AGENT_OFFLINE', 'elapsedSec': 1.22, 'message': 'Agent 状态为 OFFLINE，不在线'}",
+      "at": "2026-12-18 14:51:55"
     },
     {
-      "name": "主机/Agent 在阈值 180s 后被判定失联：失联观测时刻距最后心跳 180 < Δ ≤ 200s（轮询/判定粒度内）",
+      "name": "主机/Agent 在阈值 180s 后被判定失联：首次观测 UNKNOWN 时服务端 heartbeatAgeSec 在 (180, 200] 内",
       "ok": true,
-      "detail": "{\"observedHeartbeatAgeSecAtFlip\": 189, \"threshold\": 180, \"elapsedSinceStopCompleteSec\": 182.7, \"basis\": \"服务端在首次观测 UNKNOWN 时返回的 heartbeatAgeSec（相对最后真实心跳）\"}",
-      "at": "2026-12-18 11:16:38"
+      "detail": "{'observedHeartbeatAgeSecAtFlip': 190, 'threshold': 180, 'elapsedSincePreStopSnapshotSec': 212.7, 'elapsedSinceStopCompleteSec': 185.5, 'note': 'pre-stop 快照之后 Agent 仍可能有一次心跳，故以服务端 heartbeatAgeSec 为准'}",
+      "at": "2026-12-18 14:51:56"
     },
     {
-      "name": "数据库在阈值 300s 后被判定失联：失联观测时刻距最后上报 300 < Δ ≤ 320s（轮询/判定粒度内）",
+      "name": "数据库在阈值 300s 后被判定失联：首次观测 UNKNOWN 时服务端 reportAgeSec 在 (300, 320] 内",
       "ok": true,
-      "detail": "{\"sinceLastReportSec\": 310.9, \"threshold\": 300, \"basis\": \"失联观测时刻 - dbUnknownState.dbUpdatedAt（最后一次上报刷新时间）\"}",
-      "at": "2026-12-18 11:16:38"
+      "detail": "{'observedReportAgeSecAtFlip': 310, 'threshold': 300, 'dbLastReportAt': '2026-12-18T14:46:20.024224+08:00', 'dbFlipAt': '2026-12-18T14:51:34.273+08:00', 'basis': '服务端 GET /api/db-instances/{id} 返回的 reportAgeSec（基于 DB_INSTANCE.LAST_REPORT_AT）'}",
+      "at": "2026-12-18 14:51:56"
     },
     {
       "name": "两个阈值独立：数据库失联时刻晚于主机（约 300s vs 180s）",
       "ok": true,
       "detail": "",
-      "at": "2026-12-18 11:16:38"
+      "at": "2026-12-18 14:51:56"
     },
     {
       "name": "失联期间 API：AGENT_NODE=OFFLINE、HOST=UNKNOWN、DB_INSTANCE=UNKNOWN",
       "ok": true,
-      "detail": "{'host': 'UNKNOWN', 'db': 'UNKNOWN', 'agent': 'OFFLINE', 'hostHeartbeatAgeSec': 333, 'agentHeartbeatAgeSec': 337, 'dashHosts': {'total': 1, 'normal': 0, 'warning': 0, 'unknown': 1}, 'dashDbs': {'total': 1, 'normal': 0, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 1}}",
-      "at": "2026-12-18 11:16:45"
+      "detail": "{'host': 'UNKNOWN', 'db': 'UNKNOWN', 'agent': 'OFFLINE', 'hostLastHeartbeatAt': '2026-12-18T14:46:18.977728+08:00', 'dbLastReportAt': '2026-12-18T14:46:20.024224+08:00', 'dbReportAgeSec': 338, 'hostHeartbeatAgeSec': 337, 'agentHeartbeatAgeSec': 343, 'dashHosts': {'total': 1, 'normal': 0, 'warning': 0, 'unknown': 1}, 'dashDbs': {'total': 1, 'normal': 0, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 1}}",
+      "at": "2026-12-18 14:52:03"
     },
     {
       "name": "重新启动 fresh 自研 Agent",
       "ok": true,
-      "detail": "['DEMX agent started (pid 517735); log: /home/demxdev/m3-fresh/agent/logs/agent.log', 'M3_AGENT_START_REQUESTED']",
-      "at": "2026-12-18 11:16:54"
+      "detail": "['DEMX agent started (pid 557286); log: /home/demxdev/m3-fresh/agent/logs/agent.log', 'M3_AGENT_START_REQUESTED']",
+      "at": "2026-12-18 14:52:14"
     },
     {
       "name": "Agent 启动后自动恢复：AGENT_NODE/HOST/DB 均回到 ONLINE（≤90s，无需重启平台）",
       "ok": true,
-      "detail": "{'elapsedSec': 23.1, 'state': {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostHeartbeatAgeSec': 5, 'agentHeartbeatAgeSec': 10, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}}",
-      "at": "2026-12-18 11:17:17"
+      "detail": "{'elapsedSec': 23.1, 'state': {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostLastHeartbeatAt': '2026-12-18T14:52:26.372555+08:00', 'dbLastReportAt': '2026-12-18T14:52:27.603031+08:00', 'dbReportAgeSec': 5, 'hostHeartbeatAgeSec': 5, 'agentHeartbeatAgeSec': 10, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}}",
+      "at": "2026-12-18 14:52:37"
     },
     {
       "name": "恢复后继续收到新样本（collectedAt 晚于重启时刻）",
       "ok": true,
-      "detail": "{'latest': '2026-12-18T11:17:07.9679+08:00', 'since': '2026-12-18T11:16:54+08:00'}",
-      "at": "2026-12-18 11:17:19"
+      "detail": "{'latest': '2026-12-18T14:52:27.567648+08:00', 'since': '2026-12-18T14:52:14+08:00'}",
+      "at": "2026-12-18 14:52:39"
     },
     {
       "name": "恢复后首页计数：主机/数据库 正常 1、未知 0",
       "ok": true,
       "detail": "{'hosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}",
-      "at": "2026-12-18 11:17:57"
+      "at": "2026-12-18 14:53:18"
     },
     {
       "name": "恢复后代理测试成功（SUCCESS，真实 fresh Agent 领取并回传）",
       "ok": true,
-      "detail": "{'status': 'SUCCESS', 'elapsedSec': 2.83, 'message': '连接成功：EXAMSVR (DM Database Server x64 V8)'}",
-      "at": "2026-12-18 11:18:00"
+      "detail": "{'status': 'SUCCESS', 'elapsedSec': 2.13, 'message': '连接成功：EXAMSVR (DM Database Server x64 V8)'}",
+      "at": "2026-12-18 14:53:20"
     }
   ],
   "evidence": {
     "ids": {
       "hostId": 1001,
-      "dbId": 1043
+      "dbId": 6967
     },
     "initial": {
       "host": "ONLINE",
       "db": "ONLINE",
       "agent": "ONLINE",
-      "hostHeartbeatAgeSec": 6,
-      "agentHeartbeatAgeSec": 11,
+      "hostLastHeartbeatAt": "2026-12-18T14:46:03.909235+08:00",
+      "dbLastReportAt": "2026-12-18T14:45:19.737153+08:00",
+      "dbReportAgeSec": 46,
+      "hostHeartbeatAgeSec": 1,
+      "agentHeartbeatAgeSec": 6,
       "dashHosts": {
         "total": 1,
         "normal": 1,
@@ -156,19 +159,22 @@
       "dem_page_refresh_freq": "60"
     },
     "baselineTimestamps": {
-      "hostLastHeartbeatAt": "2026-12-18T11:10:51.348965+08:00",
-      "agentLastHeartbeatAt": "2026-12-18T11:11:06.421488+08:00",
-      "dbUpdatedAt": "2026-12-18T11:11:07.451661+08:00"
+      "hostLastHeartbeatAt": "2026-12-18T14:46:03.909235+08:00",
+      "agentLastHeartbeatAt": "2026-12-18T14:46:03.909235+08:00",
+      "dbLastReportAt": "2026-12-18T14:46:14.953355+08:00"
     },
-    "stopCommandSec": 10.0,
-    "stopAt": "2026-12-18 11:11:19",
+    "stopCommandSec": 12.5,
+    "stopAt": "2026-12-18 14:46:31",
     "beforeThreshold": {
-      "elapsed": 60.8,
+      "elapsed": 46.0,
       "host": "ONLINE",
       "db": "ONLINE",
       "agent": "ONLINE",
-      "hostHeartbeatAgeSec": 67,
-      "agentHeartbeatAgeSec": 73,
+      "hostLastHeartbeatAt": "2026-12-18T14:46:18.977728+08:00",
+      "dbLastReportAt": "2026-12-18T14:46:20.024224+08:00",
+      "dbReportAgeSec": 53,
+      "hostHeartbeatAgeSec": 52,
+      "agentHeartbeatAgeSec": 57,
       "dashHosts": {
         "total": 1,
         "normal": 1,
@@ -184,13 +190,16 @@
         "unknown": 0
       }
     },
-    "hostFlipAt": "2026-12-18T11:14:21.964+08:00",
+    "hostFlipAt": "2026-12-18T14:49:36.615+08:00",
     "hostUnknownState": {
       "host": "UNKNOWN",
       "db": "ONLINE",
       "agent": "OFFLINE",
-      "hostHeartbeatAgeSec": 189,
-      "agentHeartbeatAgeSec": 194,
+      "hostLastHeartbeatAt": "2026-12-18T14:46:18.977728+08:00",
+      "dbLastReportAt": "2026-12-18T14:46:20.024224+08:00",
+      "dbReportAgeSec": 192,
+      "hostHeartbeatAgeSec": 190,
+      "agentHeartbeatAgeSec": 196,
       "dashHosts": {
         "total": 1,
         "normal": 0,
@@ -208,26 +217,26 @@
     },
     "hostTimeline": [
       {
-        "elapsed": 66.3,
+        "elapsed": 52.6,
         "host": "ONLINE",
         "db": "ONLINE",
         "agent": "ONLINE"
       },
       {
-        "elapsed": 172.3,
+        "elapsed": 175.2,
         "host": "ONLINE",
         "db": "ONLINE",
         "agent": "OFFLINE"
       },
       {
-        "elapsed": 182.7,
+        "elapsed": 185.5,
         "host": "UNKNOWN",
         "db": "ONLINE",
         "agent": "OFFLINE"
       }
     ],
     "hostRowOfflineText": "[Linux] kylin10\t\n—\n未知\n\t—\t\n—\n\t\n—\n\t\n—\n\t\n—\n\t—\t—\t—\t—\t--\t--\t打开配置网络",
-    "dbRowAtHostUnknown": "[DM8] EXAMDB\n192.168.17.129:5238\n\t\n正常\n\t2.65天\t11天\tOPEN\tNORMAL\t2\t0.43/s\t0.33/s\t0\t14\t--\t--\t打开编辑删除",
+    "dbRowAtHostUnknown": "[DM8] EXAMDB\n192.168.17.129:5238\n\t\n正常\n\t2.80天\t11天\tOPEN\tNORMAL\t1\t0.45/s\t0.33/s\t0\t7\t--\t--\t打开编辑删除",
     "dashboardAtHostUnknown": {
       "hosts": {
         "total": 1,
@@ -244,13 +253,16 @@
         "unknown": 0
       }
     },
-    "dbFlipAt": "2026-12-18T11:16:18.315+08:00",
+    "dbFlipAt": "2026-12-18T14:51:34.273+08:00",
     "dbUnknownState": {
       "host": "UNKNOWN",
       "db": "UNKNOWN",
       "agent": "OFFLINE",
-      "hostHeartbeatAgeSec": 303,
-      "agentHeartbeatAgeSec": 311,
+      "hostLastHeartbeatAt": "2026-12-18T14:46:18.977728+08:00",
+      "dbLastReportAt": "2026-12-18T14:46:20.024224+08:00",
+      "dbReportAgeSec": 310,
+      "hostHeartbeatAgeSec": 309,
+      "agentHeartbeatAgeSec": 314,
       "dashHosts": {
         "total": 1,
         "normal": 0,
@@ -268,25 +280,25 @@
     },
     "timeline": [
       {
-        "elapsed": 66.3,
+        "elapsed": 52.6,
         "host": "ONLINE",
         "db": "ONLINE",
         "agent": "ONLINE"
       },
       {
-        "elapsed": 172.3,
+        "elapsed": 175.2,
         "host": "ONLINE",
         "db": "ONLINE",
         "agent": "OFFLINE"
       },
       {
-        "elapsed": 182.7,
+        "elapsed": 185.5,
         "host": "UNKNOWN",
         "db": "ONLINE",
         "agent": "OFFLINE"
       },
       {
-        "elapsed": 299.0,
+        "elapsed": 303.2,
         "host": "UNKNOWN",
         "db": "UNKNOWN",
         "agent": "OFFLINE"
@@ -311,20 +323,22 @@
     "dbRowOfflineText": "[DM8] EXAMDB\n192.168.17.129:5238\n\t\n—\n未知\n\t—\t—\t—\t—\t—\t—\t—\t—\t—\t--\t--\t打开编辑删除",
     "probeWhileOffline": {
       "status": "AGENT_OFFLINE",
-      "elapsedSec": 1.18,
+      "elapsedSec": 1.22,
       "message": "Agent 状态为 OFFLINE，不在线"
     },
-    "hostUnknownAt": 182.7,
-    "dbUnknownAt": 299.0,
-    "hostThresholdElapsedSec": 210.6,
-    "dbThresholdElapsedSec": 310.9,
-    "measureNote": "阈值以服务端最后一次心跳/上报为基准（hostLastHeartbeatAt=2026-12-18T11:10:51.348965+08:00, dbUpdatedAt=2026-12-18T11:11:07.451661+08:00）；脚本内 elapsed(自 stop.sh 返回起) 因优雅停机耗时 10.0s 会偏小几秒，不等于阈值判定时刻",
+    "hostUnknownAt": 185.5,
+    "dbUnknownAt": 303.2,
+    "hostThresholdElapsedSec": 212.7,
+    "measureNote": "阈值只看服务端返回的年龄：主机取首次观测 UNKNOWN 时 hostUnknownState.hostHeartbeatAgeSec（由服务端 LAST_HEARTBEAT_AT 计算）；数据库取首次观测 UNKNOWN 时 dbUnknownState.dbReportAgeSec（由服务端 DB_INSTANCE.LAST_REPORT_AT 计算，独立于 UPDATED_AT）。脚本内 elapsed(自 stop.sh 返回起) 仅作记录（优雅停机耗时 12.5s 期间可能有最后一次心跳），不用于断言。",
     "offline": {
       "host": "UNKNOWN",
       "db": "UNKNOWN",
       "agent": "OFFLINE",
-      "hostHeartbeatAgeSec": 333,
-      "agentHeartbeatAgeSec": 337,
+      "hostLastHeartbeatAt": "2026-12-18T14:46:18.977728+08:00",
+      "dbLastReportAt": "2026-12-18T14:46:20.024224+08:00",
+      "dbReportAgeSec": 338,
+      "hostHeartbeatAgeSec": 337,
+      "agentHeartbeatAgeSec": 343,
       "dashHosts": {
         "total": 1,
         "normal": 0,
@@ -340,12 +354,15 @@
         "unknown": 1
       }
     },
-    "startAt": "2026-12-18 11:16:54",
+    "startAt": "2026-12-18 14:52:14",
     "recovered": {
       "elapsedSec": 23.1,
       "host": "ONLINE",
       "db": "ONLINE",
       "agent": "ONLINE",
+      "hostLastHeartbeatAt": "2026-12-18T14:52:26.372555+08:00",
+      "dbLastReportAt": "2026-12-18T14:52:27.603031+08:00",
+      "dbReportAgeSec": 5,
       "hostHeartbeatAgeSec": 5,
       "agentHeartbeatAgeSec": 10,
       "dashHosts": {
@@ -365,16 +382,19 @@
     },
     "newSampleAfterRecover": {
       "metric": "host.uptime_seconds",
-      "value": 195150.63,
+      "value": 208070.26,
       "status": "OK",
-      "collectedAt": "2026-12-18T11:17:07.9679+08:00"
+      "collectedAt": "2026-12-18T14:52:27.567648+08:00"
     },
     "final": {
       "host": "ONLINE",
       "db": "ONLINE",
       "agent": "ONLINE",
-      "hostHeartbeatAgeSec": 15,
-      "agentHeartbeatAgeSec": 4,
+      "hostLastHeartbeatAt": "2026-12-18T14:53:11.846241+08:00",
+      "dbLastReportAt": "2026-12-18T14:52:27.603031+08:00",
+      "dbReportAgeSec": 47,
+      "hostHeartbeatAgeSec": 1,
+      "agentHeartbeatAgeSec": 6,
       "dashHosts": {
         "total": 1,
         "normal": 1,
@@ -392,10 +412,9 @@
     },
     "probeAfterRecover": {
       "status": "SUCCESS",
-      "elapsedSec": 2.83,
+      "elapsedSec": 2.13,
       "message": "连接成功：EXAMSVR (DM Database Server x64 V8)"
     }
   },
-  "savedAt": "2026-12-18 11:18:00",
-  "rescoringNote": "2026-12-18：原脚本两项计时 FAIL 因测量基准取早了（stop.sh 调用前快照，优雅停机期间 Agent 仍可能再发一次心跳，导致 elapsed 偏小）；已按阈值定义（距最后心跳/最后上报）对同一份已记录证据重算判定，未重跑。改后 20/20。"
+  "savedAt": "2026-12-18 14:53:20"
 }

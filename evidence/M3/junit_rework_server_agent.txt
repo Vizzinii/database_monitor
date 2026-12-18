@@ -1,0 +1,18 @@
+﻿server tests start 2026-12-18 14:36:27
+server_test_rc=0
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.061 s -- in com.southgrid.demx.common.CommonUtilitiesTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in com.southgrid.demx.common.JdbcParamsTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.057 s -- in com.southgrid.demx.config.CryptoServiceTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.southgrid.demx.model.MetricCatalogTest
+Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.066 s -- in com.southgrid.demx.service.AlertEngineTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.062 s -- in com.southgrid.demx.service.DirectDbTesterTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.southgrid.demx.service.SystemConfigServiceTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.208 s -- in com.southgrid.demx.web.AuthFilterTest
+Tests run: 32, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS
+agent tests start 2026-12-18 14:36:32
+agent_test_rc=0
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.113 s -- in com.southgrid.demx.agent.AgentUnitTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.366 s -- in com.southgrid.demx.agent.HostCollectorTest
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+BUILD SUCCESS

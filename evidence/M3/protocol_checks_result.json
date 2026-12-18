@@ -5,108 +5,108 @@
     {
       "name": "正确 agentId+agentKey 心跳 → 200，返回 configVersion",
       "ok": true,
-      "detail": "{'serverTime': '2026-12-18T10:35:43.556221512+08:00', 'heartbeatIntervalSec': 15, 'reportIntervalSec': 1, 'configVersion': 3}",
-      "at": "2026-12-18 10:35:43"
+      "detail": "{'serverTime': '2026-12-18T14:22:30.978322711+08:00', 'heartbeatIntervalSec': 15, 'reportIntervalSec': 1, 'configVersion': 6}",
+      "at": "2026-12-18 14:22:30"
     },
     {
       "name": "错误 agentKey 心跳 → 401 UNAUTHORIZED（密钥校验失败）",
       "ok": true,
       "detail": "{'status': 401, 'code': 'UNAUTHORIZED'}",
-      "at": "2026-12-18 10:35:43"
+      "at": "2026-12-18 14:22:30"
     },
     {
       "name": "未注册 agentId 心跳 → 401 UNAUTHORIZED",
       "ok": true,
       "detail": "{'status': 401, 'code': 'UNAUTHORIZED'}",
-      "at": "2026-12-18 10:35:43"
+      "at": "2026-12-18 14:22:30"
     },
     {
       "name": "新 agent.key + 错误 enroll key 注册 → 403 ENROLL_DENIED，不新建 Agent",
       "ok": true,
       "detail": "{'status': 403, 'code': 'ENROLL_DENIED'}",
-      "at": "2026-12-18 10:35:43"
+      "at": "2026-12-18 14:22:30"
     },
     {
       "name": "错误注册后 AGENT_NODE 仍为 1（未产生脏数据）",
       "ok": true,
       "detail": "[\"行号       'AGENTCOUNT='||COUNT(*)\", '1          AGENTCOUNT=1', \"行号       'HOSTCOUNT='||COUNT(*)\", '1          HOSTCOUNT=1']",
-      "at": "2026-12-18 10:35:43"
+      "at": "2026-12-18 14:22:31"
     },
     {
       "name": "首次上报新 batchId → 200 ACCEPTED（acceptedCount=1）",
       "ok": true,
-      "detail": "{'batchId': 'm3-idem-30b3eba68c584eb7', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 3, 'processMs': 1, 'serverTime': '2026-12-18T10:35:43.672571597+08:00'}",
-      "at": "2026-12-18 10:35:43"
+      "detail": "{'batchId': 'm3-idem-3b87ab68f962483f', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 6, 'processMs': 3, 'serverTime': '2026-12-18T14:22:31.076258286+08:00'}",
+      "at": "2026-12-18 14:22:31"
     },
     {
       "name": "重复 batchId 上报 → 200 DUPLICATE（duplicate=true，不重复入库）",
       "ok": true,
-      "detail": "{'batchId': 'm3-idem-30b3eba68c584eb7', 'duplicate': True, 'configVersion': 3, 'serverTime': '2026-12-18T10:35:43.676978319+08:00', 'status': 'DUPLICATE', 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0}",
-      "at": "2026-12-18 10:35:43"
+      "detail": "{'batchId': 'm3-idem-3b87ab68f962483f', 'duplicate': True, 'configVersion': 6, 'serverTime': '2026-12-18T14:22:31.086857581+08:00', 'status': 'DUPLICATE', 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0}",
+      "at": "2026-12-18 14:22:31"
     },
     {
       "name": "SQL：重复批次只有 1 条样本、INGEST_BATCH 记录 DUPLICATE_COUNT≥1、状态 ACCEPTED",
       "ok": true,
       "detail": "[\"行号       'SAMPLES='||COUNT(*)\", '1          SAMPLES=1', \"行号       'DUP='||DUPLICATE_COUNT\", '1          DUP=1', \"行号       'BATCHSTATUS='||STATUS\", '1          BATCHSTATUS=ACCEPTED']",
-      "at": "2026-12-18 10:35:43"
+      "at": "2026-12-18 14:22:31"
     },
     {
       "name": "collectedAt 超出时间窗（-10 分钟）→ 400 TIME_OUT_OF_WINDOW（整批拒绝）",
       "ok": true,
       "detail": "{'status': 400, 'code': 'TIME_OUT_OF_WINDOW'}",
-      "at": "2026-12-18 10:35:43"
+      "at": "2026-12-18 14:22:31"
     },
     {
       "name": "SQL：超窗批次无样本入库，INGEST_BATCH 留 REJECTED_TIME 隔离记录",
       "ok": true,
       "detail": "[\"行号       'OLDSAMPLES='||COUNT(*)\", '1          OLDSAMPLES=0', \"行号       'OLDBATCH='||STATUS\", '1          OLDBATCH=REJECTED_TIME']",
-      "at": "2026-12-18 10:35:43"
+      "at": "2026-12-18 14:22:31"
     },
     {
       "name": "ERROR 样本带 value → 400 INVALID_BATCH（失败不得写 0）",
       "ok": true,
       "detail": "{'status': 400, 'code': 'INVALID_BATCH'}",
-      "at": "2026-12-18 10:35:43"
+      "at": "2026-12-18 14:22:31"
     },
     {
       "name": "ERROR 样本无 error 文本 → 400 INVALID_BATCH",
       "ok": true,
       "detail": "{'status': 400, 'code': 'INVALID_BATCH'}",
-      "at": "2026-12-18 10:35:43"
+      "at": "2026-12-18 14:22:31"
     },
     {
       "name": "SQL：INGEST_BATCH 含 ACCEPTED / REJECTED_TIME / REJECTED_INVALID 三种状态（隔离统计）",
       "ok": true,
-      "detail": "['1          ACCEPTED         18', '2          REJECTED_INVALID 2', '3          REJECTED_TIME    1']",
-      "at": "2026-12-18 10:35:43"
+      "detail": "['1          ACCEPTED         35', '2          REJECTED_INVALID 2', '3          REJECTED_TIME    1']",
+      "at": "2026-12-18 14:22:31"
     }
   ],
   "evidence": {
     "heartbeat": {
-      "serverTime": "2026-12-18T10:35:43.556221512+08:00",
+      "serverTime": "2026-12-18T14:22:30.978322711+08:00",
       "heartbeatIntervalSec": 15,
       "reportIntervalSec": 1,
-      "configVersion": 3
+      "configVersion": 6
     },
     "duplicateBatch": {
-      "batchId": "m3-idem-30b3eba68c584eb7",
+      "batchId": "m3-idem-3b87ab68f962483f",
       "first": {
-        "batchId": "m3-idem-30b3eba68c584eb7",
+        "batchId": "m3-idem-3b87ab68f962483f",
         "status": "ACCEPTED",
         "duplicate": false,
         "sampleCount": 1,
         "acceptedCount": 1,
         "errorCount": 0,
         "noDataCount": 0,
-        "configVersion": 3,
-        "processMs": 1,
-        "serverTime": "2026-12-18T10:35:43.672571597+08:00"
+        "configVersion": 6,
+        "processMs": 3,
+        "serverTime": "2026-12-18T14:22:31.076258286+08:00"
       },
       "second": {
-        "batchId": "m3-idem-30b3eba68c584eb7",
+        "batchId": "m3-idem-3b87ab68f962483f",
         "duplicate": true,
-        "configVersion": 3,
-        "serverTime": "2026-12-18T10:35:43.676978319+08:00",
+        "configVersion": 6,
+        "serverTime": "2026-12-18T14:22:31.086857581+08:00",
         "status": "DUPLICATE",
         "sampleCount": 1,
         "errorCount": 0,
@@ -114,7 +114,7 @@
       }
     },
     "batchStatusCounts": [
-      "1          ACCEPTED         18",
+      "1          ACCEPTED         35",
       "2          REJECTED_INVALID 2",
       "3          REJECTED_TIME    1"
     ],
@@ -132,5 +132,7 @@
         "code": "INVALID_BATCH"
       }
     }
-  }
+  },
+  "title": "W0-B M3 返工：协议负例/幂等（fresh 18081，测试机 python3）",
+  "savedAt": "2026-12-18 14:22:32"
 }

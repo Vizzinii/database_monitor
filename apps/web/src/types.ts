@@ -52,7 +52,7 @@ export interface DbInstance {
   version?: string | null;
   connectParams?: string | null;
   description?: string | null;
-  lastSuccessAt?: string | null;
+  lastSuccessAt?: string | null;   lastReportAt?: string | null;   reportAgeSec?: number | null;
   lastError?: string | null;
   username?: string | null;
   hasPassword?: boolean;

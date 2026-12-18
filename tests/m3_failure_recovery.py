@@ -145,6 +145,9 @@ def main():
     # 注意：变更时旧 60s 周期可能还剩下一次到期点（Agent 采用 lastRunAt+freq），故轮询最多 75s
     import datetime as _dt
     def parse(t):
+        # 2026-12-18 返工：服务端可能返回 5 位小数秒，Python 3.10 的 fromisoformat 只接受 3 或 6 位，需先归一化。
+        import re as _re
+        t = _re.sub(r"\.(\d+)(?=[+-]\d\d:\d\d$|$)", lambda m: "." + (m.group(1) + "000000")[:6], t.strip())
         return _dt.datetime.fromisoformat(t)
     change_iso = _dt.datetime.fromtimestamp(t_change).astimezone().isoformat(timespec="seconds")
     seq = []

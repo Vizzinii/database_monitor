@@ -1,6 +1,7 @@
 package com.southgrid.demx.service;
 
 import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.JdbcParams;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.config.CryptoService;
 import com.southgrid.demx.config.DemxProperties;
@@ -83,7 +84,7 @@ public class ProbeService {
             username = cred.username();
             password = crypto.decryptMaster(cred.passwordEnc());
             instanceName = db.instanceName();
-            connectParams = db.connectParams();
+            connectParams = JdbcParams.normalize(db.connectParams());
         } else {
             if (req.agentId() == null || req.agentId().isBlank()) {
                 throw ApiException.badRequest("需要 dbInstanceId，或 ad-hoc 方式的 agentId/host/port/username/password");
@@ -106,7 +107,7 @@ public class ProbeService {
             username = req.username().trim();
             password = req.password();
             instanceName = req.instanceName();
-            connectParams = req.connectParams();
+            connectParams = JdbcParams.normalize(req.connectParams());
         }
 
         LocalDateTime now = times.now();

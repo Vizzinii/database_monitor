@@ -1,6 +1,7 @@
 package com.southgrid.demx.service;
 
 import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.JdbcParams;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.config.CryptoService;
 import com.southgrid.demx.model.Models.Credential;
@@ -38,11 +39,6 @@ public class DirectDbTester {
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
         }
-        String host;
-        int port;
-        String username;
-        String password;
-        String connectParams;
         DbInstance stored = null;
         Credential cred = null;
         if (req.dbInstanceId() != null) {
@@ -52,19 +48,40 @@ public class DirectDbTester {
             }
             cred = configs.findCredential(stored.id());
         }
-        host = req.host() == null || req.host().isBlank() ? (stored == null ? null : stored.host()) : req.host().trim();
-        port = req.port() == null ? (stored == null ? 0 : stored.port()) : req.port();
-        username = req.username() == null || req.username().isBlank()
+        boolean explicitPassword = req.password() != null && !req.password().isEmpty();
+        boolean usesStoredPassword = !explicitPassword && cred != null;
+        if (usesStoredPassword) {
+            // W0-B 返工：使用已保存凭据时，连接目标必须与已保存对象完全一致，禁止“拿已存口令去连任意主机”。
+            // 需要临时测试其他地址/端口/参数时，必须显式填写本次口令（不使用已存凭据）。
+            if (req.host() != null && !req.host().isBlank() && !req.host().trim().equals(stored.host())) {
+                throw storedCredentialBound("host");
+            }
+            if (req.port() != null && req.port() != stored.port()) {
+                throw storedCredentialBound("port");
+            }
+            if (req.username() != null && !req.username().isBlank() && !req.username().trim().equals(cred.username())) {
+                throw storedCredentialBound("username");
+            }
+            if (req.connectParams() != null && !JdbcParams.equivalent(req.connectParams(), stored.connectParams())) {
+                throw storedCredentialBound("connectParams");
+            }
+        }
+        String host = req.host() == null || req.host().isBlank() ? (stored == null ? null : stored.host()) : req.host().trim();
+        int port = req.port() == null ? (stored == null ? 0 : stored.port()) : req.port();
+        String username = req.username() == null || req.username().isBlank()
             ? (cred == null ? null : cred.username()) : req.username().trim();
-        if (req.password() != null && !req.password().isEmpty()) {
+        String password;
+        if (explicitPassword) {
             password = req.password();
         } else if (cred != null) {
             password = crypto.decryptMaster(cred.passwordEnc());
         } else {
             password = null;
         }
-        connectParams = req.connectParams() != null ? req.connectParams().trim()
+        String rawConnectParams = req.connectParams() != null ? req.connectParams()
             : (stored == null ? null : stored.connectParams());
+        // 白名单校验必须在任何连接/解密之前完成；拒绝文件路径、日志、加解密库等危险驱动参数。
+        String connectParams = JdbcParams.normalize(rawConnectParams);
         if (host == null || host.isEmpty() || host.chars().anyMatch(Character::isWhitespace)) {
             throw ApiException.badRequest("host 必填");
         }
@@ -143,14 +160,16 @@ public class DirectDbTester {
 
     public static String jdbcUrl(String host, int port, String connectParams) {
         String base = "jdbc:dm://" + host + ":" + port;
-        if (connectParams == null || connectParams.isBlank()) {
+        String p = JdbcParams.normalize(connectParams);
+        if (p.isEmpty()) {
             return base;
         }
-        String p = connectParams.trim();
-        while (p.startsWith("?") || p.startsWith("&")) {
-            p = p.substring(1);
-        }
-        return p.isEmpty() ? base : base + "?" + p;
+        return base + "?" + p;
+    }
+
+    private static ApiException storedCredentialBound(String field) {
+        return ApiException.badRequest("STORED_CREDENTIAL_BOUND",
+            "使用已保存凭据时不能修改连接目标字段 " + field + "；请使用已保存的主机/端口/用户名/连接参数，或填写本次口令做临时测试");
     }
 
     private static String safeMessage(Throwable e, String password) {

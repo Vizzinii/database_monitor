@@ -28,7 +28,7 @@ public final class Models {
     public record DbInstance(long id, long hostId, String name, String dbType, String host, int port,
                              String instanceName, String serviceName, String siteType, String monitorMode,
                              boolean enabled, String status, String version, String connectParams,
-                             String description, LocalDateTime lastSuccessAt, String lastError,
+                             String description, LocalDateTime lastSuccessAt, String lastError, LocalDateTime lastReportAt,
                              LocalDateTime createdAt, LocalDateTime updatedAt) {
     }
 

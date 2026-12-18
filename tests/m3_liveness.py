@@ -31,7 +31,8 @@ def state(host_id, db_id):
     s, agents = api.get("/api/agents")
     ag = next((a for a in agents.get("items") or [] if a.get("hostId") == host_id), {})
     return {"host": h.get("status"), "db": d.get("status"), "agent": ag.get("status"),
-            "hostLastHeartbeatAt": h.get("lastHeartbeatAt"), "dbUpdatedAt": d.get("updatedAt"),
+            "hostLastHeartbeatAt": h.get("lastHeartbeatAt"),
+            "dbLastReportAt": d.get("lastReportAt"), "dbReportAgeSec": d.get("reportAgeSec"),
             "hostHeartbeatAgeSec": h.get("heartbeatAgeSec"), "agentHeartbeatAgeSec": ag.get("heartbeatAgeSec"),
             "dashHosts": dash.get("hosts"), "dashDbs": dash.get("databases")}
 
@@ -74,7 +75,7 @@ def main():
     ag0 = next((a for a in ab.get("items") or [] if a.get("hostId") == host_id), {})
     s, db0 = api.get("/api/db-instances/%d" % db_id)
     baselines = {"hostLastHeartbeatAt": hb.get("lastHeartbeatAt"), "agentLastHeartbeatAt": ag0.get("lastHeartbeatAt"),
-                 "dbUpdatedAt": db0.get("updatedAt")}
+                 "dbLastReportAt": db0.get("lastReportAt")}
     rec.evidence["baselineTimestamps"] = baselines
     t_stop_cmd = time.time()
     rc, out, err = ssh("set -e\n%s/bin/stop.sh\nsleep 2\nif pgrep -f 'm3-fresh/agent' >/dev/null; then echo AGENT_STILL_RUNNING; exit 1; fi\necho M3_AGENT_STOPPED\n" % AG)
@@ -174,14 +175,19 @@ def main():
     def elapsed_from(base, flip):
         if not base or not flip:
             return None
-        return round((datetime.datetime.fromisoformat(flip) - datetime.datetime.fromisoformat(base)).total_seconds(), 1)
+        import re as _re
+        def _p(t):
+            # Python 3.10 的 fromisoformat 只接受 3 或 6 位小数秒；服务端可能给出 5 位，先归一化。
+            t = _re.sub(r"\.(\d+)(?=[+-]\d\d:\d\d$|$)", lambda m: "." + (m.group(1) + "000000")[:6], t.strip())
+            return datetime.datetime.fromisoformat(t)
+        return round((_p(flip) - _p(base)).total_seconds(), 1)
     host_thr_elapsed = elapsed_from(baselines["hostLastHeartbeatAt"], rec.evidence.get("hostFlipAt"))
-    db_thr_elapsed = elapsed_from((rec.evidence.get("dbUnknownState") or {}).get("dbUpdatedAt"), rec.evidence.get("dbFlipAt"))
     rec.evidence["hostThresholdElapsedSec"] = host_thr_elapsed
-    rec.evidence["dbThresholdElapsedSec"] = db_thr_elapsed
-    rec.evidence["measureNote"] = ("阈值以服务端最后一次心跳/上报为基准（hostLastHeartbeatAt=%s, dbUpdatedAt=%s）；"
-                                  "脚本内 elapsed(自 stop.sh 返回起) 因优雅停机耗时 %ss 会偏小几秒，不等于阈值判定时刻"
-                                  % (baselines["hostLastHeartbeatAt"], baselines["dbUpdatedAt"], rec.evidence.get("stopCommandSec")))
+    rec.evidence["measureNote"] = ("阈值只看服务端返回的年龄：主机取首次观测 UNKNOWN 时 hostUnknownState.hostHeartbeatAgeSec"
+                                  "（由服务端 LAST_HEARTBEAT_AT 计算）；数据库取首次观测 UNKNOWN 时 dbUnknownState.dbReportAgeSec"
+                                  "（由服务端 DB_INSTANCE.LAST_REPORT_AT 计算，独立于 UPDATED_AT）。"
+                                  "脚本内 elapsed(自 stop.sh 返回起) 仅作记录（优雅停机耗时 %ss 期间可能有最后一次心跳），不用于断言。"
+                                  % rec.evidence.get("stopCommandSec"))
     # 主机阈值：用服务端在首次观测到 UNKNOWN 时返回的 heartbeatAgeSec（基于真实最后一次心跳）判定。
     # 停机前快照的 lastHeartbeatAt 只是下界（快照后 Agent 可能还会发一次心跳），仅作记录不作为断言基准。
     obs_age = (rec.evidence.get("hostUnknownState") or {}).get("hostHeartbeatAgeSec")
@@ -191,9 +197,13 @@ def main():
                "elapsedSincePreStopSnapshotSec": host_thr_elapsed,
                "elapsedSinceStopCompleteSec": host_unknown_at,
                "note": "pre-stop 快照之后 Agent 仍可能有一次心跳，故以服务端 heartbeatAgeSec 为准"})
-    rec.check("数据库在阈值 300s 后被判定失联：失联观测时刻距最后上报 300 < Δ ≤ 320s（轮询/判定粒度内）",
-              db_thr_elapsed is not None and 300 < db_thr_elapsed <= 320, {"sinceLastReportSec": db_thr_elapsed, "threshold": 300,
-               "dbUpdatedAt": (rec.evidence.get("dbUnknownState") or {}).get("dbUpdatedAt"), "dbFlipAt": rec.evidence.get("dbFlipAt")})
+    db_age = (rec.evidence.get("dbUnknownState") or {}).get("dbReportAgeSec")
+    rec.check("数据库在阈值 300s 后被判定失联：首次观测 UNKNOWN 时服务端 reportAgeSec 在 (300, 320] 内",
+              isinstance(db_age, (int, float)) and 300 < db_age <= 320,
+              {"observedReportAgeSecAtFlip": db_age, "threshold": 300,
+               "dbLastReportAt": (rec.evidence.get("dbUnknownState") or {}).get("dbLastReportAt"),
+               "dbFlipAt": rec.evidence.get("dbFlipAt"),
+               "basis": "服务端 GET /api/db-instances/{id} 返回的 reportAgeSec（基于 DB_INSTANCE.LAST_REPORT_AT）"})
     rec.check("两个阈值独立：数据库失联时刻晚于主机（约 300s vs 180s）", host_unknown_at is not None and db_unknown_at is not None and db_unknown_at > host_unknown_at)
     st_off = state(host_id, db_id)
     rec.check("失联期间 API：AGENT_NODE=OFFLINE、HOST=UNKNOWN、DB_INSTANCE=UNKNOWN", st_off["agent"] == "OFFLINE" and st_off["host"] == "UNKNOWN" and st_off["db"] == "UNKNOWN", st_off)

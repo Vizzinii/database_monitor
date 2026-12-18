@@ -228,19 +228,36 @@ def main():
             time.sleep(5)
         rec.check("真实样本入库：主机 12 项 + 数据库 20 项指标均 OK 入库（fresh 模式 SQL）",
                   host_metrics_n >= 12 and db_metrics_n >= 20, {"hostMetrics": host_metrics_n, "dbMetrics": db_metrics_n})
+        # 2026-12-18 返工：旧断言只检查字符串存在（"错误" 不在输出 / ONLINE、001、002 出现），并未真正断言数值。
+        # 现改为逐项解析 marker=value 的实际结果后再断言。
         rc, out, err = fresh_sql(
-            "select STATUS, COUNT(*) N from METRIC_SAMPLE group by STATUS order by STATUS;\n"
-            "select COUNT(*) N from METRIC_SAMPLE where STATUS='ERROR' and VALUE is not null;\n"
-            "select COUNT(*) N from METRIC_SAMPLE where RESOURCE_TYPE='DB' and RESOURCE_ID=%d;\n"
-            "select COUNT(*) N from DB_CREDENTIAL where DB_INSTANCE_ID=%d;\n"
-            "select LENGTH(PASSWORD_ENC) ENC_LEN from DB_CREDENTIAL where DB_INSTANCE_ID=%d;\n"
-            "select NAME, STATUS, VERSION, DB_TYPE, HOST, PORT from DB_INSTANCE;\n"
-            "select USERNAME from DB_CREDENTIAL where DB_INSTANCE_ID=%d;\n"
-            "select CONFIG_VERSION from CONFIG_STATE;\n"
-            "select VERSION from SCHEMA_VERSION order by VERSION;\n" % (db_id, db_id, db_id, db_id))
+            "select 'ERR_WITH_VALUE='||COUNT(*) from METRIC_SAMPLE where STATUS='ERROR' and VALUE is not null;\n"
+            "select 'DB_SAMPLES='||COUNT(*) from METRIC_SAMPLE where RESOURCE_TYPE='DB' and RESOURCE_ID=%d;\n"
+            "select 'CRED_ROWS='||COUNT(*) from DB_CREDENTIAL where DB_INSTANCE_ID=%d;\n"
+            "select 'ENC_LEN='||LENGTH(PASSWORD_ENC) from DB_CREDENTIAL where DB_INSTANCE_ID=%d;\n"
+            "select 'DB_ROW='||STATUS||'|'||VERSION||'|'||DB_TYPE from DB_INSTANCE where ID=%d;\n"
+            "select 'CRED_USER='||USERNAME from DB_CREDENTIAL where DB_INSTANCE_ID=%d;\n"
+            "select 'SCHEMA_MAX='||MAX(VERSION) from SCHEMA_VERSION;\n"
+            "select 'LAST_REPORT_SET='||COUNT(*) from DB_INSTANCE where ID=%d and LAST_REPORT_AT is not null;\n"
+            % (db_id, db_id, db_id, db_id, db_id, db_id))
         rec.evidence["freshSqlProof"] = [l.strip() for l in out.splitlines() if l.strip() and not l.startswith(("SQL>", "已用", "行号", "---", "DIsql"))]
-        rec.check("SQL：fresh DB 样本落库且 ERROR 样本带 value 的条数 = 0；凭据为密文（长度>20）；DB_INSTANCE=ONLINE；迁移 001/002",
-                  ("错误" not in out) and "ONLINE" in out and "001" in out and "002" in out, out[-600:])
+
+        def sql_val(key):
+            # 只认 disql 数据行（以行号+空白开头），不匹配被回显的 SQL 文本（含 '||COUNT(*)' 等）
+            mm = re.search(r"^\s*\d+\s+" + re.escape(key) + r"=(.*?)\s*$", out, re.M)
+            return mm.group(1).strip() if mm else None
+
+        parsed = {k: sql_val(k) for k in ("ERR_WITH_VALUE", "DB_SAMPLES", "CRED_ROWS", "ENC_LEN", "DB_ROW",
+                                          "CRED_USER", "SCHEMA_MAX", "LAST_REPORT_SET")}
+        rec.evidence["freshSqlParsed"] = parsed
+        enc_len = int(parsed["ENC_LEN"]) if parsed.get("ENC_LEN", "").isdigit() else 0
+        db_row = (parsed.get("DB_ROW") or "").split("|")
+        rec.check("SQL 逐项解析：ERROR 带 value 条数=0；DB 样本>0；凭据 1 行且密文长度>20；DB ONLINE/含 DM 版本；schema 最大版本=003；LAST_REPORT_AT 已写",
+                  rc == 0 and parsed.get("ERR_WITH_VALUE") == "0" and parsed.get("DB_SAMPLES", "0").isdigit()
+                  and int(parsed["DB_SAMPLES"]) > 0 and parsed.get("CRED_ROWS") == "1" and enc_len > 20
+                  and len(db_row) == 3 and db_row[0] == "ONLINE" and "DM Database Server" in (db_row[1] or "")
+                  and db_row[2] == "DM8" and parsed.get("SCHEMA_MAX") == "003" and parsed.get("LAST_REPORT_SET") == "1",
+                  parsed)
         s, sam = api.get("/api/samples?resourceType=DB&resourceId=%d&limit=50" % db_id)
         items = sam.get("items") or []
         rec.check("API /api/samples：fresh DB 有真实 OK 样本（value 非空；tps/qps 首次可 NO_DATA）",

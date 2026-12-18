@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 public class ConfigStore {
     private static final String DB_COLS =
         "ID, HOST_ID, NAME, DB_TYPE, HOST, PORT, INSTANCE_NAME, SERVICE_NAME, SITE_TYPE, MONITOR_MODE, ENABLED, "
-            + "STATUS, VERSION, CONNECT_PARAMS, DESCRIPTION, LAST_SUCCESS_AT, LAST_ERROR, CREATED_AT, UPDATED_AT";
+            + "STATUS, VERSION, CONNECT_PARAMS, DESCRIPTION, LAST_SUCCESS_AT, LAST_ERROR, LAST_REPORT_AT, CREATED_AT, UPDATED_AT";
     private static final String CONFIG_COLS =
         "ID, AGENT_ID, SCOPE_TYPE, SCOPE_ID, CONFIG_KEY, CONFIG_VALUE, ENABLED, CONFIG_VERSION, UPDATED_AT";
     private static final String CRED_COLS =
@@ -128,7 +128,7 @@ public class ConfigStore {
             rs.getString("SITE_TYPE"), rs.getString("MONITOR_MODE"), Rows.bool(rs, "ENABLED"),
             rs.getString("STATUS"), rs.getString("VERSION"), rs.getString("CONNECT_PARAMS"),
             rs.getString("DESCRIPTION"), Rows.ldt(rs, "LAST_SUCCESS_AT"), rs.getString("LAST_ERROR"),
-            Rows.ldt(rs, "CREATED_AT"), Rows.ldt(rs, "UPDATED_AT"));
+            Rows.ldt(rs, "LAST_REPORT_AT"), Rows.ldt(rs, "CREATED_AT"), Rows.ldt(rs, "UPDATED_AT"));
     }
 
     public DbInstance findDb(long id) {
@@ -147,10 +147,11 @@ public class ConfigStore {
     public void insertDb(DbInstance d) {
         jdbc.update("INSERT INTO DB_INSTANCE (ID, HOST_ID, NAME, DB_TYPE, HOST, PORT, INSTANCE_NAME, SERVICE_NAME, "
                 + "SITE_TYPE, MONITOR_MODE, ENABLED, STATUS, VERSION, CONNECT_PARAMS, DESCRIPTION, LAST_SUCCESS_AT, "
-                + "LAST_ERROR, CREATED_AT, UPDATED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                + "LAST_ERROR, LAST_REPORT_AT, CREATED_AT, UPDATED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             d.id(), d.hostId(), d.name(), d.dbType(), d.host(), d.port(), d.instanceName(), d.serviceName(),
             d.siteType(), d.monitorMode(), d.enabled() ? 1 : 0, d.status(), d.version(), d.connectParams(),
-            d.description(), Rows.ts(d.lastSuccessAt()), d.lastError(), Rows.ts(d.createdAt()), Rows.ts(d.updatedAt()));
+            d.description(), Rows.ts(d.lastSuccessAt()), d.lastError(), Rows.ts(d.lastReportAt()),
+            Rows.ts(d.createdAt()), Rows.ts(d.updatedAt()));
     }
 
     public void updateDb(DbInstance d) {
@@ -167,19 +168,20 @@ public class ConfigStore {
 
     public void updateDbCollectionState(long id, String status, LocalDateTime lastSuccessAt, String lastError,
                                         String version, LocalDateTime now) {
+        // now == 本批样本的 receivedAt：LAST_REPORT_AT 是“最后上报”的唯一依据，失联翻转不改它。
         if (version != null) {
-            jdbc.update("UPDATE DB_INSTANCE SET STATUS=?, LAST_SUCCESS_AT=?, LAST_ERROR=?, VERSION=?, UPDATED_AT=? WHERE ID=?",
-                status, Rows.ts(lastSuccessAt), lastError, version, Rows.ts(now), id);
+            jdbc.update("UPDATE DB_INSTANCE SET STATUS=?, LAST_SUCCESS_AT=?, LAST_ERROR=?, VERSION=?, LAST_REPORT_AT=?, UPDATED_AT=? WHERE ID=?",
+                status, Rows.ts(lastSuccessAt), lastError, version, Rows.ts(now), Rows.ts(now), id);
         } else {
-            jdbc.update("UPDATE DB_INSTANCE SET STATUS=?, LAST_SUCCESS_AT=?, LAST_ERROR=?, UPDATED_AT=? WHERE ID=?",
-                status, Rows.ts(lastSuccessAt), lastError, Rows.ts(now), id);
+            jdbc.update("UPDATE DB_INSTANCE SET STATUS=?, LAST_SUCCESS_AT=?, LAST_ERROR=?, LAST_REPORT_AT=?, UPDATED_AT=? WHERE ID=?",
+                status, Rows.ts(lastSuccessAt), lastError, Rows.ts(now), Rows.ts(now), id);
         }
     }
 
-    /** 失联判定：启用中的 ONLINE/ERROR 数据库实例，距上次上报（UPDATED_AT 由每次上报刷新）超过 db_invalid_time → UNKNOWN。 */
+    /** 失联判定：启用中的 ONLINE/ERROR 数据库实例，距上次上报（LAST_REPORT_AT，独立于 UPDATED_AT）超过 db_invalid_time → UNKNOWN。 */
     public int markStaleDbs(LocalDateTime cutoff, LocalDateTime now) {
         return jdbc.update("UPDATE DB_INSTANCE SET STATUS='UNKNOWN', UPDATED_AT=? WHERE ENABLED=1 "
-            + "AND STATUS IN ('ONLINE','ERROR') AND (UPDATED_AT IS NULL OR UPDATED_AT < ?)", Rows.ts(now), Rows.ts(cutoff));
+            + "AND STATUS IN ('ONLINE','ERROR') AND (LAST_REPORT_AT IS NULL OR LAST_REPORT_AT < ?)", Rows.ts(now), Rows.ts(cutoff));
     }
 
     // ------------------------------------------------------------ credentials

@@ -1,0 +1,16 @@
+file | passed | total | items | ok_items
+alert_e2e_result.json | 29 | 29 | 29 | 29
+api_negative_result.json | 34 | 34 | 34 | 34
+form_e2e_result.json | 39 | 39 | 39 | 39
+liveness_result.json | 20 | 20 | 20 | 20
+ui_walk_result.json | 24 | 24 | 24 | 24
+SUM 146 / 146
+screens 31
+files 12
+alert_e2e_result.json failed items: []
+api_negative_result.json failed items: []
+form_e2e_result.json failed items: []
+liveness_result.json failed items: []
+ui_walk_result.json failed items: []
+AlertEngine header says 同一事务: True
+M1 review present: 5658

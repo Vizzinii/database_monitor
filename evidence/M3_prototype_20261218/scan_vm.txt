@@ -1,0 +1,160 @@
+powershell.exe : Warning: Permanently added '[<redacted-tunnel-host>]' (ED25519) to the list of
+ known hosts.
+所在位置 行:1 字符: 355
++ ... -NoNewline; & powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Warning: Perman...of known hosts.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Authorized users only. All activities may be monitored and reported.
+===== 0. time/host =====
+2026-12-18 11:35:15 CST
+kylin10
+
+===== 1. 运行态端口（主实例 18080 / fresh 18081 / DEMXDB 5237 / EXAMDB 5238 / 官方 32156,6363,6364） =====
+*:5237 
+*:5238 
+[::ffff:127.0.0.1]:18080 users:(("java",pid=445719,fd=12))
+[::ffff:127.0.0.1]:18081 users:(("java",pid=514187,fd=12))
+-- official DEM/dmagent processes (expect 0) --
+0
+-- fresh agent listening sockets (expect 0) --
+fresh_agent_pid=517735 listening=0
+-- main agent listening sockets (expect 0) --
+main_agent_pid=441666 listening=0
+-- platform listen addresses --
+[::ffff:127.0.0.1]:18080
+[::ffff:127.0.0.1]:18081
+
+===== 2. 文件权限（expect 600） =====
+600 /opt/demx/config/server.env
+600 /home/demxdev/demx-agent/conf/agent.properties
+600 /home/demxdev/m3-fresh/opt/config/server.env
+600 /home/demxdev/m3-fresh/agent/conf/agent.properties
+600 /home/demxdev/m3-fresh/agent/data/state.properties
+600 /home/demxdev/m3-fresh/secrets/master.key
+600 /home/demxdev/m3-fresh/secrets/enroll.key
+600 /home/demxdev/m3-fresh/secrets/admin.pass
+600 /home/demxdev/m3-fresh/secrets/meta.pass
+
+===== 3. 发布物 jar / Agent 包：官方内容扫描（禁止项） =====
+server_jar_sha256=6baa0b3c9415598ba4a1e5749a516cb14d5ee51055c99c19c6377e2076d72e92
+installed_fresh_jar_equals_release=6baa0b3c9415598ba4a1e5749a516cb14d5ee51055c99c19c6377e2076d72e92
+-- entries total --
+247
+-- forbidden official entries (dem.war|dmagent|dmdem|DMAgent|com/dameng/dem) expect 0 --
+0
+-- server static resources (own frontend) --
+BOOT-INF/classes/static/
+BOOT-INF/classes/static/assets/
+BOOT-INF/classes/static/assets/index-B1PTr8ud.js
+BOOT-INF/classes/static/assets/index-g1vx89rD.css
+BOOT-INF/classes/static/index.html
+-- server bundled libs (BOOT-INF/lib) --
+
+classmate-1.7.0.jar
+DmJdbcDriver8-8.1.4.jar
+hibernate-validator-8.0.1.Final.jar
+HikariCP-5.1.0.jar
+jackson-annotations-2.17.2.jar
+jackson-core-2.17.2.jar
+jackson-databind-2.17.2.jar
+jackson-datatype-jdk8-2.17.2.jar
+jackson-datatype-jsr310-2.17.2.jar
+jackson-module-parameter-names-2.17.2.jar
+jakarta.annotation-api-2.1.1.jar
+jakarta.validation-api-3.0.2.jar
+jboss-logging-3.5.3.Final.jar
+jul-to-slf4j-2.0.16.jar
+log4j-api-2.23.1.jar
+log4j-to-slf4j-2.23.1.jar
+logback-classic-1.5.11.jar
+logback-core-1.5.11.jar
+micrometer-commons-1.13.6.jar
+micrometer-observation-1.13.6.jar
+slf4j-api-2.0.16.jar
+snakeyaml-2.2.jar
+spring-aop-6.1.14.jar
+spring-beans-6.1.14.jar
+spring-boot-3.3.5.jar
+spring-boot-autoconfigure-3.3.5.jar
+spring-boot-jarmode-tools-3.3.5.jar
+spring-context-6.1.14.jar
+spring-core-6.1.14.jar
+spring-expression-6.1.14.jar
+spring-jcl-6.1.14.jar
+spring-jdbc-6.1.14.jar
+spring-tx-6.1.14.jar
+spring-web-6.1.14.jar
+spring-webmvc-6.1.14.jar
+tomcat-embed-core-10.1.31.jar
+tomcat-embed-el-10.1.31.jar
+tomcat-embed-websocket-10.1.31.jar
+-- server jar entries suspicious official jar names in libs (expect 0) --
+0
+-- DM JDBC driver (third-party, registered) --
+BOOT-INF/lib/DmJdbcDriver8-8.1.4.jar
+server: 6baa0b3c9415598ba4a1e5749a516cb14d5ee51055c99c19c6377e2076d72e92
+BOOT-INF/lib/DmJdbcDriver8-8.1.4.jar 1653596
+-- agent jar / package --
+agent_jar_sha256=57e4aeeb927bf457bfa0cbec92c66ba5f163d3e888a4abfbee46bb6ece743e04
+agent_jar_entries=1188
+-- forbidden official entries in agent jar (expect 0) --
+0
+-- agent jar top-level packages (own) --
+com/southgrid/demx/agent/
+com/southgrid/demx/agent/AgentConfig.class
+com/southgrid/demx/agent/AgentMain$FamilyState.class
+com/southgrid/demx/agent/AgentMain$PendingReport.class
+com/southgrid/demx/agent/AgentMain.class
+com/southgrid/demx/agent/PlatformClient$Resp.class
+com/southgrid/demx/agent/PlatformClient$UnavailableException.class
+com/southgrid/demx/agent/PlatformClient.class
+com/southgrid/demx/agent/HostCollector$Snapshot.class
+com/southgrid/demx/agent/HostCollector.class
+com/southgrid/demx/agent/DbCollector$DbTarget.class
+com/southgrid/demx/agent/DbCollector$Baseline.class
+com/southgrid/demx/agent/DbCollector.class
+com/southgrid/demx/agent/ProbeExecutor$ProbeTaskSpec.class
+com/southgrid/demx/agent/ProbeExecutor$ProbeResult.class
+com/southgrid/demx/agent/ProbeExecutor.class
+com/southgrid/demx/agent/AgentState.class
+com/southgrid/demx/agent/AgentSample.class
+com/southgrid/demx/agent/Crypto.class
+com/southgrid/demx/agent/HostFacts.class
+com/southgrid/demx/agent/Log.class
+com/southgrid/demx/agent/Metrics.class
+-- offline package listing --
+./
+./bin/
+./bin/install.sh
+./bin/start.sh
+./bin/status.sh
+./bin/stop.sh
+./conf/
+./conf/agent.properties.template
+./demx-agent.jar
+./install.sh
+./lib/
+./lib/DmJdbcDriver.jar
+offline_pkg_sha256=999461431ad64d3ca104cdd707bc7b4038173eaed3b782e10976f987cac8582d
+
+===== 4. 仓库/脚本/依赖清单中官方产物引用（只检查文件路径与二进制文件名，不扫文档叙述） =====
+-- tracked/working files with official artifact filenames (expect only docs/scripts text) --
+0
+-- deployed dirs for official war/dmagent jar (expect 0) --
+0
+
+===== 5. 凭据/密钥泄漏扫描（只输出模式名与命中数，不输出值） =====
+secret_patterns=17 files_scanned=225 hits=NONE
+
+===== 6. 数据库内凭据为密文 / service_key 掩码（不输出值） =====
+行号       'ENC_LEN='||LENGTH(PASSWORD_ENC)||'PIN_PLAIN='||CASEWHENPASSWORD_ENCLIKE'%Dameng%'THEN1ELSE0END
+1          ENC_LEN=52 PIN_PLAIN=0
+1          service_key 1           ******
+
+===== 7. 内存 =====
+              total        used        free      shared  buff/cache   available
+Mem:           2908        1791         116          71        1000         825
+===== END =====

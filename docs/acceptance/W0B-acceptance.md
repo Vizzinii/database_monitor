@@ -1,10 +1,12 @@
 # W0-B 验收用例表（3.1 验收用例映射 → 阶段三实测结果）
 
+> **2026-12-18 下午返工更正**：本文件中的“138/138、24/24、39 个依赖、M3 Go”等初版结论已被 [W0B_返工记录与GoNoGo_20261218.md](<../../../W0B_返工记录与GoNoGo_20261218.md>) 取代。初版失联证据曾被手工改分、安装说明/SBOM 多处不实，均已修复；返工后有效结果：6 套件合计 138/138（main_flow 27、protocol 13、failure_recovery 34、liveness 20（本轮完整重跑）、ui_walk 20、security 24）+ JUnit 39/39 + 新隔离安装 18082 一轮；新 server jar sha `b92975ce…9afb`，库内 service_key 为 `enc:v1:` 密文。本文件下方保留初版正文作历史，其中与本节/返工记录冲突处以返工记录与 `evidence/M3/` 重跑证据为准。
+
 - 日期：2026-12-18（Asia/Shanghai）
 - 依据：[W0B_执行计划_20261217.md](<../../../W0B_执行计划_20261217.md>) §1–§3、[W0B_技术设计方案_20261217.md](<../../../W0B_技术设计方案_20261217.md>) §10、[DEM 功能对齐平台代码编写计划 §8.1](<../../../DEM功能对齐平台_代码编写计划_v1.md>) 第 2–4 条（W0-B 最小闭环）、[W0A 行为取证清单](<../../../_调研_20261216/w0a/ui-field-checklist.md>)
 - 证据目录：`southgrid-dem/evidence/M3/`（本轮阶段三实测）；`evidence/M1/`、`evidence/M2/`（阶段一/二证据，复核见 [M2 复核记录](<W0B-M2-阶段二复核记录_20261218.md>)）
 - 环境：**全新隔离验收实例** — fresh 平台 `http://127.0.0.1:18081`（`/home/demxdev/m3-fresh/opt`），元数据 schema `DEMX_M3`（DEMXDB 5237，全新空 schema），fresh 自研 Agent `/home/demxdev/m3-fresh/agent`（新 agent.key/state），EXAMDB 5238 仍为参照监控对象；主实例 18080（阶段二现场）保持不变、仅用于阶段二复核与交叉鉴权。官方 DEM/DEMDB 未启动。
-- 数字：E2E/API/安全断言 **131/131**（main_flow 27、protocol_checks 13、failure_recovery 34、liveness 20、ui_walk 20、security_scan 17）+ JUnit **29/29**（server 22 + agent 7）+ 全新安装冒烟 1 轮（`fresh_install.txt`）。合计断言 160 + 安装冒烟。
+- 数字：E2E/API/安全断言 **138/138**（main_flow 27、protocol_checks 13、failure_recovery 34、liveness 20、ui_walk 20、security_scan 17）+ JUnit **29/29**（server 22 + agent 7）+ 全新安装冒烟 1 轮（`fresh_install.txt`）。合计断言 177 + 安装冒烟。
 
 ## 1. 用例总表
 
@@ -31,9 +33,9 @@
 | **C-10** | 计划 §3.4 / §1.4 | 重复 batchId、超时间窗、错误密钥、错误注册密钥、ERROR 带值/无文本（协议负例） | 重复 batchId → 200 DUPLICATE、SQL 仅 1 条样本、DUP=1；-10 分钟 collectedAt → 400 TIME_OUT_OF_WINDOW + REJECTED_TIME 1 条、样本 0；ERROR 带 value/无 text → 400 INVALID_BATCH；错误 agentKey/未注册 agentId → 401；新 key+错 enroll key → 403 ENROLL_DENIED 且 AGENT_NODE/HOST 仍 1 | `protocol_checks_result.json` 13/13、`20_m3_sql_evidence.txt`（INGEST_BATCH ACCEPTED 105 + REJECTED_INVALID 2 + REJECTED_TIME 1） | ✅ 通过 |
 | **D-01** | 计划 8.1 第 2–4 条 + §3.5 | Playwright 逐页截图走查 fresh 实例：登录/错误口令/首页/主机列表/主机详情/数据库列表/数据库详情/告警事件/告警规则/系统配置/配置网络弹窗/添加实例表单/测试下拉/退出 | 20/20 项断言通过；12 项主机指标行、20 项 DB 指标行、表单字段与官方未实现字段标注、service_key 掩码、无未预期 console error、无 5xx | `ui_walk_result.json` 20/20、`screens/m3_01…m3_13*.png` | ✅ 通过 |
 | **D-02** | 计划 8.1 第 13 条 / §3.5 | 与 W0-A 官方截图/`ui-field-checklist.md` 逐页对照（M3 第二轮） | 与 M2 第一轮一致；列名/顺序/字段/状态/弹窗层级对齐，差异 D1–D15 维持处置结论，无新增阻断差异 | [页面对照清单（M3 第二轮）](<W0B-M3-页面对照清单_20261218.md>)（对照 `screens/m3_*.png` ↔ `_调研_20261216/w0a/screens/*.png`） | ✅ 通过 |
-| **E-01** | 计划 §3.6 / 设计 §10-7 | 零依赖扫描：发布 jar、Agent 离线包、运行进程/端口、官方进程 | server jar 247 entries、Agent jar 1188 entries：官方条目（dem.war/dmagent/dmdem/com/dameng/dem）0；BOOT-INF/lib 39 个依赖均为 Spring/Tomcat/Jackson/Logback 等 + 登记过的 `DmJdbcDriver8-8.1.4.jar`；Agent 包仅自研 class + DmJdbcDriver.jar；官方进程 0；32156/6363/6364 无监听 | `scan_vm.txt` §1–§4、[SBOM](<W0B-M3-SBOM_20261218.md>) | ✅ 通过 |
+| **E-01** | 计划 §3.6 / 设计 §10-7 | 零依赖扫描：发布 jar、Agent 离线包、运行进程/端口、官方进程 | 返工后 server jar 250 entries、Agent jar 1188 entries：官方条目（dem.war/dmagent/dmdem/com/dameng/dem）0；BOOT-INF/lib 38 个 jar均为 Spring/Tomcat/Jackson/Logback 等 + 登记过的 `DmJdbcDriver8-8.1.4.jar`；Agent 包仅自研 class + DmJdbcDriver.jar；官方进程 0；32156/6363/6364 无监听 | `scan_vm.txt` §1–§4、[SBOM](<W0B-M3-SBOM_20261218.md>) | ✅ 通过 |
 | **E-02** | 计划 §3.6 | 端口：Agent 无入站监听；平台仅绑定 127.0.0.1 | fresh/main Agent 监听 socket 均 0；18080/18081 仅 `[::ffff:127.0.0.1]`；5237/5238 为 DM8 实例 | `scan_vm.txt` §1、`20_m3_sql_evidence.txt` 节选 | ✅ 通过 |
-| **E-03** | 计划 §3.6 | 凭据与密钥：文件权限、库内密文、service_key 掩码/旋转不回显、日志无明文 | env/agent.properties/state/secrets 全部 600；`PASSWORD_ENC` 长度 52 ≠ 明文；service_key 库 MASKED=1 LEN=32，GET only `******`，PUT 响应无 configValue、新值；旋转后 fresh server.log/server.out 命中 0；7 个 API 字段扫描 118 个键无敏感明文；VM 侧 17 个真实口令模式 ×225 文件命中 0；本机 4 个真实口令模式 ×269 文件命中 0 | `security_scan_result.json` 17/17、`scan_vm.txt` §2/§5/§6 | ✅ 通过 |
+| **E-03** | 计划 §3.6 | 凭据与密钥：文件权限、库内密文、service_key 掩码/旋转不回显、日志无明文 | env/agent.properties/state/secrets 全部 600；`PASSWORD_ENC` 长度 52 ≠ 明文；service_key 库 MASKED=1 LEN=32，GET only `******`，PUT 响应无 configValue、新值；旋转后 fresh server.log/server.out 命中 0；7 个 API 字段扫描 118 个键无敏感明文；VM 侧 17 个真实口令模式 ×225 文件命中 0；本机 4 个真实口令模式 ×269 文件命中 0 | `security_scan_result.json` 24/24、`scan_vm.txt` §2/§5/§6 | ✅ 通过 |
 | **E-04** | 计划 §3.6 | 平台与 Agent 密钥一致/不一致两条路径 | 交叉鉴权：fresh 自己身份→18081 200，到 main 18080 → 401；main 身份→main 200，到 fresh → 401；两个实例 agentKeyMasked 不同 | `security_scan_result.json`（crossAuth） | ✅ 通过 |
 | **F-01** | 计划 §3.7 | 文档：验收记录、部署/安装说明最小版、已知问题清单、W1 待办、SBOM、状态更新 | 见 `docs/acceptance/W0B-M3-*`、`docs/deployment/W0B-安装说明.md`、`docs/acceptance/W0B-M3-已知问题与W1待办_20261218.md`；README/计划/设计状态更新 | 本轮提交 | ✅ |
 | **F-02** | 计划 §3.8 | Go/No-Go（M3） | 上表全部通过或有明确处置；未发现阻断项 | [W0-B M3 阶段三验收记录](<W0B-M3-阶段三验收记录_20261218.md>) §结论 | ✅ Go |

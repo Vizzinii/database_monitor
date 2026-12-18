@@ -21,8 +21,10 @@ import urllib.request
 BASE = os.environ.get("DEMX_M3_BASE", "http://127.0.0.1:18081")
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 WS = os.path.abspath(os.path.join(REPO, ".."))
-KEY = os.path.join(WS, "demx-laptop-access", "demx_laptop")
-NTFY = "https://ntfy.sh/demx-VorMyfpzbNYwzEid/raw?poll=1"
+# 2026-12-18 返工：SSH 私钥与 ntfy 发现主题不得放同步盘/仓库。都从非同步的 ~/.dem-lab 读取，
+# 也可用环境变量覆盖。仓库内不再出现私钥路径或 ntfy 主题字面量。
+KEY = os.environ.get("DEMX_SSH_KEY", os.path.join(os.path.expanduser("~"), ".dem-lab", "ssh", "demx_laptop"))
+TOPIC_FILE = os.environ.get("DEMX_NTFY_TOPIC_FILE", os.path.join(os.path.expanduser("~"), ".dem-lab", "tunnel-topic.txt"))
 SSH_EXE = os.environ.get("DEMX_SSH_EXE", "ssh.exe")
 
 FRESH_ROOT = "/home/demxdev/m3-fresh"
@@ -112,7 +114,10 @@ def reset_ids():
 
 
 def _endpoint():
-    raw = urllib.request.urlopen(NTFY, timeout=40).read().decode("utf-8", "replace")
+    topic = open(TOPIC_FILE, encoding="ascii").read().strip()
+    if not topic:
+        raise RuntimeError("ntfy topic file is empty: " + TOPIC_FILE)
+    raw = urllib.request.urlopen("https://ntfy.sh/" + topic + "/raw?poll=1", timeout=40).read().decode("utf-8", "replace")
     line = None
     for l in raw.splitlines():
         if re.match(r"^ssh -p (\d+) ", l):
@@ -126,15 +131,14 @@ def _endpoint():
 
 
 def ssh(script, timeout=180, remote_path="/tmp/m3_cmd.sh", check=True):
-    """在测试机 demxdev 上执行 bash 脚本；返回 (rc, stdout, stderr)（文本）。"""
+    """在测试机 demxdev 上执行 bash 脚本；返回 (rc, stdout, stderr)（文本）。
+    2026-12-18 返工：脚本经 stdin（bash -s）传入，不再写入远端 /tmp 临时文件，避免把含密钥的脚本留在磁盘。"""
     port, host = _endpoint()
     content = script.replace("\r\n", "\n")
-    b64 = base64.b64encode(content.encode("utf-8")).decode("ascii")
-    remote = "echo %s | base64 -d > %s && bash %s" % (b64, remote_path, remote_path)
     cmd = [SSH_EXE, "-i", KEY, "-p", port, "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no",
            "-o", "UserKnownHostsFile=NUL", "-o", "ConnectTimeout=20", "-o", "BatchMode=yes",
-           "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "demxdev@" + host, remote]
-    p = subprocess.run(cmd, capture_output=True, timeout=timeout + 60)
+           "-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3", "demxdev@" + host, "bash -s"]
+    p = subprocess.run(cmd, input=content.encode("utf-8"), capture_output=True, timeout=timeout + 60)
     out = p.stdout.decode("utf-8", "replace")
     err = p.stderr.decode("utf-8", "replace")
     if check and p.returncode != 0:

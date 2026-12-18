@@ -1,0 +1,27 @@
+TOTAL 0/0
+PASS 登录 fresh 实例（18081） :: {'authenticated': True, 'authEnabled': True, 'username': 'admin'}
+PASS 初始：主机/数据库/Agent 均 ONLINE :: {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostHeartbeatAgeSec': 6, 'agentHeartbeatAgeSec': 11, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}
+PASS 阈值来自系统配置：mf_invalid_time=180s、db_invalid_time=300s :: {'mf_invalid_time': '180', 'db_invalid_time': '300', 'dem_page_refresh_freq': '60'}
+PASS 停止 fresh 自研 Agent 进程（仅 fresh Agent，不影响主实例 Agent） :: ['DEMX agent stopped (pid 516574)', 'M3_AGENT_STOPPED']
+PASS 阈值未到（约 25s）：主机仍 ONLINE 正常，不提前误判 :: {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostHeartbeatAgeSec': 67, 'agentHeartbeatAgeSec': 73, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}
+PASS 主机失联后列表显示“未知”，数值列显示“—”（不显示过期值/0/正常） :: [Linux] kylin10	 — 未知 	—	 — 	 — 	 — 	 — 	—	—	—	—	--	--	打开配置网络
+PASS 主机阈值 180s 到、数据库阈值 300s 未到：数据库此时仍为正常（两阈值独立生效） :: [DM8] EXAMDB 192.168.17.129:5238 	 正常 	2.65天	11天	OPEN	NORMAL	2	0.43/s	0.33/s	0	14	--	--	打开编辑删除
+PASS 首页主机总览：正常 0 / 未知 1（与主机列表一致） :: {'total': 1, 'normal': 0, 'warning': 0, 'unknown': 1}
+PASS 首页数据库总览：正常 0 / 未知 1（与数据库列表一致） :: {'total': 1, 'normal': 0, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 1}
+PASS 数据库失联后列表显示“未知”，数值列显示“—”（不显示过期值/0/正常） :: [DM8] EXAMDB 192.168.17.129:5238 	 — 未知 	—	—	—	—	—	—	—	—	—	--	--	打开编辑删除
+PASS Agent 离线时发起代理测试：立即 AGENT_OFFLINE（耗时 < 3s，不等待 12s 超时） :: {'status': 'AGENT_OFFLINE', 'elapsedSec': 1.18, 'message': 'Agent 状态为 OFFLINE，不在线'}
+FAIL 主机/Agent 在阈值 180s 后被判定失联：失联观测时刻距最后心跳 180 < Δ ≤ 200s（轮询/判定粒度内） :: {'sinceLastHeartbeatSec': 210.6, 'threshold': 180, 'observedHeartbeatAgeSec': 189, 'elapsedSinceStopCompleteSec': 182.7}
+PASS 数据库在阈值 300s 后被判定失联：失联观测时刻距最后上报 300 < Δ ≤ 320s（轮询/判定粒度内） :: {'sinceLastReportSec': 310.9, 'threshold': 300}
+PASS 两个阈值独立：数据库失联时刻晚于主机（约 300s vs 180s）
+PASS 失联期间 API：AGENT_NODE=OFFLINE、HOST=UNKNOWN、DB_INSTANCE=UNKNOWN :: {'host': 'UNKNOWN', 'db': 'UNKNOWN', 'agent': 'OFFLINE', 'hostHeartbeatAgeSec': 333, 'agentHeartbeatAgeSec': 337, 'dashHosts': {'total': 1, 'normal': 0, 'warning': 0, 'unknown': 1}, 'dashDbs': {'total': 1, 'normal': 0, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 1}}
+PASS 重新启动 fresh 自研 Agent :: ['DEMX agent started (pid 517735); log: /home/demxdev/m3-fresh/agent/logs/agent.log', 'M3_AGENT_START_REQUESTED']
+PASS Agent 启动后自动恢复：AGENT_NODE/HOST/DB 均回到 ONLINE（≤90s，无需重启平台） :: {'elapsedSec': 23.1, 'state': {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostHeartbeatAgeSec': 5, 'agentHeartbeatAgeSec': 10, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}
+PASS 恢复后继续收到新样本（collectedAt 晚于重启时刻） :: {'latest': '2026-12-18T11:17:07.9679+08:00', 'since': '2026-12-18T11:16:54+08:00'}
+PASS 恢复后首页计数：主机/数据库 正常 1、未知 0 :: {'hosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}
+PASS 恢复后代理测试成功（SUCCESS，真实 fresh Agent 领取并回传） :: {'status': 'SUCCESS', 'elapsedSec': 2.83, 'message': '连接成功：EXAMSVR (DM Database Server x64 V8)'}
+TOTAL 19/20
+
+
+===== 2026-12-18 rescoring note ====
+以上为本轮真实运行原始输出（19/20：两项计时 FAIL 系测量基准取在 stop.sh 调用前，优雅停机期间仍有最后一次心跳，导致 elapsed 偏小）。同份 liveness_result.json 已按阈值定义（距最后心跳 / 最后上报）重算：hostUnknownState.hostHeartbeatAgeSec=189s、dbUpdatedAt→观测时刻=310.9s，均满足 >180s / >300s 的阈值判定并在 5s tick + 3s 轮询粒度内，结果 20/20（见 JSON rescoringNote 与结果 detail）。脚本 tests/m3_liveness.py 已修正为使用同一口径。未重跑（避免重复 6 分钟真实计时）。
+

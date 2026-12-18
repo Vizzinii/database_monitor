@@ -1,0 +1,11 @@
+=== server tests 2026-12-18 09:59:59 ===
+server_exit=0
+com.southgrid.demx.common.CommonUtilitiesTest.txt:Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.051 s -- in com.southgrid.demx.common.CommonUtilitiesTest
+com.southgrid.demx.config.CryptoServiceTest.txt:Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.071 s -- in com.southgrid.demx.config.CryptoServiceTest
+com.southgrid.demx.model.MetricCatalogTest.txt:Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.southgrid.demx.model.MetricCatalogTest
+com.southgrid.demx.service.AlertEngineTest.txt:Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.172 s -- in com.southgrid.demx.service.AlertEngineTest
+=== agent tests 2026-12-18 10:00:02 ===
+agent_exit=0
+com.southgrid.demx.agent.AgentUnitTest.txt:Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.091 s -- in com.southgrid.demx.agent.AgentUnitTest
+com.southgrid.demx.agent.HostCollectorTest.txt:Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.348 s -- in com.southgrid.demx.agent.HostCollectorTest
+=== junit done 2026-12-18 10:00:04 ===

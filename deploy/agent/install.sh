@@ -25,9 +25,19 @@ if [ ! -f "$SRC_DIR/demx-agent.jar" ] || [ ! -f "$SRC_DIR/lib/DmJdbcDriver.jar" 
   exit 1
 fi
 mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/conf" "$INSTALL_DIR/data" "$INSTALL_DIR/logs" "$INSTALL_DIR/lib"
-cp -f "$SRC_DIR/demx-agent.jar" "$INSTALL_DIR/demx-agent.jar"
-cp -f "$SRC_DIR/lib/DmJdbcDriver.jar" "$INSTALL_DIR/lib/DmJdbcDriver.jar"
-cp -f "$SRC_DIR/bin/"*.sh "$INSTALL_DIR/bin/"
+SRC_REAL="$(cd "$SRC_DIR" && pwd -P)"
+DST_REAL="$(cd "$INSTALL_DIR" && pwd -P)"
+if [ "$SRC_REAL" = "$DST_REAL" ]; then
+  # 已把离线包解压到安装目录时直接原地配置；避免 cp 文件到自身（set -e 下会失败）
+  echo "Source and install directory are the same; keeping extracted files in place"
+else
+  cp -f "$SRC_DIR/demx-agent.jar" "$INSTALL_DIR/demx-agent.jar"
+  cp -f "$SRC_DIR/lib/DmJdbcDriver.jar" "$INSTALL_DIR/lib/DmJdbcDriver.jar"
+  cp -f "$SRC_DIR/bin/"*.sh "$INSTALL_DIR/bin/"
+  if [ -f "$SRC_DIR/THIRD_PARTY_NOTICES.txt" ]; then
+    cp -f "$SRC_DIR/THIRD_PARTY_NOTICES.txt" "$INSTALL_DIR/THIRD_PARTY_NOTICES.txt"
+  fi
+fi
 chmod 755 "$INSTALL_DIR/bin/"*.sh
 CONF="$INSTALL_DIR/conf/agent.properties"
 if [ ! -f "$CONF" ]; then

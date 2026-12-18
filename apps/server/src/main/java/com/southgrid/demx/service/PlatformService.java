@@ -2,6 +2,7 @@ package com.southgrid.demx.service;
 
 import com.southgrid.demx.common.ApiException;
 import com.southgrid.demx.common.IpValidator;
+import com.southgrid.demx.common.JdbcParams;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.config.CryptoService;
 import com.southgrid.demx.model.Models.AgentNode;
@@ -140,6 +141,8 @@ public class PlatformService {
         m.put("description", d.description());
         m.put("lastSuccessAt", times.iso(d.lastSuccessAt()));
         m.put("lastError", d.lastError());
+        m.put("lastReportAt", times.iso(d.lastReportAt()));
+        m.put("reportAgeSec", ageSec(d.lastReportAt()));
         m.put("username", cred == null ? null : cred.username());
         m.put("hasPassword", cred != null);
         m.put("createdAt", times.iso(d.createdAt()));
@@ -333,6 +336,7 @@ public class PlatformService {
             throw ApiException.badRequest("host 非法");
         }
         Map<String, Integer> frequencies = mergeFrequencies(req.frequencies());
+        String connectParams = JdbcParams.normalize(req.connectParams());
         LocalDateTime now = times.now();
         long id = tx.execute(status -> {
             long dbId = agents.nextId();
@@ -341,7 +345,7 @@ public class PlatformService {
                 blankToDefault(req.instanceName(), name),
                 trimOrNull(req.serviceName()), blankToDefault(req.siteType(), "DB"),
                 blankToDefault(req.monitorMode(), "agent"), req.enabled() == null || req.enabled(),
-                "UNKNOWN", null, trimOrNull(req.connectParams()), trimOrNull(req.description()), null, null,
+                "UNKNOWN", null, trimOrNull(connectParams), trimOrNull(req.description()), null, null, null,
                 now, now);
             configs.insertDb(db);
             configs.insertCredential(new Credential(agents.nextId(), dbId, username,
@@ -402,14 +406,16 @@ public class PlatformService {
             throw ApiException.badRequest("host 非法");
         }
         Map<String, Integer> frequencies = req.frequencies() == null ? null : mergeFrequencies(req.frequencies());
+        String nextConnectParams = req.connectParams() == null ? db.connectParams()
+            : JdbcParams.normalize(req.connectParams());
         DbInstance updated = new DbInstance(id, hostId, name, blankToDefault(req.dbType(), db.dbType()), hostAddr, port,
             req.instanceName() == null ? db.instanceName() : blankToDefault(req.instanceName(), name),
             req.serviceName() == null ? db.serviceName() : trimOrNull(req.serviceName()),
             blankToDefault(req.siteType(), db.siteType()), blankToDefault(req.monitorMode(), db.monitorMode()),
             req.enabled() == null ? db.enabled() : req.enabled(), db.status(), db.version(),
-            req.connectParams() == null ? db.connectParams() : trimOrNull(req.connectParams()),
+            trimOrNull(nextConnectParams),
             req.description() == null ? db.description() : trimOrNull(req.description()),
-            db.lastSuccessAt(), db.lastError(), db.createdAt(), times.now());
+            db.lastSuccessAt(), db.lastError(), db.lastReportAt(), db.createdAt(), times.now());
         boolean dbChanged = !Objects.equals(db.hostId(), updated.hostId()) || !Objects.equals(db.name(), updated.name())
             || !Objects.equals(db.dbType(), updated.dbType()) || !Objects.equals(db.host(), updated.host())
             || db.port() != updated.port() || !Objects.equals(db.instanceName(), updated.instanceName())

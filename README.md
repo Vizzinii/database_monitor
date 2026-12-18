@@ -1,4 +1,4 @@
-﻿# DEMX 数据库监控平台（自研）
+# DEMX 数据库监控平台（自研）
 
 - W0-B 自研产品仓库：平台（Java 17 / Spring Boot 3）+ 自研 Agent（Java 17）+ DM8 存储。
 - **零依赖官方 DEM / dmagent**；官方安装仅留在测试机作对照（已停止，目录与数据保留未动）。
@@ -11,7 +11,7 @@
   - ADR-001：[docs/adr/ADR-001-tech-stack-runtime.md](docs/adr/ADR-001-tech-stack-runtime.md)
   - 阶段一验收（M1）：[docs/acceptance/W0B-M1-阶段一验收记录_20261217.md](docs/acceptance/W0B-M1-阶段一验收记录_20261217.md)；独立复核：[W0B-M1-阶段一复核记录_20261218.md](docs/acceptance/W0B-M1-阶段一复核记录_20261218.md)
   - 阶段二验收（M2）：[docs/acceptance/W0B-M2-阶段二验收记录_20261218.md](docs/acceptance/W0B-M2-阶段二验收记录_20261218.md)；页面对照清单：[W0B-M2-页面对照清单_20261218.md](docs/acceptance/W0B-M2-页面对照清单_20261218.md)
-'  - 阶段二复核：[docs/acceptance/W0B-M2-阶段二复核记录_20261218.md](docs/acceptance/W0B-M2-阶段二复核记录_20261218.md)
+  - 阶段二复核：[docs/acceptance/W0B-M2-阶段二复核记录_20261218.md](docs/acceptance/W0B-M2-阶段二复核记录_20261218.md)
   - 阶段二执行结果：[../W0B_阶段二执行结果_20261218.md](../W0B_阶段二执行结果_20261218.md)
   - **阶段三验收（M3 · W0-B 结项）**：[docs/acceptance/W0B-M3-阶段三验收记录_20261218.md](docs/acceptance/W0B-M3-阶段三验收记录_20261218.md)；执行结果：[../W0B_阶段三执行结果_20261218.md](../W0B_阶段三执行结果_20261218.md)
   - 验收用例表：[docs/acceptance/W0B-acceptance.md](docs/acceptance/W0B-acceptance.md)；页面/字段对照（M3 第二轮）：[W0B-M3-页面对照清单_20261218.md](docs/acceptance/W0B-M3-页面对照清单_20261218.md)；SBOM：[W0B-M3-SBOM_20261218.md](docs/acceptance/W0B-M3-SBOM_20261218.md)；已知问题与 W1 待办：[W0B-M3-已知问题与W1待办_20261218.md](docs/acceptance/W0B-M3-已知问题与W1待办_20261218.md)
@@ -132,3 +132,10 @@ python tests/m3_security_scan.py      # 17：API 安全/凭据/交叉鉴权/本�
 ```
 
 > 重跑会改变 fresh 实例的业务数据（新增样本、规则/事件等）；fresh 实例的 `service_key` 已被安全扫描旋转（掩码）；口令/密钥只存测试机 `m3-fresh/secrets/`（600）与宿主机非同步 `~/.dem-lab/m3-admin.pass`（600），不入仓库。`m3_fresh_install.sh` 的 SYSDBA 口令只从环境变量 `SYSDBA_PASSWORD` 传入，不落盘。
+
+## 2026-12-18 下午返工（权威）
+
+- 七类自审问题修复与结论见 [W0B_返工记录与GoNoGo_20261218.md](../W0B_返工记录与GoNoGo_20261218.md)。
+- 变更摘要：`AuthFilter` 默认拒绝+拒绝编码/非规范路径（新增 `AuthFilterTest`）；`DirectDbTester` 禁止用已存凭据改 host/port/username/connectParams + `JdbcParams` 白名单（`DirectDbTesterTest`/`JdbcParamsTest`）；`service_key` AES-GCM 密文落库（`SystemConfigServiceTest`）；V003 `DB_INSTANCE.LAST_REPORT_AT` 与 API `lastReportAt/reportAgeSec`；Agent `install.sh` 原地安装修复+随包 DM JDBC 许可 `THIRD_PARTY_NOTICES.txt` + `scripts/build_agent_package.sh`；SBOM 重写（38 个 lib）；测试脚本与文档/证据更正。
+- 返工后证据：`evidence/M3/` 全部重跑生成（6 套件 138/138、JUnit 39/39、18082 新隔离安装 23.6s）；初版证据归档到 `evidence/M3_prototype_20261218/`（作废）。
+- 新发布物：server jar sha `b92975ce25fb23fe9680d82f7846c8efcee8635af618d22f08bda0c9b1569afb`；Agent 离线包 sha `b4f8e50536411a2c6630de9b07e8182726075ce1573d79a19ed8b2bcfe0a68de`。

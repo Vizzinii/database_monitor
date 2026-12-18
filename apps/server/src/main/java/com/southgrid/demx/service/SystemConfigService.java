@@ -2,6 +2,7 @@ package com.southgrid.demx.service;
 
 import com.southgrid.demx.common.ApiException;
 import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.config.CryptoService;
 import com.southgrid.demx.config.DemxProperties;
 import com.southgrid.demx.model.Models.SystemConfigUpdateRequest;
 import com.southgrid.demx.store.ConfigStore;
@@ -21,11 +22,16 @@ import org.springframework.stereotype.Service;
 /**
  * 系统配置最小页：service_key 等配置项掩码显示、修改不回显；关键阈值/刷新频率读取自 SYSTEM_CONFIG。
  * 真实值（masked=1）只写入、不读出：任何接口都只返回 "******"。
+ *
+ * <p>W0-B 返工（2026-12-18）：service_key 不再明文落库。写库前用服务端主密钥
+ * AES-256-GCM 加密并以 {@code enc:v1:} 前缀标识；启动时把历史明文行迁移为密文（不打印值）。
+ * 本类不提供解密后的 HTTP 读取路径（W1 RPC 使用时由服务端内部解密）。
  */
 @Service
 public class SystemConfigService implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(SystemConfigService.class);
     public static final String MASK = "******";
+    public static final String ENC_PREFIX = "enc:v1:";
     private static final Map<String, String> DEFAULTS = new LinkedHashMap<>();
     private static final Map<String, int[]> NUMERIC_BOUNDS = new LinkedHashMap<>();
     private static final Map<String, String> GROUP = new LinkedHashMap<>();
@@ -52,12 +58,14 @@ public class SystemConfigService implements ApplicationRunner {
     private final ConfigStore configs;
     private final TimeService times;
     private final DemxProperties props;
+    private final CryptoService crypto;
     private final SecureRandom random = new SecureRandom();
 
-    public SystemConfigService(ConfigStore configs, TimeService times, DemxProperties props) {
+    public SystemConfigService(ConfigStore configs, TimeService times, DemxProperties props, CryptoService crypto) {
         this.configs = configs;
         this.times = times;
         this.props = props;
+        this.crypto = crypto;
     }
 
     /** 启动时确保 service_key 有真实随机值（默认配置/迁移占位时生成），不记录值到日志。 */
@@ -67,12 +75,16 @@ public class SystemConfigService implements ApplicationRunner {
             LocalDateTime now = times.now();
             String current = configs.systemConfig("service_key");
             if (current == null) {
-                configs.insertSystemConfig("service_key", randomSecret(), true,
+                configs.insertSystemConfig("service_key", seal(randomSecret()), true,
                     "远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）", now);
                 log.info("System config service_key initialized (masked, value not logged)");
             } else if (current.startsWith("__PENDING") || current.isBlank() || MASK.equals(current)) {
-                configs.updateSystemConfig("service_key", randomSecret(), now);
+                configs.updateSystemConfig("service_key", seal(randomSecret()), now);
                 log.info("System config service_key generated (masked, value not logged)");
+            } else if (!current.startsWith(ENC_PREFIX)) {
+                // 历史版本明文落库：启动时原地迁移为密文（值不变），不打印明文。
+                configs.updateSystemConfig("service_key", seal(current), now);
+                log.info("System config service_key migrated to encrypted-at-rest (value not logged)");
             }
         } catch (RuntimeException e) {
             log.error("service_key bootstrap failed: {}", e.getMessage());
@@ -83,6 +95,15 @@ public class SystemConfigService implements ApplicationRunner {
         byte[] raw = new byte[24];
         random.nextBytes(raw);
         return HexFormat.of().formatHex(raw);
+    }
+
+    /** AES-256-GCM（主密钥）封装，带格式版本前缀；解密仅限服务端内部（本版本无调用方）。 */
+    private String seal(String plaintext) {
+        return ENC_PREFIX + crypto.encryptMaster(plaintext);
+    }
+
+    public static boolean isSealed(String stored) {
+        return stored != null && stored.startsWith(ENC_PREFIX);
     }
 
     public List<Map<String, Object>> list() {
@@ -120,7 +141,7 @@ public class SystemConfigService implements ApplicationRunner {
             if (value.length() < 8 || value.length() > 128) {
                 throw ApiException.badRequest("service_key 长度需为 8-128 字符");
             }
-            configs.updateSystemConfig(key, value, now);
+            configs.updateSystemConfig(key, seal(value), now);
             Map<String, Object> resp = new LinkedHashMap<>();
             resp.put("configKey", key);
             resp.put("masked", true);

@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 $workspace = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
 $key = Join-Path $workspace 'demx-laptop-access\demx_laptop'
 if (-not (Test-Path -LiteralPath $key)) { throw "key not found: $key" }
-$raw = & curl.exe -sS --max-time 40 'https://ntfy.sh/demx-VorMyfpzbNYwzEid/raw?poll=1'
+$raw = & curl.exe -sS --max-time 40 'https://ntfy.sh/demx-<ntfy-topic-redacted>/raw?poll=1'
 $line = ($raw -split "`n" | Where-Object { $_ -match '^ssh -p (\d+) ' } | Select-Object -Last 1)
 if (-not $line) { throw "no endpoint from ntfy" }
 if ($line -match '^ssh -p (\d+) -L \d+:127\.0\.0\.1:\d+ demxdev@(.+)$') {

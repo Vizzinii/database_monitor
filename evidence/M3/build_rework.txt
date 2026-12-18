@@ -1,0 +1,23 @@
+﻿2026-12-18 14:39:13 CST
+--- built artifacts ---
+-rw-rw-r-- 1 demxdev demxdev  2360727 Dec 18 13:45 agents/demx-agent/target/demx-agent.jar
+-rw-rw-r-- 1 demxdev demxdev 24440399 Dec 18 13:18 apps/server/target/southgrid-dem-server.jar
+-rw-rw-r-- 1 demxdev demxdev  3764520 Dec 18 13:45 /home/demxdev/m3-fresh/artifacts/demx-agent-0.1.0.tar.gz
+-rw-rw-r-- 1 demxdev demxdev  1653596 Dec 17 20:14 libs/DmJdbcDriver.jar
+b92975ce25fb23fe9680d82f7846c8efcee8635af618d22f08bda0c9b1569afb
+57e4aeeb927bf457bfa0cbec92c66ba5f163d3e888a4abfbee46bb6ece743e04
+b4f8e50536411a2c6630de9b07e8182726075ce1573d79a19ed8b2bcfe0a68de
+w0b-rework-mvn-package.log:[INFO] BUILD SUCCESS
+rw_junit_server.log:[INFO] Tests run: 32, Failures: 0, Errors: 0, Skipped: 0
+rw_junit_server.log:[INFO] BUILD SUCCESS
+rw_junit_agent.log:[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0
+rw_junit_agent.log:[INFO] BUILD SUCCESS
+--- package install smoke (staging => /tmp dirs; not started) ---
+staging_then_separate_install_rc=0 inplace_install_rc=0
+Installed DEMX agent to /tmp/w0b-docI
+Start with: /tmp/w0b-docI/bin/start.sh
+Installed DEMX agent to /tmp/w0b-docI
+Start with: /tmp/w0b-docI/bin/start.sh
+-rw-rw-r-- 2261 /tmp/w0b-docI/THIRD_PARTY_NOTICES.txt
+DEMX third-party notices (W0-B rework 2026-12-18)
+600 /tmp/w0b-docI/conf/agent.properties
