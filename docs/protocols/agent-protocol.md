@@ -327,3 +327,193 @@ cipherText = Base64( nonce[12 bytes] || AES-256-GCM(key=deriveKey, plaintext=UTF
 - `LivenessService`：`@Scheduled(fixedDelay=5000)`；`now-last_heartbeat_at > mf_invalid_time`(默认180s) → `AGENT_NODE.STATUS=OFFLINE`、`HOST.STATUS=UNKNOWN`；`DB_INSTANCE.UPDATED_AT`（每次上报刷新）早于 `now-db_invalid_time`(默认300s)且 enabled 且状态 ONLINE/ERROR → `STATUS=UNKNOWN`。
 - 恢复：心跳/上报把 AGENT/HOST 写回 ONLINE；DB 收到 OK 样本写回 ONLINE、收到 ERROR 写回 ERROR（且 lastError 有值）。判定期望边界：阈值后首个 5s tick 内翻转（实测主机 180–205s、数据库 300–325s）。
 - 页面展示口径：非 ONLINE/启用状态 → 连接状态“未知/—/禁用”；数值列显示“—”而非缓存值/0；首页计数与列表同源一致。
+
+## 9. 协议 v1.2（W1.6）：并发采集与最小远程命令
+
+- 日期：2026-12-18
+- 状态：**v1.2 定稿**（W1 验收实测通过，2026-12-19；向后兼容 v1.1：旧 v1.1 Agent 仍可注册/心跳/上报，平台不要求其轮询命令、不下发命令）。
+- 边界不变：**全部请求仍是 Agent 主动出站**；不监听任何入站端口。新增的命令通道只承载 W1 白名单命令
+  `agent.ping` / `agent.sync_config` / `collect.now`，**不开放任意 shell、脚本、文件写、进程启停**。
+
+### 9.1 版本与能力宣告
+
+- `POST /agent/register` 请求体新增：
+  - `protocolVersion`: `"1.2"`（可选；旧服务端忽略未知字段，仍可注册）。
+  - `capabilities`: 在旧 `host`/`db`/`probe` 基础上追加 `commands.v1`、`agent.ping`、`agent.sync_config`、`collect.now`：
+    `["host","db","probe","commands.v1","agent.ping","agent.sync_config","collect.now"]`。
+- 平台以已注册 `AGENT_NODE.CAPABILITIES`（逗号分隔）是否含 `commands.v1` 判断该 Agent 是否支持远程命令；
+  `agent.ping` 等能力项仅用于能力协商，W1 只有这三个类型在白名单内。
+- 旧 v1.1 Agent（`capabilities` 无 `commands.v1`）：继续注册/心跳/上报；平台不要求其轮询命令；
+  管理端创建命令 → `409 AGENT_UPGRADE_REQUIRED`（“Agent 协议版本不支持远程命令，请升级至 v1.2”）；
+  旧 Agent 调用 `POST /agent/commands/claim` → `200 {"command":null}`，不进入命令路径；
+  旧 Agent 调用 `POST /agent/commands/{commandId}/result` → `403 AGENT_UPGRADE_REQUIRED`。
+  管理端可按 `GET /api/agents` 返回的 `capabilities`（数组）是否含 `commands.v1` 在页面显示“待升级”。
+
+### 9.2 Agent 并发采集（实现约束，不改变样本协议）
+
+- Agent 内部并发模型（`AgentMain` + `AgentLoops` + `CollectionScheduler`）：
+  - 心跳、配置拉取、上报补发、探针轮询、命令轮询各占一条独立 daemon 线程；任一 HTTP 慢/阻塞不拖累其它线程。
+  - 采集由显式调度器按“槽位”调度：主机 1 槽（独占 1 线程），每个已启用 DB 的每个指标族各 1 槽；
+    每个 DB 一个独立有界线程池（默认 2 线程 + 32 队列），不同 DB 之间不串行阻塞；主机与探针线程池完全隔离。
+  - 同一槽位上一次执行未结束时再次到期 → **跳过并计数/日志**（`skippedCount`，`lastOutcome=SKIPPED_BUSY`），
+    不重叠执行、不重复写样本；队列满 → 同样跳过并计数 `queueRejectedCount`，不阻塞调度线程。
+  - 周期为 0 的槽位不自动执行（保持“0=关闭”语义）；`collect.now` 只把槽位置为立即到期，由同一槽位执行一次，
+    仍遵守同族不重叠；命令响应不等待 JDBC 完成。
+  - 线程均为 daemon；Agent 停机时 shutdownNow 全部线程池并等待短超时，不泄漏线程（被慢 JDBC 卡住的工作线程由超时兜底）。
+  - 采样/上报语义保持 W0-B：仍是一批一个 `batchId`、幂等重试复用同一 `batchId`；每个槽位一次完成生成一个独立批次
+    （同批内 `(resourceType, resourceId, metric)` 唯一）；族内采集失败仍为该族每个指标写 `ERROR`（`value=null`，绝不写 0）；
+    `NO_DATA` 语义不变。新族（`db.memory`/`db.redo`/`db.trx`）与旧族使用同一 `Metrics.DB_FAMILIES` 调度路径。
+- JDBC 超时：`DbTarget.jdbcUrl()` 未显式配置时注入 `connectTimeout=5000`、`socketTimeout=30000`（毫秒）；
+  查询 `setQueryTimeout(5s)`；探针在 `connectParams` 上额外按本次 `timeoutMs` 补齐 `connectTimeout`/`socketTimeout`
+  （上下限 500ms–3600000ms），并通过独立的 2 线程有界探针线程池执行（超时 `future.cancel(true)` 并回传失败）。
+- 可观测：`CollectionScheduler.health()` 返回每槽 `running/runCount/successCount/errorCount/consecutiveFailures/
+  skippedCount/queueRejectedCount/lastDurationMs/lastOutcome/lastError`；`agent.ping` 命令结果带槽位汇总
+  （`collector.slots/running/skipped/errors/queueRejected`）。`COLLECT_HEALTH` 字段语义未变（不因调度重复写样本）。
+- 新增配置项（`conf/agent.properties`，可选）：`command.poll.interval.ms`（默认 5000，范围 500–60000）。
+
+### 9.3 命令状态机
+
+状态：`PENDING` → `CLAIMED` → `RUNNING` → `SUCCEEDED` / `FAILED` / `TIMEOUT`；任意非终态可被管理员置 `CANCELLED`；
+`expiresAt` 到期置 `EXPIRED`。终态：`SUCCEEDED/FAILED/TIMEOUT/CANCELLED/EXPIRED`（终态不被任何回执/取消覆盖）。
+
+| 当前状态 | 事件 | 下一状态 | 条件（数据库条件 UPDATE，affected rows 判定） |
+|---|---|---|---|
+| PENDING | Agent claim | CLAIMED | `STATUS='PENDING' AND FINISHED_AT IS NULL AND EXPIRES_AT > now`；`ATTEMPTS+1`、写 `CLAIMED_AT/LEASE_UNTIL` |
+| CLAIMED/RUNNING | Agent 租约到期后重领 | CLAIMED | `LEASE_UNTIL < now AND ATTEMPTS < 3`；`ATTEMPTS+1`、清 `STARTED_AT` |
+| CLAIMED | Agent 回执 | RUNNING→终态 | 仅当前 `attempt`：`STATUS='CLAIMED' AND ATTEMPTS=?` 才能置 RUNNING/终态 |
+| RUNNING | Agent 回执 | SUCCEEDED/FAILED/TIMEOUT | 仅当前 `attempt` 且未终态 |
+| 非终态 | 管理员取消 | CANCELLED | 仅 `PENDING/CLAIMED/RUNNING`；终态再取消 → `409 COMMAND_ALREADY_FINISHED` |
+| 非终态 | 后台扫描 `expiresAt <= now` | EXPIRED | 条件 `EXPIRES_AT <= now` |
+| RUNNING | 后台扫描 `startedAt <= now - timeoutSec` | TIMEOUT | 服务端判定执行超时，`resultCode=EXECUTION_TIMEOUT` |
+| CLAIMED/RUNNING | 后台扫描 `LEASE_UNTIL < now AND ATTEMPTS >= 3` | TIMEOUT | 重试耗尽，`resultCode=LEASE_EXHAUSTED` |
+
+- 原子 claim：先按 `CREATED_AT, ID` 升序查候选（PENDING 且未过期，或 CLAIMED/RUNNING 且租约过期且 attempts<3），
+  再逐条条件 UPDATE，`affected rows == 1` 才算赢家；并发 claim 同一条命令只有一个请求能拿到（不使用 RETURNING/CTE）。
+- 租约：`leaseUntil = claim 时刻 + max(30, timeoutSec + 15)` 秒；`MAX_ATTEMPTS = 3`（每次 claim 或重领 +1）。
+- `RUNNING` 由 Agent 回执中的 `startedAt` 触发记录（`CLAIMED→RUNNING`）；`RUNNING` 后台超时按
+  `startedAt + timeoutSec <= 服务器当前时间` 判定。
+- 后台扫描由独立 `@Scheduled(fixedDelay=5000)`（`AgentCommandScheduler`）执行，本地锁避免重叠；每条迁移仍是条件 UPDATE，
+  并发 result/cancel 抢先时 affected rows=0，不覆盖终态、不重复审计。多实例下不会出现两个赢家（重复扫描仅做 0 行更新）。
+
+### 9.4 Agent API：claim / result
+
+#### POST /agent/commands/claim
+
+鉴权同 `/agent/**`：`X-Agent-Id` + `X-Agent-Key`。请求体可空：
+
+```json
+{"capabilities": ["commands.v1", "agent.ping", "agent.sync_config", "collect.now"]}
+```
+
+（`capabilities` 仅作协商留档；服务端以注册时保存的能力为准。）
+
+响应 200（有命令）：
+
+```json
+{"command": {"id": 1001, "commandId": "8f0c...uuid", "type": "agent.ping", "params": {},
+             "timeoutSec": 30, "leaseUntil": "2026-12-18T22:01:15.000+08:00", "attempt": 1},
+ "serverTime": "2026-12-18T22:00:00.000+08:00"}
+```
+
+无命令：`{"command": null, "serverTime": "..."}`。
+
+- `params` 是已解析的 JSON 对象（不是字符串）；`params` 可能省略/为 `{}`，Agent 按命令类型校验。
+- Agent 收到后应在 `timeoutSec` 内执行并回传；W1 三类命令都是幂等的本地动作（ping 返回时间/版本、sync_config 触发重取配置、
+  collect.now 触发一次主机/已启用 DB 采集）。
+- 同一 Agent 一次 claim 只返回一条命令；Agent 轮询周期默认 5s（`command.poll.interval.ms`），仍是主动出站。
+
+#### POST /agent/commands/{commandId}/result
+
+请求体：
+
+```json
+{"status": "SUCCEEDED", "resultCode": "PONG", "message": "pong",
+ "result": {"pong": true, "agentId": "...", "hostId": 1, "version": "0.2.0", "protocolVersion": "1.2",
+            "agentTime": "2026-12-18T22:00:02.500+08:00"},
+ "startedAt": "2026-12-18T22:00:02.000+08:00", "finishedAt": "2026-12-18T22:00:02.500+08:00",
+ "durationMs": 500, "attempt": 1}
+```
+
+| 字段 | 必填 | 约束 |
+|---|---|---|
+| `status` | 是 | 仅 `SUCCEEDED` / `FAILED` / `TIMEOUT` |
+| `resultCode` | 否 | 缺省 `OK`（SUCCEEDED）或同 status；仅字母数字 `_ . : -`，≤64 |
+| `message` | 否 | ≤1000 字符（超长截断） |
+| `result` | 否 | 任意 JSON（序列化后 ≤4000 字符）；`null` 不落 `RESULT_JSON` |
+| `startedAt` / `finishedAt` | 否 | 带时区偏移的 ISO-8601；缺省 `finishedAt=服务器 now`、`startedAt=CLAIMED_AT`；`finishedAt` 不得早于 `startedAt` |
+| `durationMs` | 否 | ≥0（仅审计/摘要，不参与状态判定） |
+| `attempt` | 建议 | 必须等于当前 `ATTEMPTS`；不一致且命令未终态 → `409 STALE_COMMAND_ATTEMPT` |
+
+响应 200：
+
+```json
+{"id": 1001, "commandId": "8f0c...uuid", "status": "SUCCEEDED", "duplicate": false,
+ "serverTime": "2026-12-18T22:00:03.000+08:00"}
+```
+
+- **幂等**：命令已终态时，任何重复/迟到的 result 一律 200 `duplicate=true`，不覆盖终态、结果文本与 `finishedAt`，
+  不重复写审计、不重复产生副作用；重复投递可能来自网络重试或 Agent 暂存重发（Agent 在 5xx/网络失败时保留同一
+  `commandId`/`attempt` 的 result 直到收到 2xx/4xx）。
+- 其他错误：未知 commandId 或不属于本 Agent → `404 NOT_FOUND`；非法 status/字段 → `400 INVALID_REQUEST`；
+  当前 attempt 已被重领（旧 attempt 迟到回执，命令未终态）→ `409 STALE_COMMAND_ATTEMPT`。
+- 并发 result / cancel / 超时竞争：先到者生效；失败方返回当前（多为终态）状态且 `duplicate=true`，不报错、不覆盖。
+
+### 9.5 白名单与参数校验（平台 + Agent 双重）
+
+| type | params（JSON 对象） | 说明 |
+|---|---|---|
+| `agent.ping` | `{}`（不接受任何参数） | 返回 Agent 时间、版本、协议版本、configVersion、采集调度健康摘要 |
+| `agent.sync_config` | `{}`（不接受任何参数） | 立即强制重取 `GET /agent/config`（不依赖版本比较；失败保留重试） |
+| `collect.now` | 可空、`{}` 或 `{"target":"ALL"}` / `{"target":"HOST"}` | 立即触发主机（`HOST`）或主机+全部已启用 DB 所有族（`ALL`）各一次采集；只置槽位到期，不同步等待 JDBC；周期 0 的族也会执行一次；同族不重叠 |
+
+- 其他类型（`shell.run`/`script.run`/`file.write`/`process.start` 等）一律 `400 INVALID_REQUEST`（平台）/ `UNSUPPORTED_COMMAND`（Agent）；
+  额外参数、非对象 params、非法 target → `400`（平台）/ `FAILED resultCode=INVALID_PARAMS`（Agent，且不执行动作）。
+- 平台参数上限：`timeoutSec` 1–300（默认 30）；`expiresInSec` 10–86400（默认 300）且 `>= timeoutSec`；
+  `idempotencyKey` ≤128 且 `[A-Za-z0-9_.:-]`；`params` 序列化 ≤1000 字符。
+
+### 9.6 管理 API（浏览器会话；权限 + 主机范围 + 审计）
+
+| 方法 | 路径 | 权限 | 说明 |
+|---|---|---|---|
+| POST | `/api/hosts/{hostId}/commands` | `command.execute` + HOST 对象范围 | 201，body 直接是 command 对象 |
+| GET | `/api/commands?hostId&status&type&page&size` | `command.view`（带 hostId 时再校验 HOST 范围） | `{items,total,page,size}`，按 `CREATED_AT DESC, ID DESC` |
+| GET | `/api/commands/{id}` | `command.view` + HOST 范围 | 200 直接 command 对象；`{id}` 可为数字 ID 或 commandId(UUID) |
+| POST | `/api/commands/{id}/cancel` | `command.execute` + HOST 范围 | 200 更新后 command；仅 `PENDING/CLAIMED/RUNNING`；终态 `409 COMMAND_ALREADY_FINISHED` |
+
+- `page` 1-based（默认 1）；`size` 默认 20、1–100；`status` 枚举过滤、`type` 白名单过滤（非法 400）；无权限/越权由 `PermissionService` 抛 403。
+- 创建 body：`{type, params?, timeoutSec?, expiresInSec?, idempotencyKey?}`；成功返回的 command 字段（camelCase）：
+  `id, commandId, hostId, agentId, type, params(对象), status, idempotencyKey, createdBy, createdAt, expiresAt,
+  claimedAt, leaseUntil, startedAt, finishedAt, timeoutSec, attempts, resultCode, resultMessage, resultJson(JSON 值)`；
+  时间为带偏移 ISO-8601（`TimeService.iso`），未发生为 `null`；`createdBy` 为创建用户数字 id（认证关闭时 0 / 无上下文 null）。
+- `idempotencyKey` 同 Agent 唯一：重复创建（同 type）返回已有命令（不新增、不重复审计）；同键不同 type → `409 IDEMPOTENCY_KEY_REUSED`。
+- 命令行（`AGENT_COMMAND`）由 `V008__w1_agent_commands.sql` 新建；所有时间由服务端 `TimeService` 生成，**不信任 Agent 时钟做超时/过期判断**
+  （Agent 回传的 `startedAt/finishedAt` 仅用于 RUNNING 超时判定与审计展示，按平台时区落库）。
+- 审计（`AuditService`）：创建成功 `success(command.create, HOST, hostId)`，校验失败/旧 Agent `failure(command.create, …)`；
+  领取 `success(command.claim, COMMAND, commandId)`；回执 `success(command.result, …)`（FAILED/TIMEOUT 结果记 `failure`）；
+  取消 `success(command.cancel, COMMAND, commandId)`；后台过期 `failure(command.expire, …)`、超时 `failure(command.timeout, …)`。
+  审计 detail 含 commandId/agentId/hostId/type/attempt/resultCode/时间等，不含任何密钥/口令。越权由 `PermissionService.require` 写拒绝审计。
+- 主机关联 Agent 不存在 → 404；目标 Agent 不是 `commands.v1` → 409 `AGENT_UPGRADE_REQUIRED`。
+
+### 9.7 错误码（v1.2 新增）
+
+| HTTP | code | 场景 |
+|---|---|---|
+| 400 | `INVALID_REQUEST` | 非法类型/参数/范围/分页/时间格式；result 字段非法 |
+| 403 | `FORBIDDEN` | 无 `command.*` 权限或超出主机范围（`PermissionService`） |
+| 403 | `AGENT_UPGRADE_REQUIRED` | 旧 v1.1 Agent 调用 result |
+| 404 | `NOT_FOUND` | 主机/命令不存在，或命令不属于本 Agent |
+| 409 | `AGENT_UPGRADE_REQUIRED` | 对旧 v1.1 Agent 创建命令 |
+| 409 | `COMMAND_ALREADY_FINISHED` | 取消终态命令 |
+| 409 | `IDEMPOTENCY_KEY_REUSED` | 同幂等键不同 type |
+| 409 | `STALE_COMMAND_ATTEMPT` | 旧 attempt 的非终态回执 |
+| 401 | `UNAUTHORIZED` | Agent 鉴权失败（沿用） |
+
+### 9.8 兼容性与边界
+
+- `/agent/commands/**` 走 Agent 密钥鉴权，不走浏览器 Cookie/CSRF（`/agent/**` 整体豁免由认证过滤规则保证）；
+  管理端 `/api/commands/**` 走现有会话 + CSRF 规则。
+- 旧 v1.1 服务端（无 `/agent/commands/claim`）返回 404/405 时，v1.2 Agent 自动停用命令轮询（仅停用该线程的轮询，
+  注册/心跳/上报/探针不受影响），日志记录一次。
+- 不实现：任意 shell/脚本、文件读写、进程启停、服务控制、SQL 执行、命令执行结果流式输出。W3/W4 如需扩展按新 type 白名单另加
+  JSON Schema 与权限，不复用 `params` 的自由字段。
+- Agent 不上报/不存储命令执行历史；审计与命令状态全部在平台 `AGENT_COMMAND`/`AUDIT_LOG`。

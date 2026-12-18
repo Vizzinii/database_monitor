@@ -6,24 +6,20 @@ import { useAsync, ErrorBanner, EmptyState, Spinner, StatusBadge, MetricTile } f
 import { useRefreshOnTick, useShell, PageTabs } from '../Shell';
 import { fmtTime, dbStatus, metricLabel, metricNumber, metricText } from '../format';
 import { IconDatabase, IconMonitor } from '../Icons';
-import { SampleStatus, TrendCard } from './HostDetailPage';
+import { DB_LEGACY_METRICS, NewMetricsTable, SampleStatus, TrendCard, TrendSection } from '../MetricViews';
 
 interface DbOverview extends OverviewData {
   alerts?: AlertEvent[];
   host?: any;
 }
 
-export const DB_METRICS = [
-  'db.instance.open', 'db.instance.mode', 'db.instance.version', 'db.uptime_seconds', 'db.license.days_remaining',
-  'db.sessions.total', 'db.sessions.active', 'db.tps', 'db.qps', 'db.locks.total', 'db.trx.wait_count',
-  'db.tablespace.usage_percent', 'db.tablespace.max_usage_percent', 'db.tablespace.total_mb', 'db.tablespace.used_mb',
-  'db.tablespace.free_mb', 'db.tablespace.count', 'db.archive.mode', 'db.archive.enabled', 'db.archived_log.count',
-];
+/** W0-B 既有 20 项数据库指标（基础表保持 20 行；W1 新指标单独在 NewMetricsTable 展示）。 */
+export const DB_METRICS = DB_LEGACY_METRICS;
 
 export default function DatabaseDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { markUpdated } = useShell();
+  const { markUpdated, can } = useShell();
   const { data, loading, error, reload } = useAsync<DbOverview>(async () => {
     const ov = await api<DbOverview>(`/api/db-instances/${id}/overview`);
     markUpdated();
@@ -35,8 +31,6 @@ export default function DatabaseDetailPage() {
   const live = !!db && db.enabled && db.status === 'ONLINE';
   const st = dbStatus(db?.status || 'UNKNOWN', db?.enabled ?? true);
   const L = db?.latest || {};
-  const history = data?.history || {};
-  const trend = (m: string) => (history[m] || []).map((p) => (p.status === 'OK' && p.value !== null ? Number(p.value) : null));
 
   if (loading && !data) return <div className="card loading-card"><Spinner /> 加载中…</div>;
   if (error && !data) return <ErrorBanner message={error} onRetry={() => void reload(false)} />;
@@ -45,13 +39,14 @@ export default function DatabaseDetailPage() {
   const textOf = (m: string) => (live && L[m]?.status === 'OK' ? (L[m].valueText ?? '—') : '—');
   const activeAlerts = (data?.alerts || []).filter((a) => a.status === 'ACTIVE');
   const tsText = live ? (L['db.tablespace.usage_percent']?.valueText || '—') : '—';
+  const monitorTabs = [
+    ...(can('host.view') ? [{ label: '主机', to: '/hosts', icon: <IconMonitor size={16} /> }] : []),
+    ...(can('db.view') ? [{ label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> }] : []),
+  ];
 
   return (
     <>
-      <PageTabs items={[
-        { label: '主机', to: '/hosts', icon: <IconMonitor size={16} /> },
-        { label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> },
-      ]} />
+      <PageTabs items={monitorTabs} />
       <div className="content-inner" data-testid="db-detail">
         <div className="detail-head">
           <div className="detail-title">
@@ -99,12 +94,18 @@ export default function DatabaseDetailPage() {
               <div className="form-hint">各表空间使用率：{tsText}</div>
             </section>
 
-            <div className="trend-row">
-              <TrendCard title="TPS 趋势" unit="/s" data={trend('db.tps')} color="#2f6bff" />
-              <TrendCard title="QPS 趋势" unit="/s" data={trend('db.qps')} color="#18a07c" />
-              <TrendCard title="会话总数趋势" unit="" data={trend('db.sessions.total')} color="#f08a24" />
-              <TrendCard title="表空间总体使用率趋势" unit="%" data={trend('db.tablespace.usage_percent')} color="#7a58d9" />
-            </div>
+            {/* W1：数据库趋势接入 GET /api/metrics/query（时间范围 + auto/raw/5m/1h/12h） */}
+            <TrendSection
+              resourceType="DB"
+              resourceId={db.id}
+              testId="db-trends"
+              specs={[
+                { metric: 'db.tps', title: 'TPS 趋势', unit: '/s', color: '#2f6bff' },
+                { metric: 'db.qps', title: 'QPS 趋势', unit: '/s', color: '#18a07c' },
+                { metric: 'db.sessions.total', title: '会话总数趋势', unit: '', color: '#f08a24' },
+                { metric: 'db.tablespace.usage_percent', title: '表空间总体使用率趋势', unit: '%', color: '#7a58d9' },
+              ]}
+            />
           </>
         )}
 
@@ -181,8 +182,11 @@ export default function DatabaseDetailPage() {
               </tbody>
             </table>
           </div>
+          {/* W1.4 新指标（内存/重做/事务等）：按真实样本展示，未采显示 — */}
+          <NewMetricsTable target="DB" latest={L} live={live} testId="db-w1-metric-table" />
           <div className="form-hint">
-            未采项（数据库级 CPU使用率 / 内存使用率 / 磁盘读 / 磁盘写 / 网络读 / 网络写 / QPS(IN PL/SQL) / 健康度等）不展示假 0，差异转入 W1。
+            W0-B 既有 20 项指标保持原表结构；W1 新增的数据库内存/缓冲池、重做日志、事务/锁（以及主机磁盘读等待/磁盘写等待）在“W1 新指标”表展示，
+            已补指标按真实采集显示，未补/未采显示 <code>—</code>，不展示假 0。数据库级 CPU 使用率 / 磁盘读 / 磁盘写 / 网络读 / 网络写 / QPS(IN PL/SQL) / 健康度仍未实现，差异保留至 W2/W3。
           </div>
         </section>
 

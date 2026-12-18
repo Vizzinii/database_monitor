@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { api, errorMessage } from '../api';
+import { authApi } from '../api';
+import { loginErrorText } from '../auth';
 import { Spinner } from '../ui';
 import { IconLock, IconUser } from '../Icons';
 
 /**
  * 登录页（对齐 W0-A 01-login.png 的布局字段：左品牌区 + 右登录卡片，账号/密码/登录按钮，底部链接）。
  * 不使用官方图片素材：左侧为自绘 CSS 装饰（零官方依赖）；底部官网/社区为纯文本占位（W0-B 不提供外链）。
+ * W1：普通用户/管理员共用；失败提示覆盖错误口令、账号禁用、锁定（429 ACCOUNT_LOCKED）、IP 节流（429 TOO_MANY_ATTEMPTS）。
+ * 首次改密（mustChangePassword）由 AuthGate 统一进入 ChangePasswordPage（本页登录成功后不直接进业务页）。
  */
 export default function LoginPage({ onLoggedIn }: { onLoggedIn: () => Promise<void> }) {
   const navigate = useNavigate();
@@ -15,7 +18,14 @@ export default function LoginPage({ onLoggedIn }: { onLoggedIn: () => Promise<vo
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string>(() => {
+    try { return sessionStorage.getItem('demx:login-notice') || ''; } catch { return ''; }
+  });
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    try { sessionStorage.removeItem('demx:login-notice'); } catch { /* ignore */ }
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -25,12 +35,14 @@ export default function LoginPage({ onLoggedIn }: { onLoggedIn: () => Promise<vo
     }
     setBusy(true);
     setError(null);
+    setNotice('');
     try {
-      await api('/api/auth/login', { method: 'POST', body: { username: username.trim(), password } });
+      await authApi.login(username.trim(), password);
+      setPassword('');
       await onLoggedIn();
       navigate(from, { replace: true });
     } catch (err) {
-      setError(errorMessage(err));
+      setError(loginErrorText(err));
     } finally {
       setBusy(false);
     }
@@ -72,8 +84,9 @@ export default function LoginPage({ onLoggedIn }: { onLoggedIn: () => Promise<vo
             <input name="password" type="password" autoComplete="current-password" placeholder="密码" value={password}
               onChange={(e) => setPassword(e.target.value)} aria-label="密码" />
           </label>
-          {error && <div className="login-error" role="alert">{error}</div>}
-          <button type="submit" className="login-submit" disabled={busy}>
+          {notice && <div className="login-notice" role="status" data-testid="login-notice">{notice}</div>}
+          {error && <div className="login-error" role="alert" data-testid="login-error">{error}</div>}
+          <button type="submit" className="login-submit" disabled={busy} data-testid="login-submit">
             {busy && <Spinner />}<span>登录</span>
           </button>
         </form>

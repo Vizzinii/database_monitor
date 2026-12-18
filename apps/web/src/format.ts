@@ -168,6 +168,21 @@ export const METRIC_LABELS: Record<string, { label: string; unit: string }> = {
   'db.archive.mode': { label: '归档模式', unit: '' },
   'db.archive.enabled': { label: '是否开启归档', unit: '' },
   'db.archived_log.count': { label: '归档日志记录数', unit: '' },
+  // ---- W1.4 第一批新指标（本地标签兜底；最终以后端 /api/metric-catalog 为准；未采集显示 —）
+  'host.disk.read_wait_ms_per_op': { label: '磁盘平均读等待', unit: 'ms/op' },
+  'host.disk.write_wait_ms_per_op': { label: '磁盘平均写等待', unit: 'ms/op' },
+  'db.memory.buffer_pool_mb': { label: '缓冲池总大小', unit: 'MB' },
+  'db.memory.buffer_pool_free_mb': { label: '缓冲池空闲页容量', unit: 'MB' },
+  'db.memory.buffer_pool_hit_percent': { label: '缓冲池命中率', unit: '%' },
+  'db.memory.pool_used_mb': { label: '内存池已用数据区', unit: 'MB' },
+  'db.memory.pool_total_mb': { label: '内存池总大小', unit: 'MB' },
+  'db.memory.pool_used_percent': { label: '内存池数据区占用率', unit: '%' },
+  'db.redo.total_mb': { label: '重做日志总空间', unit: 'MB' },
+  'db.redo.used_mb': { label: '重做日志已用空间', unit: 'MB' },
+  'db.redo.free_mb': { label: '重做日志可用空间', unit: 'MB' },
+  'db.redo.usage_percent': { label: '重做日志使用率', unit: '%' },
+  'db.trx.active_count': { label: '活跃事务数', unit: '' },
+  'db.trx.deadlock_count': { label: '死锁累计次数', unit: '' },
 };
 
 export function metricLabel(metric: string): string {

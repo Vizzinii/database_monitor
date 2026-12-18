@@ -3,6 +3,8 @@ package com.southgrid.demx.web;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.model.Models.CollectConfigRequest;
 import com.southgrid.demx.model.Models.DbInstanceRequest;
+import com.southgrid.demx.model.Models.HostGroupsRequest;
+import com.southgrid.demx.model.Models.HostUpdateRequest;
 import com.southgrid.demx.model.Models.NetworkRequest;
 import com.southgrid.demx.model.Models.ProbeRequest;
 import com.southgrid.demx.service.PlatformService;
@@ -83,6 +85,28 @@ public class ApiController {
     @PutMapping("/hosts/{id}/network")
     public Map<String, Object> updateNetwork(@PathVariable long id, @RequestBody(required = false) NetworkRequest req) {
         return platform.updateHostNetwork(id, req);
+    }
+
+    @PutMapping("/hosts/{id}")
+    public Map<String, Object> updateHost(@PathVariable long id,
+                                          @RequestBody(required = false) HostUpdateRequest req) {
+        return platform.updateHost(id, req);
+    }
+
+    @DeleteMapping("/hosts/{id}")
+    public Map<String, Object> deleteHost(@PathVariable long id) {
+        return platform.deleteHost(id);
+    }
+
+    @GetMapping("/hosts/{id}/groups")
+    public Map<String, Object> hostGroups(@PathVariable long id) {
+        return platform.hostGroups(id);
+    }
+
+    @PutMapping("/hosts/{id}/groups")
+    public Map<String, Object> replaceHostGroups(@PathVariable long id,
+                                                 @RequestBody(required = false) HostGroupsRequest req) {
+        return platform.replaceHostGroups(id, req);
     }
 
     // ------------------------------------------------------------------ db instances

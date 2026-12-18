@@ -1,0 +1,711 @@
+package com.southgrid.demx.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.model.AgentCommandModels.AgentCommandRow;
+import com.southgrid.demx.model.AgentCommandModels.CommandClaimRequest;
+import com.southgrid.demx.model.AgentCommandModels.CommandCreateRequest;
+import com.southgrid.demx.model.AgentCommandModels.CommandResultRequest;
+import com.southgrid.demx.model.Models.AgentNode;
+import com.southgrid.demx.model.Models.Host;
+import com.southgrid.demx.store.AgentCommandStore;
+import com.southgrid.demx.store.AgentStore;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+
+/**
+ * W1.6 最小远程命令通道（协议 v1.2）：白名单命令、状态机、原子 claim/租约重领、幂等 result、
+ * 后台过期/超时扫描，以及权限/对象范围校验与审计。
+ *
+ * <p>状态机：PENDING → CLAIMED → RUNNING → SUCCEEDED/FAILED/TIMEOUT；任意非终态可被管理员
+ * CANCELLED；expiresAt 到期置 EXPIRED；租约到期可重领（attempts 上限 3），重领耗尽或服务端判定
+ * 执行超时置 TIMEOUT。所有迁移通过 {@link AgentCommandStore} 的条件 UPDATE（affected rows）完成，
+ * 并发 claim/重复 result/取消与终态竞争只有一个赢家，终态不被覆盖。
+ *
+ * <p>权限：管理端 list/get 用 command.view，create/cancel 用 command.execute，并叠加主机范围
+ * （PermissionService.require(permission,"HOST",hostId) / visibleHostIds）；Agent 端无浏览器会话，
+ * 只按 X-Agent-Id/Key 鉴权后的 AgentNode 归属校验（命令只属于本 Agent）。
+ */
+@Service
+public class AgentCommandService {
+    private static final Logger log = LoggerFactory.getLogger(AgentCommandService.class);
+
+    public static final String PENDING = "PENDING";
+    public static final String CLAIMED = "CLAIMED";
+    public static final String RUNNING = "RUNNING";
+    public static final String SUCCEEDED = "SUCCEEDED";
+    public static final String FAILED = "FAILED";
+    public static final String TIMEOUT = "TIMEOUT";
+    public static final String CANCELLED = "CANCELLED";
+    public static final String EXPIRED = "EXPIRED";
+    public static final Set<String> ALL_STATUSES = Set.of(PENDING, CLAIMED, RUNNING, SUCCEEDED, FAILED, TIMEOUT,
+        CANCELLED, EXPIRED);
+    public static final Set<String> TERMINAL_STATUSES = Set.of(SUCCEEDED, FAILED, TIMEOUT, CANCELLED, EXPIRED);
+    public static final Set<String> RESULT_STATUSES = Set.of(SUCCEEDED, FAILED, TIMEOUT);
+
+    /** W1 命令白名单（平台/Agent 双重校验）；不含任何 shell/脚本/文件写/进程控制。 */
+    public static final Set<String> COMMAND_TYPES = Set.of("agent.ping", "agent.sync_config", "collect.now");
+    public static final Set<String> COLLECT_TARGETS = Set.of("ALL", "HOST");
+    public static final String CAPABILITY_COMMANDS = "commands.v1";
+    public static final String BEARER_CAPABILITY_PREFIX = CAPABILITY_COMMANDS;
+
+    public static final int DEFAULT_TIMEOUT_SEC = 30;
+    public static final int MAX_TIMEOUT_SEC = 300;
+    public static final int DEFAULT_EXPIRES_IN_SEC = 300;
+    public static final int MIN_EXPIRES_IN_SEC = 10;
+    public static final int MAX_EXPIRES_IN_SEC = 86400;
+    public static final int MAX_ATTEMPTS = 3;
+    /** 租约 = 执行超时 + 宽限；给 Agent 预留回传结果的时间，避免正常执行中被重领。 */
+    public static final int LEASE_GRACE_SEC = 15;
+    public static final int MAX_PARAMS_JSON_CHARS = 1000;
+    public static final int MAX_RESULT_JSON_CHARS = 4000;
+    public static final int MAX_PAGE_SIZE = 100;
+    public static final int DEFAULT_PAGE_SIZE = 20;
+    public static final int MAX_ACTIVE_PER_SWEEP = 200;
+
+    /** 审计动作名（供 lead 集成审计查询/断言）。 */
+    public static final class Actions {
+        private Actions() {
+        }
+
+        public static final String CREATE = "command.create";
+        public static final String CLAIM = "command.claim";
+        public static final String RESULT = "command.result";
+        public static final String CANCEL = "command.cancel";
+        public static final String TIMEOUT = "command.timeout";
+        public static final String EXPIRE = "command.expire";
+    }
+
+    private final AgentCommandStore store;
+    private final AgentStore agents;
+    private final TimeService times;
+    private final PermissionService permissions;
+    private final AuditService auditService;
+    private final ObjectMapper json;
+
+    public AgentCommandService(AgentCommandStore store, AgentStore agents, TimeService times,
+                               PermissionService permissions, AuditService auditService, ObjectMapper json) {
+        this.store = store;
+        this.agents = agents;
+        this.times = times;
+        this.permissions = permissions;
+        this.auditService = auditService;
+        this.json = json;
+    }
+
+    // ------------------------------------------------------------------ capabilities
+
+    /** 是否声明 commands.v1 能力（旧 v1.1 Agent 没有该能力：不进入命令路径，由管理端显示待升级）。 */
+    public static boolean supportsCommands(AgentNode agent) {
+        if (agent == null || agent.capabilities() == null) {
+            return false;
+        }
+        for (String part : agent.capabilities().split(",")) {
+            if (CAPABILITY_COMMANDS.equals(part.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean supportsCommands(String capabilitiesCsv) {
+        if (capabilitiesCsv == null) {
+            return false;
+        }
+        for (String part : capabilitiesCsv.split(",")) {
+            if (CAPABILITY_COMMANDS.equals(part.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ management API
+
+    public Map<String, Object> create(long hostId, CommandCreateRequest req) {
+        return create(hostId, req, times.now());
+    }
+
+    /** 创建命令（POST /api/hosts/{hostId}/commands）；201 由控制器设置。 */
+    public Map<String, Object> create(long hostId, CommandCreateRequest req, LocalDateTime now) {
+        permissions.require("command.execute", "HOST", hostId);
+        Host host = agents.findHostById(hostId);
+        if (host == null) {
+            throw ApiException.notFound("主机不存在");
+        }
+        AgentNode agent = agents.findAgentByHostId(hostId);
+        if (agent == null) {
+            audit(false, Actions.CREATE, "HOST", hostId, detail("reason", "AGENT_NOT_FOUND", "hostId", hostId));
+            throw ApiException.notFound("主机没有关联的 Agent");
+        }
+        String type;
+        String paramsJson;
+        int timeoutSec;
+        int expiresInSec;
+        String idempotencyKey;
+        try {
+            if (req == null) {
+                throw ApiException.badRequest("请求体不能为空");
+            }
+            type = trimToNull(req.type());
+            if (type == null) {
+                throw ApiException.badRequest("type 必填");
+            }
+            if (!COMMAND_TYPES.contains(type)) {
+                throw ApiException.badRequest("命令类型不在白名单: " + type + "（仅支持 agent.ping / agent.sync_config / collect.now）");
+            }
+            Map<String, Object> params = req.params() == null ? Map.of() : req.params();
+            validateParams(type, params);
+            try {
+                paramsJson = json.writeValueAsString(params);
+            } catch (Exception e) {
+                throw ApiException.badRequest("params 不是合法 JSON 对象");
+            }
+            if (paramsJson == null) {
+                paramsJson = "{}";
+            }
+            if (paramsJson.length() > MAX_PARAMS_JSON_CHARS) {
+                throw ApiException.badRequest("params 过大（JSON 序列化后需 <= " + MAX_PARAMS_JSON_CHARS + " 字符）");
+            }
+            timeoutSec = req.timeoutSec() == null ? DEFAULT_TIMEOUT_SEC : req.timeoutSec();
+            if (timeoutSec < 1 || timeoutSec > MAX_TIMEOUT_SEC) {
+                throw ApiException.badRequest("timeoutSec 范围 1-" + MAX_TIMEOUT_SEC);
+            }
+            expiresInSec = req.expiresInSec() == null ? DEFAULT_EXPIRES_IN_SEC : req.expiresInSec();
+            if (expiresInSec < MIN_EXPIRES_IN_SEC || expiresInSec > MAX_EXPIRES_IN_SEC) {
+                throw ApiException.badRequest("expiresInSec 范围 " + MIN_EXPIRES_IN_SEC + "-" + MAX_EXPIRES_IN_SEC);
+            }
+            if (expiresInSec < timeoutSec) {
+                throw ApiException.badRequest("expiresInSec 必须 >= timeoutSec");
+            }
+            idempotencyKey = trimToNull(req.idempotencyKey());
+            if (idempotencyKey != null) {
+                if (idempotencyKey.length() > 128 || !idempotencyKey.matches("[A-Za-z0-9_.:-]+")) {
+                    throw ApiException.badRequest("idempotencyKey 仅允许字母、数字、_ . : -，长度 1-128");
+                }
+            }
+        } catch (ApiException e) {
+            audit(false, Actions.CREATE, "HOST", hostId, detail("reason", e.code(), "message", e.getMessage(),
+                "agentId", agent.agentId()));
+            throw e;
+        }
+        if (!supportsCommands(agent)) {
+            audit(false, Actions.CREATE, "HOST", hostId, detail("reason", "AGENT_UPGRADE_REQUIRED",
+                "message", "Agent 协议版本不支持远程命令", "agentId", agent.agentId(),
+                "agentVersion", agent.version(), "capabilities", agent.capabilities()));
+            throw ApiException.conflict("AGENT_UPGRADE_REQUIRED",
+                "Agent 协议版本不支持远程命令，请升级至 v1.2（缺少 capabilities: commands.v1）");
+        }
+        if (idempotencyKey != null) {
+            AgentCommandRow existing = store.findByIdempotencyKey(agent.agentId(), idempotencyKey);
+            if (existing != null) {
+                if (!existing.type().equals(type)) {
+                    throw ApiException.conflict("IDEMPOTENCY_KEY_REUSED",
+                        "idempotencyKey 已被该 Agent 的另一条命令使用: " + existing.commandId());
+                }
+                return commandView(existing);
+            }
+        }
+        long id = store.nextId();
+        String commandId = UUID.randomUUID().toString();
+        if (idempotencyKey == null) {
+            // DM8 唯一索引把多个 NULL 视为相等：(AGENT_ID, IDEMPOTENCY_KEY) 上多次插入无幂等键的命令
+            // 会触发 UX_AGENT_COMMAND_IDEMPOTENCY。未提供幂等键时用命令自身的唯一 auto 键占位，
+            // 语义仍是“每次创建都是一条新命令”。
+            idempotencyKey = "auto:" + commandId;
+        }
+        long actorId = permissions.currentUserId();
+        AgentCommandRow row = new AgentCommandRow(id, commandId, agent.agentId(), hostId, type, paramsJson, PENDING,
+            idempotencyKey, actorId >= 0 ? actorId : null, now, now.plusSeconds(expiresInSec), null, null, null, null,
+            timeoutSec, 0, null, null, null);
+        try {
+            store.insert(row);
+        } catch (DuplicateKeyException e) {
+            // 并发相同 idempotencyKey：唯一索引保证只有一个插入成功，失败方读取赢家返回（幂等）。
+            if (idempotencyKey != null && !idempotencyKey.startsWith("auto:")) {
+                AgentCommandRow existing = store.findByIdempotencyKey(agent.agentId(), idempotencyKey);
+                if (existing != null) {
+                    if (!existing.type().equals(type)) {
+                        throw ApiException.conflict("IDEMPOTENCY_KEY_REUSED",
+                            "idempotencyKey 已被该 Agent 的另一条命令使用: " + existing.commandId());
+                    }
+                    return commandView(existing);
+                }
+            }
+            throw e;
+        }
+        AgentCommandRow saved = store.findById(id);
+        audit(true, Actions.CREATE, "HOST", hostId, detail("commandId", commandId, "type", type,
+            "agentId", agent.agentId(), "timeoutSec", timeoutSec, "expiresAt", times.iso(row.expiresAt()),
+            "createdBy", row.createdBy(), "hostId", hostId));
+        return commandView(saved == null ? row : saved);
+    }
+
+    private static void validateParams(String type, Map<String, Object> params) {
+        if ("collect.now".equals(type)) {
+            for (String key : params.keySet()) {
+                if (!"target".equals(key)) {
+                    throw ApiException.badRequest("collect.now 仅支持参数 target（ALL/HOST）");
+                }
+            }
+            if (params.containsKey("target")) {
+                Object target = params.get("target");
+                if (!(target instanceof String) || !COLLECT_TARGETS.contains(target)) {
+                    throw ApiException.badRequest("collect.now.target 只能是 ALL 或 HOST");
+                }
+            }
+            return;
+        }
+        if (!params.isEmpty()) {
+            throw ApiException.badRequest("命令 " + type + " 不接受参数");
+        }
+    }
+
+    /** 管理端列表：GET /api/commands?hostId=&status=&type=&page=&size= → {items,total,page,size}（page 1-based）。 */
+    public Map<String, Object> list(Long hostId, String status, String type, Integer page, Integer size) {
+        if (hostId != null) {
+            permissions.require("command.view", "HOST", hostId);
+        } else {
+            permissions.require("command.view");
+        }
+        String statusFilter = trimToNull(status);
+        if (statusFilter != null) {
+            statusFilter = statusFilter.toUpperCase(Locale.ROOT);
+            if (!ALL_STATUSES.contains(statusFilter)) {
+                throw ApiException.badRequest("status 不合法（" + String.join("/", orderedStatuses()) + "）");
+            }
+        }
+        String typeFilter = trimToNull(type);
+        if (typeFilter != null && !COMMAND_TYPES.contains(typeFilter)) {
+            throw ApiException.badRequest("type 不在白名单: " + typeFilter);
+        }
+        int p = page == null ? 1 : page;
+        int s = size == null ? DEFAULT_PAGE_SIZE : size;
+        if (p < 1) {
+            throw ApiException.badRequest("page 必须 >= 1（1-based）");
+        }
+        if (s < 1 || s > MAX_PAGE_SIZE) {
+            throw ApiException.badRequest("size 范围 1-" + MAX_PAGE_SIZE);
+        }
+        Set<Long> visible = permissions.visibleHostIds();
+        long total = store.count(null, hostId, statusFilter, typeFilter, visible);
+        List<Map<String, Object>> items = new ArrayList<>();
+        int offset = (p - 1) * s;
+        if (total > 0 && offset < total) {
+            for (AgentCommandRow row : store.list(null, hostId, statusFilter, typeFilter, visible, s, offset)) {
+                items.add(commandView(row));
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("items", items);
+        out.put("total", total);
+        out.put("page", p);
+        out.put("size", s);
+        return out;
+    }
+
+    private static List<String> orderedStatuses() {
+        return List.of(PENDING, CLAIMED, RUNNING, SUCCEEDED, FAILED, TIMEOUT, CANCELLED, EXPIRED);
+    }
+
+    /** GET /api/commands/{id}：{id} 接受数字 ID 或 commandId（UUID）。 */
+    public Map<String, Object> get(String idOrCommandId) {
+        AgentCommandRow row = resolve(idOrCommandId);
+        if (row == null) {
+            throw ApiException.notFound("命令不存在");
+        }
+        requireHostScoped("command.view", row);
+        return commandView(row);
+    }
+
+    /** POST /api/commands/{id}/cancel：仅非终态可取消；终态 409。返回更新后的命令。 */
+    public Map<String, Object> cancel(String idOrCommandId) {
+        return cancel(idOrCommandId, times.now());
+    }
+
+    public Map<String, Object> cancel(String idOrCommandId, LocalDateTime now) {
+        AgentCommandRow row = resolve(idOrCommandId);
+        if (row == null) {
+            throw ApiException.notFound("命令不存在");
+        }
+        requireHostScoped("command.execute", row);
+        if (TERMINAL_STATUSES.contains(row.status())) {
+            throw ApiException.conflict("COMMAND_ALREADY_FINISHED", "命令已处于终态: " + row.status());
+        }
+        int updated = store.cancel(row.id(), now);
+        AgentCommandRow after = store.findById(row.id());
+        if (updated != 1) {
+            String current = after == null ? "?" : after.status();
+            if (after != null && TERMINAL_STATUSES.contains(after.status())) {
+                throw ApiException.conflict("COMMAND_ALREADY_FINISHED", "命令已处于终态: " + current);
+            }
+            throw ApiException.conflict("COMMAND_CANCEL_FAILED", "命令当前状态不可取消: " + current);
+        }
+        audit(true, Actions.CANCEL, "COMMAND", row.commandId(), detail("commandId", row.commandId(),
+            "agentId", row.agentId(), "hostId", row.hostId(), "type", row.type(), "previousStatus", row.status(),
+            "status", CANCELLED, "attempts", row.attempts()));
+        return commandView(after == null ? row : after);
+    }
+
+    private AgentCommandRow resolve(String idOrCommandId) {
+        String key = trimToNull(idOrCommandId);
+        if (key == null || key.length() > 80) {
+            return null;
+        }
+        if (key.matches("[0-9]{1,18}")) {
+            AgentCommandRow byId = store.findById(Long.parseLong(key));
+            if (byId != null) {
+                return byId;
+            }
+        }
+        return store.findByCommandId(key);
+    }
+
+    private void requireHostScoped(String permission, AgentCommandRow row) {
+        if (row.hostId() != null) {
+            permissions.require(permission, "HOST", row.hostId());
+        } else {
+            permissions.require(permission);
+        }
+    }
+
+    // ------------------------------------------------------------------ agent API: claim
+
+    /** POST /agent/commands/claim：旧 v1.1 Agent（无 commands.v1 能力）直接返回 {command:null}，不进入命令路径。 */
+    public Map<String, Object> claim(AgentNode agent, CommandClaimRequest req) {
+        return claim(agent, req, times.now());
+    }
+
+    public Map<String, Object> claim(AgentNode agent, CommandClaimRequest req, LocalDateTime now) {
+        if (agent == null) {
+            throw ApiException.unauthorized("Agent 未认证");
+        }
+        if (!supportsCommands(agent)) {
+            Map<String, Object> empty = new LinkedHashMap<>();
+            empty.put("command", null);
+            empty.put("serverTime", times.iso(now));
+            return empty;
+        }
+        // 先查候选，再逐条条件 UPDATE；只有一个并发请求能赢得同一条命令（affected rows == 1）。
+        for (int round = 0; round < 8; round++) {
+            List<AgentCommandRow> candidates = store.findClaimCandidates(agent.agentId(), now, MAX_ATTEMPTS, 8);
+            if (candidates.isEmpty()) {
+                break;
+            }
+            boolean lostRace = false;
+            for (AgentCommandRow c : candidates) {
+                if (TERMINAL_STATUSES.contains(c.status())) {
+                    continue;
+                }
+                boolean pending = PENDING.equals(c.status());
+                LocalDateTime leaseUntil = now.plusSeconds(leaseSeconds(c));
+                int updated = pending ? store.claimPending(c.id(), now, leaseUntil)
+                    : store.reclaimExpired(c.id(), now, leaseUntil, MAX_ATTEMPTS);
+                if (updated == 1) {
+                    AgentCommandRow claimed = store.findById(c.id());
+                    if (claimed == null) {
+                        continue;
+                    }
+                    audit(true, Actions.CLAIM, "COMMAND", claimed.commandId(), detail("commandId", claimed.commandId(),
+                        "agentId", agent.agentId(), "hostId", claimed.hostId(), "type", claimed.type(),
+                        "attempt", claimed.attempts(), "reclaimed", !pending, "leaseUntil", times.iso(claimed.leaseUntil())));
+                    Map<String, Object> command = new LinkedHashMap<>();
+                    command.put("id", claimed.id());
+                    command.put("commandId", claimed.commandId());
+                    command.put("type", claimed.type());
+                    command.put("params", parseJson(claimed.paramsJson(), Map.of()));
+                    command.put("timeoutSec", effectiveTimeoutSec(claimed));
+                    command.put("leaseUntil", times.iso(claimed.leaseUntil()));
+                    command.put("attempt", claimed.attempts());
+                    Map<String, Object> resp = new LinkedHashMap<>();
+                    resp.put("command", command);
+                    resp.put("serverTime", times.iso(now));
+                    return resp;
+                }
+                lostRace = true;
+            }
+            if (!lostRace) {
+                break;
+            }
+        }
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("command", null);
+        resp.put("serverTime", times.iso(now));
+        return resp;
+    }
+
+    private static int effectiveTimeoutSec(AgentCommandRow row) {
+        Integer t = row.timeoutSec();
+        if (t == null || t < 1) {
+            return DEFAULT_TIMEOUT_SEC;
+        }
+        return Math.min(t, MAX_TIMEOUT_SEC);
+    }
+
+    private static int leaseSeconds(AgentCommandRow row) {
+        return Math.max(30, effectiveTimeoutSec(row) + LEASE_GRACE_SEC);
+    }
+
+    // ------------------------------------------------------------------ agent API: result
+
+    /**
+     * POST /agent/commands/{commandId}/result：幂等。已终态 → 200 且不覆盖（duplicate=true）；
+     * 过期 attempt 的迟到回执 → 409 STALE_COMMAND_ATTEMPT；命中当前 attempt → 记录 RUNNING→终态并审计。
+     */
+    public Map<String, Object> postResult(AgentNode agent, String commandId, CommandResultRequest req) {
+        return postResult(agent, commandId, req, times.now());
+    }
+
+    public Map<String, Object> postResult(AgentNode agent, String commandId, CommandResultRequest req, LocalDateTime now) {
+        if (agent == null) {
+            throw ApiException.unauthorized("Agent 未认证");
+        }
+        if (!supportsCommands(agent)) {
+            throw ApiException.forbidden("AGENT_UPGRADE_REQUIRED", "当前 Agent 版本未声明 commands.v1 能力");
+        }
+        if (req == null || trimToNull(req.status()) == null) {
+            throw ApiException.badRequest("status 必填（SUCCEEDED/FAILED/TIMEOUT）");
+        }
+        String targetStatus = req.status().trim().toUpperCase(Locale.ROOT);
+        if (!RESULT_STATUSES.contains(targetStatus)) {
+            throw ApiException.badRequest("status 只能是 SUCCEEDED/FAILED/TIMEOUT");
+        }
+        String key = trimToNull(commandId);
+        if (key == null || key.length() > 64) {
+            throw ApiException.badRequest("commandId 不合法");
+        }
+        AgentCommandRow row = store.findByCommandId(key);
+        if (row == null || !row.agentId().equals(agent.agentId())) {
+            throw ApiException.notFound("命令不存在或不属于本 Agent");
+        }
+        // 幂等：已终态的命令重复回执一律 200，不覆盖终态、不重复审计、不重复副作用。
+        if (TERMINAL_STATUSES.contains(row.status())) {
+            return resultResponse(row, true, now);
+        }
+        if (req.attempt() != null && req.attempt() != row.attempts()) {
+            throw ApiException.conflict("STALE_COMMAND_ATTEMPT",
+                "回执 attempt=" + req.attempt() + " 已过期（当前 attempt=" + row.attempts() + "），结果未生效");
+        }
+        if (req.durationMs() != null && req.durationMs() < 0) {
+            throw ApiException.badRequest("durationMs 必须 >= 0");
+        }
+        String resultCode = trimToNull(req.resultCode());
+        if (resultCode == null) {
+            resultCode = SUCCEEDED.equals(targetStatus) ? "OK" : targetStatus;
+        }
+        if (resultCode.length() > 64 || !resultCode.matches("[A-Za-z0-9_.:-]+")) {
+            throw ApiException.badRequest("resultCode 仅允许字母、数字、_ . : -，长度 1-64");
+        }
+        String message = req.message();
+        if (message != null && message.length() > 1000) {
+            message = message.substring(0, 1000);
+        }
+        LocalDateTime startedAt = parseAgentTime(req.startedAt(), "startedAt");
+        LocalDateTime finishedAt = parseAgentTime(req.finishedAt(), "finishedAt");
+        if (startedAt != null && finishedAt != null && finishedAt.isBefore(startedAt)) {
+            throw ApiException.badRequest("finishedAt 不能早于 startedAt");
+        }
+        LocalDateTime effectiveFinished = finishedAt == null ? now : finishedAt;
+        LocalDateTime effectiveStart = startedAt != null ? startedAt
+            : (row.startedAt() != null ? row.startedAt() : (row.claimedAt() != null ? row.claimedAt() : now));
+        String resultJson;
+        if (req.result() == null) {
+            resultJson = null;
+        } else {
+            try {
+                resultJson = json.writeValueAsString(req.result());
+            } catch (Exception e) {
+                throw ApiException.badRequest("result 无法序列化为 JSON");
+            }
+            if (resultJson.length() > MAX_RESULT_JSON_CHARS) {
+                throw ApiException.badRequest("result 过大（JSON 序列化后需 <= " + MAX_RESULT_JSON_CHARS + " 字符）");
+            }
+        }
+        int attempt = row.attempts();
+        // CLAIMED → RUNNING（记录开始时间；只有当前 attempt 的 CLAIMED 才能进入 RUNNING）。
+        if (CLAIMED.equals(row.status())) {
+            store.markRunning(row.id(), effectiveStart, attempt);
+        }
+        // RUNNING/CLAIMED → 终态；只有当前 attempt 且仍未终态时成功（取消/超时/过期可能已抢先）。
+        int completed = store.complete(row.id(), targetStatus, effectiveFinished, resultCode, message, resultJson, attempt);
+        AgentCommandRow after = store.findById(row.id());
+        if (completed == 1) {
+            Map<String, Object> detail = detail("commandId", row.commandId(), "agentId", row.agentId(),
+                "hostId", row.hostId(), "type", row.type(), "status", targetStatus, "resultCode", resultCode,
+                "attempt", attempt, "startedAt", times.iso(effectiveStart), "finishedAt", times.iso(effectiveFinished),
+                "durationMs", req.durationMs());
+            audit(SUCCEEDED.equals(targetStatus), Actions.RESULT, "COMMAND", row.commandId(), detail);
+            return resultResponse(after == null ? row : after, false, now);
+        }
+        // 并发竞争失败或已被取消/超时/过期：返回当前（终态）状态，不覆盖、不重复审计。
+        return resultResponse(after == null ? row : after, true, now);
+    }
+
+    private Map<String, Object> resultResponse(AgentCommandRow row, boolean duplicate, LocalDateTime now) {
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("id", row.id());
+        resp.put("commandId", row.commandId());
+        resp.put("status", row.status());
+        resp.put("duplicate", duplicate);
+        resp.put("serverTime", times.iso(now));
+        return resp;
+    }
+
+    private LocalDateTime parseAgentTime(String text, String field) {
+        String s = trimToNull(text);
+        if (s == null) {
+            return null;
+        }
+        try {
+            return times.toLocal(times.parseOffset(s));
+        } catch (RuntimeException e) {
+            throw ApiException.badRequest(field + " 需为带时区偏移的 ISO-8601 时间");
+        }
+    }
+
+    // ------------------------------------------------------------------ background sweep
+
+    /**
+     * 后台扫描（独立 @Scheduled 调用，本地锁避免重叠）：非终态命令按 expiresAt → EXPIRED；
+     * RUNNING 且 startedAt + timeoutSec 已过 → TIMEOUT；租约到期且 attempts 达上限 → TIMEOUT。
+     * 每条迁移都带条件（并发 result/cancel 抢先则 affected rows=0，不审计、不覆盖）。返回本次迁移条数。
+     */
+    public int sweep(LocalDateTime now) {
+        int changed = 0;
+        List<AgentCommandRow> active;
+        try {
+            active = store.findActive(MAX_ACTIVE_PER_SWEEP);
+        } catch (RuntimeException e) {
+            log.error("Agent command sweep query failed: {}", e.getMessage(), e);
+            return 0;
+        }
+        for (AgentCommandRow row : active) {
+            if (row == null || TERMINAL_STATUSES.contains(row.status()) || row.finishedAt() != null) {
+                continue;
+            }
+            try {
+                if (row.expiresAt() != null && !row.expiresAt().isAfter(now)) {
+                    if (store.markExpired(row.id(), now) == 1) {
+                        changed++;
+                        audit(false, Actions.EXPIRE, "COMMAND", row.commandId(), sweepDetail(row, EXPIRED,
+                            "EXPIRED", "命令已过期（未被领取完成）"));
+                    }
+                    continue;
+                }
+                if (RUNNING.equals(row.status()) && row.startedAt() != null) {
+                    int timeoutSec = effectiveTimeoutSec(row);
+                    LocalDateTime cutoff = now.minusSeconds(timeoutSec);
+                    if (!row.startedAt().isAfter(cutoff)) {
+                        if (store.markRunningTimedOut(row.id(), cutoff, now, "EXECUTION_TIMEOUT",
+                            "命令执行超时（服务端判定，超过 " + timeoutSec + "s 未回传结果）") == 1) {
+                            changed++;
+                            audit(false, Actions.TIMEOUT, "COMMAND", row.commandId(), sweepDetail(row, TIMEOUT,
+                                "EXECUTION_TIMEOUT", "RUNNING 超过 timeoutSec=" + timeoutSec + "s 未回传结果"));
+                        }
+                        continue;
+                    }
+                }
+                if ((CLAIMED.equals(row.status()) || RUNNING.equals(row.status()))
+                    && row.leaseUntil() != null && row.leaseUntil().isBefore(now)
+                    && row.attempts() >= MAX_ATTEMPTS) {
+                    if (store.markLeaseExhausted(row.id(), now, MAX_ATTEMPTS, "LEASE_EXHAUSTED",
+                        "租约到期且重试次数已用尽（" + MAX_ATTEMPTS + " 次）") == 1) {
+                        changed++;
+                        audit(false, Actions.TIMEOUT, "COMMAND", row.commandId(), sweepDetail(row, TIMEOUT,
+                            "LEASE_EXHAUSTED", "租约到期且 attempts 达上限 " + MAX_ATTEMPTS));
+                    }
+                }
+            } catch (RuntimeException e) {
+                log.error("Agent command sweep failed: commandId={} error={}", row.commandId(), e.getMessage(), e);
+            }
+        }
+        return changed;
+    }
+
+    private Map<String, Object> sweepDetail(AgentCommandRow row, String newStatus, String resultCode, String message) {
+        return detail("commandId", row.commandId(), "agentId", row.agentId(), "hostId", row.hostId(),
+            "type", row.type(), "previousStatus", row.status(), "status", newStatus, "resultCode", resultCode,
+            "attempts", row.attempts(), "message", message);
+    }
+
+    // ------------------------------------------------------------------ view / audit / utils
+
+    /** 命令视图（camelCase；params 为已解析 JSON 对象，resultJson 为已解析 JSON 值）。 */
+    public Map<String, Object> commandView(AgentCommandRow row) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", row.id());
+        m.put("commandId", row.commandId());
+        m.put("hostId", row.hostId());
+        m.put("agentId", row.agentId());
+        m.put("type", row.type());
+        m.put("params", parseJson(row.paramsJson(), Map.of()));
+        m.put("status", row.status());
+        m.put("idempotencyKey", row.idempotencyKey());
+        m.put("createdBy", row.createdBy());
+        m.put("createdAt", times.iso(row.createdAt()));
+        m.put("expiresAt", times.iso(row.expiresAt()));
+        m.put("claimedAt", times.iso(row.claimedAt()));
+        m.put("leaseUntil", times.iso(row.leaseUntil()));
+        m.put("startedAt", times.iso(row.startedAt()));
+        m.put("finishedAt", times.iso(row.finishedAt()));
+        m.put("timeoutSec", effectiveTimeoutSec(row));
+        m.put("attempts", row.attempts());
+        m.put("resultCode", row.resultCode());
+        m.put("resultMessage", row.resultMessage());
+        m.put("resultJson", parseJson(row.resultJson(), null));
+        return m;
+    }
+
+    private Object parseJson(String text, Object fallback) {
+        if (text == null || text.isBlank()) {
+            return fallback;
+        }
+        try {
+            return json.readValue(text, Object.class);
+        } catch (Exception e) {
+            return text;
+        }
+    }
+
+    private void audit(boolean success, String action, String resourceType, Object resourceId,
+                       Map<String, Object> detail) {
+        try {
+            if (success) {
+                auditService.success(action, resourceType, resourceId, detail);
+            } else {
+                auditService.failure(action, resourceType, resourceId, detail);
+            }
+        } catch (RuntimeException e) {
+            // 审计失败不回滚已提交的状态迁移，只记录错误（与告警评估不影响入库的原则一致）
+            log.error("Agent command audit failed: action={} resource={} {} error={}", action, resourceType,
+                resourceId, e.getMessage());
+        }
+    }
+
+    private static Map<String, Object> detail(Object... kv) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            m.put(String.valueOf(kv[i]), kv[i + 1]);
+        }
+        return m;
+    }
+
+    private static String trimToNull(String s) {
+        if (s == null) {
+            return null;
+        }
+        String t = s.trim();
+        return t.isEmpty() ? null : t;
+    }
+}

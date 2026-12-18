@@ -20,7 +20,7 @@ public final class MetricCatalog {
             "host.cpu.usage_percent", "host.memory.usage_percent", "host.swap.usage_percent",
             "host.disk.usage_percent", "host.load.1m", "host.load.5m", "host.load.15m",
             "host.net.rx_kbps", "host.net.tx_kbps", "host.disk.read_kbps", "host.disk.write_kbps",
-            "host.uptime_seconds"));
+            "host.uptime_seconds", "host.disk.read_wait_ms_per_op", "host.disk.write_wait_ms_per_op"));
         FAMILIES.put("db.info", List.of(
             "db.instance.open", "db.instance.mode", "db.instance.version", "db.uptime_seconds",
             "db.license.days_remaining"));
@@ -32,6 +32,13 @@ public final class MetricCatalog {
             "db.tablespace.used_mb", "db.tablespace.free_mb", "db.tablespace.count"));
         FAMILIES.put("db.arch", List.of(
             "db.archive.mode", "db.archive.enabled", "db.archived_log.count"));
+        FAMILIES.put("db.memory", List.of(
+            "db.memory.buffer_pool_mb", "db.memory.buffer_pool_free_mb", "db.memory.buffer_pool_hit_percent",
+            "db.memory.pool_used_mb", "db.memory.pool_total_mb", "db.memory.pool_used_percent"));
+        FAMILIES.put("db.redo", List.of(
+            "db.redo.total_mb", "db.redo.used_mb", "db.redo.free_mb", "db.redo.usage_percent"));
+        FAMILIES.put("db.trx", List.of(
+            "db.trx.active_count", "db.trx.deadlock_count"));
         info("host.cpu.usage_percent", "CPU 使用率", "%", "HOST");
         info("host.memory.usage_percent", "内存使用率", "%", "HOST");
         info("host.swap.usage_percent", "交换区使用率", "%", "HOST");
@@ -44,6 +51,8 @@ public final class MetricCatalog {
         info("host.disk.read_kbps", "磁盘读速率", "KB/s", "HOST");
         info("host.disk.write_kbps", "磁盘写速率", "KB/s", "HOST");
         info("host.uptime_seconds", "主机运行时长", "s", "HOST");
+        info("host.disk.read_wait_ms_per_op", "磁盘平均读等待", "ms/op", "HOST");
+        info("host.disk.write_wait_ms_per_op", "磁盘平均写等待", "ms/op", "HOST");
         info("db.instance.open", "实例是否 OPEN", "bool", "DB");
         info("db.instance.mode", "实例模式", "text", "DB");
         info("db.instance.version", "数据库版本", "text", "DB");
@@ -64,6 +73,18 @@ public final class MetricCatalog {
         info("db.archive.mode", "归档模式", "text", "DB");
         info("db.archive.enabled", "是否开启归档", "bool", "DB");
         info("db.archived_log.count", "归档日志记录数", "count", "DB");
+        info("db.memory.buffer_pool_mb", "缓冲池总大小", "MB", "DB");
+        info("db.memory.buffer_pool_free_mb", "缓冲池空闲页容量", "MB", "DB");
+        info("db.memory.buffer_pool_hit_percent", "缓冲池命中率", "%", "DB");
+        info("db.memory.pool_used_mb", "内存池已用数据区", "MB", "DB");
+        info("db.memory.pool_total_mb", "内存池总大小", "MB", "DB");
+        info("db.memory.pool_used_percent", "内存池数据区占用率", "%", "DB");
+        info("db.redo.total_mb", "重做日志总空间", "MB", "DB");
+        info("db.redo.used_mb", "重做日志已用空间", "MB", "DB");
+        info("db.redo.free_mb", "重做日志可用空间", "MB", "DB");
+        info("db.redo.usage_percent", "重做日志使用率", "%", "DB");
+        info("db.trx.active_count", "活跃事务数", "count", "DB");
+        info("db.trx.deadlock_count", "死锁累计次数", "count", "DB");
     }
 
     private static void info(String metric, String label, String unit, String targetType) {

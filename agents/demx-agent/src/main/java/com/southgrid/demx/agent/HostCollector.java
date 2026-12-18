@@ -40,6 +40,10 @@ public class HostCollector {
         long netTxBytes;
         long diskReadSectors;
         long diskWriteSectors;
+        long diskReadIos;
+        long diskWriteIos;
+        long diskReadWaitMs;
+        long diskWriteWaitMs;
         long memTotalKb;
         long memAvailableKb;
         long swapTotalKb;
@@ -125,6 +129,35 @@ public class HostCollector {
 
         // 7. 运行时长
         out.add(AgentSample.ok(fam, "HOST", hostId, "host.uptime_seconds", round2(Math.max(0.0, b.uptimeSec)), "s"));
+
+        // 8. 磁盘读写平均等待（ms/op）：/proc/diskstats 11/12 列（read/write time spent ms 累计）。
+        // 官方 DEM 该列显示为等待（非利用率/占用率）。分母为各自 I/O 完成次数增量（field 4/8）；
+        // 平均每次 I/O 等待 = Δ等待毫秒 / ΔI/O 次数；计数器回退（整盘消失/重排）→ NO_DATA；Δ次数<=0 → NO_DATA。
+        // 口径详见 docs/metrics/w1-metric-spec.md（DM/内核 facts 实测记录在验收证据）。
+        if (b.diskReadWaitMs < a.diskReadWaitMs || b.diskWriteWaitMs < a.diskWriteWaitMs
+            || b.diskReadIos < a.diskReadIos || b.diskWriteIos < a.diskWriteIos) {
+            String reason = "磁盘计数器回退，跳过本次平均等待";
+            out.add(AgentSample.noData(fam, "HOST", hostId, "host.disk.read_wait_ms_per_op", "ms/op", reason));
+            out.add(AgentSample.noData(fam, "HOST", hostId, "host.disk.write_wait_ms_per_op", "ms/op", reason));
+        } else {
+            long dReadIos = b.diskReadIos - a.diskReadIos;
+            long dWriteIos = b.diskWriteIos - a.diskWriteIos;
+            if (dReadIos <= 0) {
+                // 无 I/O 完成时平均值是 0/0：不能用 0 冒充“无等待”；无 I/O 请求（合并计数也为 0）→ NO_DATA。
+                out.add(AgentSample.noData(fam, "HOST", hostId, "host.disk.read_wait_ms_per_op", "ms/op",
+                    "采样区间内无读 I/O 完成，无法计算平均读等待（不写 0）"));
+            } else {
+                out.add(AgentSample.ok(fam, "HOST", hostId, "host.disk.read_wait_ms_per_op",
+                    round2((b.diskReadWaitMs - a.diskReadWaitMs) / (double) dReadIos), "ms/op"));
+            }
+            if (dWriteIos <= 0) {
+                out.add(AgentSample.noData(fam, "HOST", hostId, "host.disk.write_wait_ms_per_op", "ms/op",
+                    "采样区间内无写 I/O 完成，无法计算平均写等待"));
+            } else {
+                out.add(AgentSample.ok(fam, "HOST", hostId, "host.disk.write_wait_ms_per_op",
+                    round2((b.diskWriteWaitMs - a.diskWriteWaitMs) / (double) dWriteIos), "ms/op"));
+            }
+        }
         return out;
     }
 
@@ -223,7 +256,7 @@ public class HostCollector {
         // /proc/diskstats（整盘合计，排除分区/loop/内存盘）
         for (String line : read("diskstats").split("\\R")) {
             String[] f = line.trim().split("\\s+");
-            if (f.length < 10) {
+            if (f.length < 13) {
                 continue;
             }
             String name = f[2];
@@ -233,6 +266,11 @@ public class HostCollector {
             try {
                 s.diskReadSectors += Long.parseLong(f[5]);
                 s.diskWriteSectors += Long.parseLong(f[9]);
+                s.diskReadIos += Long.parseLong(f[3]);
+                s.diskWriteIos += Long.parseLong(f[7]);
+                // 0-based：f[6]=ms read（第7列）、f[10]=ms write（第11列）
+                s.diskReadWaitMs += Long.parseLong(f[6]);
+                s.diskWriteWaitMs += Long.parseLong(f[10]);
             } catch (NumberFormatException ignored) {
                 // 跳过异常行
             }

@@ -1,4 +1,4 @@
-// 与平台 API 响应对应的最小类型（阶段二）。
+// 与平台 API 响应对应的最小类型（W1）。
 export interface Sample {
   value: number | null;
   valueText?: string | null;
@@ -34,6 +34,16 @@ export interface Host {
   latest: LatestMap;
   activeAlerts: number;
   uptimeSeconds?: number | null;
+  // W1：主机分组（不同后端版本可能给其中一种/多种，页面统一归一化）
+  groups?: HostGroupRef[] | string[] | null;
+  groupIds?: number[] | null;
+  groupNames?: (string | null)[] | null;
+  protocolVersion?: string | null;
+}
+
+export interface HostGroupRef {
+  id?: number;
+  name: string;
 }
 
 export interface DbInstance {
@@ -77,6 +87,7 @@ export interface AgentNode {
   diskTotalMb?: number;
   version?: string;
   capabilities?: string[];
+  protocolVersion?: string | null;
   status: string;
   lastHeartbeatAt?: string | null;
   heartbeatAgeSec?: number | null;
@@ -138,7 +149,8 @@ export interface DashboardData {
   databases: { total: number; normal: number; warning: number; stopped: number; disabled: number; unknown: number };
   alerts: { activeTotal: number; bySeverity: Record<string, number>; hostActive: number; dbActive: number };
   recentAlerts: AlertEvent[];
-  recentAlertTotal: number;
+  /** KI-03（W1）：全部 ACTIVE 告警总数，与 alerts.activeTotal 一致；旧字段 recentAlertTotal 已移除。 */
+  activeAlertTotal?: number;
 }
 
 export interface SystemConfigItem {
@@ -181,4 +193,192 @@ export interface DirectTestResult {
   message: string;
   latencyMs?: number;
   mode?: string;
+}
+
+// ============================================================================ W1 身份/授权
+
+export type RoleRef = string | { id?: number; code?: string; name?: string };
+
+/** /api/auth/login、/api/auth/me 的用户字段（契约 §3）。 */
+export interface Me {
+  authenticated: boolean;
+  authEnabled: boolean;
+  username?: string | null;
+  displayName?: string | null;
+  roles?: RoleRef[] | null;
+  /** W1.7：服务端附带角色引用（id/code/name），用户菜单展示自定义角色名用。 */
+  roleRefs?: RoleRef[] | null;
+  permissions?: string[] | null;
+  mustChangePassword?: boolean;
+  superAdmin?: boolean;
+  csrfToken?: string | null;
+}
+
+export interface LoginResult extends Me {
+  csrfToken?: string | null;
+}
+
+export interface ChangePasswordResult {
+  changed: boolean;
+  reloginRequired?: boolean;
+}
+
+export type UserStatus = 'ACTIVE' | 'DISABLED' | 'LOCKED' | string;
+
+export interface UserAccount {
+  id: number;
+  username: string;
+  displayName?: string | null;
+  status: UserStatus;
+  mustChangePassword?: boolean;
+  roleIds?: number[] | null;
+  roles?: RoleRef[] | null;
+  lastLoginAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  failedLoginCount?: number | null;
+  lockedUntil?: string | null;
+}
+
+export interface PermissionInfo {
+  code: string;
+  label: string;
+  group?: string | null;
+}
+
+export type ResourceType = 'HOST' | 'DB' | 'RESOURCE_GROUP' | string;
+
+export interface ResourceGrant {
+  resourceType: ResourceType;
+  resourceId: number;
+}
+
+export interface Role {
+  id: number;
+  code: string;
+  name: string;
+  description?: string | null;
+  builtin?: boolean;
+  permissions?: string[] | null;
+  grants?: ResourceGrant[] | null;
+  userCount?: number | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface ResourceGroupMember {
+  resourceType: ResourceType;
+  resourceId: number;
+}
+
+export interface ResourceGroup {
+  id: number;
+  name: string;
+  description?: string | null;
+  members?: ResourceGroupMember[] | null;
+  hostIds?: number[] | null;
+  dbIds?: number[] | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface AuditLogItem {
+  id: number;
+  eventTime?: string | null;
+  timestamp?: string | null;
+  createdAt?: string | null;
+  actorUserId?: number | null;
+  actorName?: string | null;
+  action?: string | null;
+  result?: string | null;
+  resourceType?: string | null;
+  resourceId?: string | number | null;
+  detailJson?: string | null;
+  detail?: unknown;
+  requestId?: string | null;
+  clientIp?: string | null;
+}
+
+export interface AuditLogPage {
+  items: AuditLogItem[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+export interface PageResult<T> {
+  items: T[];
+  total?: number;
+  page?: number;
+  size?: number;
+}
+
+// ============================================================================ W1 时序汇总查询
+
+export interface MetricPoint {
+  t: string;
+  avg?: number | null;
+  min?: number | null;
+  max?: number | null;
+  last?: number | null;
+  count?: number | null;
+  okCount?: number | null;
+  errorCount?: number | null;
+  noDataCount?: number | null;
+  lastText?: string | null;
+  hasError?: boolean;
+}
+
+export interface MetricQueryResult {
+  resourceType: string;
+  resourceId: number;
+  metric: string;
+  from: string;
+  to: string;
+  requestedStep: string;
+  step: string;
+  points: MetricPoint[];
+  pointCount: number;
+}
+
+export type MetricStep = 'auto' | 'raw' | '5m' | '1h' | '12h';
+
+// ============================================================================ W1 远程命令
+
+export type CommandStatus =
+  | 'PENDING' | 'CLAIMED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'TIMEOUT' | 'CANCELLED' | 'EXPIRED'
+  | string;
+
+export interface AgentCommand {
+  id: number;
+  commandId?: string | null;
+  hostId?: number | null;
+  agentId?: string | null;
+  type: string;
+  params?: unknown;
+  paramsJson?: string | null;
+  status: CommandStatus;
+  idempotencyKey?: string | null;
+  createdBy?: string | number | null;
+  createdAt?: string | null;
+  expiresAt?: string | null;
+  claimedAt?: string | null;
+  leaseUntil?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  timeoutSec?: number | null;
+  attempts?: number | null;
+  resultCode?: string | null;
+  resultMessage?: string | null;
+  resultJson?: string | null;
+  result?: unknown;
+  durationMs?: number | null;
+  error?: string | null;
+}
+
+export interface CommandPage {
+  items: AgentCommand[];
+  total: number;
+  page: number;
+  size: number;
 }

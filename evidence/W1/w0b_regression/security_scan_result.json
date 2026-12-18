@@ -1,0 +1,340 @@
+{
+  "title": "W0-B M3 零依赖与安全扫描（API/凭据/交叉鉴权）",
+  "passed": 36,
+  "total": 36,
+  "results": [
+    {
+      "name": "fresh 管理员登录成功",
+      "ok": true,
+      "detail": "{'authenticated': True, 'authEnabled': True, 'userId': 23575, 'username': 'admin', 'displayName': 'admin', 'roles': ['ADMIN'], 'roleRefs': [{'id': 1, 'code': 'ADMIN', 'name': '超级管理员'}], 'permissions': ['host.view', 'host.manage', 'db.view', 'db.manage', 'alert.view', 'alert.manage', 'command.view', 'command.execute', 'audit.view', 'system.config', 'user.manage', 'role.manage', 'group.manage', 'export'], 'superAdmin': True, 'mustChangePassword': False, 'csrfToken': 'YWaoNEu7xanGNNi66kwStGOuI23Q0KaPbW0Ish3GNto'}",
+      "at": "2026-12-19 01:00:19"
+    },
+    {
+      "name": "未登录访问 15 个受保护 /api/** 端点全部 401",
+      "ok": true,
+      "detail": "{'non401': {}}",
+      "at": "2026-12-19 01:00:52"
+    },
+    {
+      "name": "编码/非规范路径（8 条）未登录 GET 全部被拒（400/401/404）且无数据泄露",
+      "ok": true,
+      "detail": "{'bad': {}}",
+      "at": "2026-12-19 01:01:08"
+    },
+    {
+      "name": "编码路径写接口 + 未登录 POST /api/probes 均被拒（非 2xx）",
+      "ok": true,
+      "detail": "{'postEncodedAlertRule': 400, 'putEncodedSystemConfig': 400, 'postProbes': 401}",
+      "at": "2026-12-19 01:01:13"
+    },
+    {
+      "name": "错误口令登录 → 401 BAD_CREDENTIALS",
+      "ok": true,
+      "detail": "{'status': 401}",
+      "at": "2026-12-19 01:01:17"
+    },
+    {
+      "name": "不存在的账号（非 admin）→ 401",
+      "ok": true,
+      "detail": "{'status': 401}",
+      "at": "2026-12-19 01:01:18"
+    },
+    {
+      "name": "未登录 PUT 写操作 → 401（不能改配置）",
+      "ok": true,
+      "detail": "{'status': 401}",
+      "at": "2026-12-19 01:01:21"
+    },
+    {
+      "name": "伪造 DEMX_SESSION Cookie → 401",
+      "ok": true,
+      "detail": "{'status': 401}",
+      "at": "2026-12-19 01:01:22"
+    },
+    {
+      "name": "GET /api/system-config：service_key configValue/defaultValue 均为 ******、masked=true",
+      "ok": true,
+      "detail": "{'configKey': 'service_key', 'configValue': '******', 'masked': True, 'defaultValue': '******', 'description': '远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）', 'group': '8.其他功能', 'editable': True, 'updatedAt': '2026-12-18T20:29:40.562129+08:00'}",
+      "at": "2026-12-19 01:01:24"
+    },
+    {
+      "name": "PUT service_key：200，响应 {configKey,masked:true,saved:true,updatedAt}，不含 configValue/新值",
+      "ok": true,
+      "detail": "{'configKey': 'service_key', 'masked': True, 'saved': True, 'updatedAt': '2026-12-19T01:01:25.933216231+08:00'}",
+      "at": "2026-12-19 01:01:26"
+    },
+    {
+      "name": "PUT 后 GET：service_key 仍为 ******，响应不含新值",
+      "ok": true,
+      "detail": "******",
+      "at": "2026-12-19 01:01:28"
+    },
+    {
+      "name": "SQL：service_key MASKED=1 且库内为 enc:v2:（AAD 绑定）密文（长度≠明文长度 32，只查长度/前缀不查值）",
+      "ok": true,
+      "detail": "[\"行号       'MASKED='||MASKED||'LEN='||LENGTH(CONFIG_VALUE)||'ENC='||CASEWHENCONFIG_VALUELIKE'enc:v2:%'THEN1ELSE0END\", '1          MASKED=1 LEN=87 ENC=1']",
+      "at": "2026-12-19 01:01:40"
+    },
+    {
+      "name": "SQL：DB_CREDENTIAL/AGENT_NODE/PROBE_TASK 的密文全部为 enc:p1: 用途 AAD 格式（总数=前缀数，至少各 1 行）",
+      "ok": true,
+      "detail": "{'DB_CRED': {'total': 1, 'p1': 1}, 'AGENT_KEY': {'total': 1, 'p1': 1}, 'PROBE_PW': {'total': 4, 'p1': 4}}",
+      "at": "2026-12-19 01:01:51"
+    },
+    {
+      "name": "旋转后 fresh 平台 server.log/server.out（取回本地内存扫描，远端命令不含密钥）：新 service_key 值命中 0 且日志非空",
+      "ok": true,
+      "detail": "{'logBytesScanned': 470410, 'hits': 0}",
+      "at": "2026-12-19 01:02:04"
+    },
+    {
+      "name": "直连测试：用已保存凭据时修改 host/port/username/connectParams 均 400 STORED_CREDENTIAL_BOUND（4/4）",
+      "ok": true,
+      "detail": "{'changed_host': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_port': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_username': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_connectParams': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}}",
+      "at": "2026-12-19 01:02:12"
+    },
+    {
+      "name": "直连测试：connectParams 非白名单（logDir）→ 400 INVALID_CONNECT_PARAMS（不发起连接）",
+      "ok": true,
+      "detail": "{'status': 400, 'code': 'INVALID_CONNECT_PARAMS'}",
+      "at": "2026-12-19 01:02:13"
+    },
+    {
+      "name": "直连测试：同目标同参数复用已保存凭据仍连接成功（不破坏原功能）",
+      "ok": true,
+      "detail": "{'status': 200, 'success': True}",
+      "at": "2026-12-19 01:02:16"
+    },
+    {
+      "name": "PUT /api/db-instances/{id}：不带新 password 修改 host/port/username/connectParams 均 400 STORED_CREDENTIAL_BOUND（4/4）",
+      "ok": true,
+      "detail": "{'changed_port': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_host': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_username': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_connectParams': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}}",
+      "at": "2026-12-19 01:02:26"
+    },
+    {
+      "name": "PUT 被拒后 DB_INSTANCE 连接目标未被改写（host/port 不变）",
+      "ok": true,
+      "detail": "{'host': '192.168.17.129', 'port': 5238}",
+      "at": "2026-12-19 01:02:30"
+    },
+    {
+      "name": "PUT 仅改回同名/同描述（不改目标、不带 password）仍 200（不误伤正常编辑）",
+      "ok": true,
+      "detail": "{'status': 200}",
+      "at": "2026-12-19 01:02:33"
+    },
+    {
+      "name": "PUT DB 实例：host 含 ?logDir 元字符（即使带本次口令）→ 400 INVALID_HOST",
+      "ok": true,
+      "detail": "{'status': 400, 'code': 'INVALID_HOST'}",
+      "at": "2026-12-19 01:02:35"
+    },
+    {
+      "name": "直连测试：host 含 ?logDir 元字符（显式口令）→ 400 INVALID_HOST（不发起连接）",
+      "ok": true,
+      "detail": "{'status': 400, 'code': 'INVALID_HOST'}",
+      "at": "2026-12-19 01:02:38"
+    },
+    {
+      "name": "ad-hoc 代理测试：host 含元字符 → 400 INVALID_HOST",
+      "ok": true,
+      "detail": "{'status': 400, 'code': 'INVALID_HOST'}",
+      "at": "2026-12-19 01:02:40"
+    },
+    {
+      "name": "connectParams 拼写统一为 loginEncrypt：旧拼写 logindencrypt 被拒 400 INVALID_CONNECT_PARAMS",
+      "ok": true,
+      "detail": "{'status': 400, 'code': 'INVALID_CONNECT_PARAMS'}",
+      "at": "2026-12-19 01:02:42"
+    },
+    {
+      "name": "connectParams 范围：connectTimeout=0 被拒 400 INVALID_CONNECT_PARAMS",
+      "ok": true,
+      "detail": "{'status': 400, 'code': 'INVALID_CONNECT_PARAMS'}",
+      "at": "2026-12-19 01:02:44"
+    },
+    {
+      "name": "connectParams：loginEncrypt=1&connectTimeout=3000&socketTimeout=3000 通过白名单校验（不再 400 INVALID_CONNECT_PARAMS）",
+      "ok": true,
+      "detail": "{'status': 200, 'success': False, 'message': '连接失败：用户名或密码错误'}",
+      "at": "2026-12-19 01:02:48"
+    },
+    {
+      "name": "主机配置网络：改 innerIp 而该主机下仍有 DB 实例 → 409 HOST_IN_USE_BY_DB（不再静默改 DB 连接目标）",
+      "ok": true,
+      "detail": "{'status': 409, 'code': 'HOST_IN_USE_BY_DB'}",
+      "at": "2026-12-19 01:02:50"
+    },
+    {
+      "name": "被拒后 HOST.innerIp 与 DB 实例 host 均未改变",
+      "ok": true,
+      "detail": "{'hostInnerIp': '192.168.17.129', 'dbHost': '192.168.17.129'}",
+      "at": "2026-12-19 01:02:55"
+    },
+    {
+      "name": "7 个 API 响应字段级扫描：无明文 password/passwordEnc/passwordCipher/agentKeyEnc/agentKeyHash/masterKey/enrollKey",
+      "ok": true,
+      "detail": "{'sensitiveKeys': [], 'keysScanned': 130}",
+      "at": "2026-12-19 01:03:16"
+    },
+    {
+      "name": "Agent 列表只返回 agentKeyMasked（形如 xxxx****xxxx）",
+      "ok": true,
+      "detail": "dd4c****d0f9",
+      "at": "2026-12-19 01:03:18"
+    },
+    {
+      "name": "数据库实例只返回 username/hasPassword=true，无 password 字段",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 01:03:21"
+    },
+    {
+      "name": "交叉鉴权：fresh 自己的 agentId+key → 18081 200；同一身份到 main(18080) → 401",
+      "ok": true,
+      "detail": "{'fresh_own_key_on_fresh': 200, 'fresh_key_on_main': 401, 'main_id_main_key_on_fresh': 401, 'main_own_key_on_main': 200}",
+      "at": "2026-12-19 01:03:31"
+    },
+    {
+      "name": "交叉鉴权：main 的 agentId+key → main 200；到 fresh(18081) → 401（实例间密钥互不通用）",
+      "ok": true,
+      "detail": "{'fresh_own_key_on_fresh': 200, 'fresh_key_on_main': 401, 'main_id_main_key_on_fresh': 401, 'main_own_key_on_main': 200}",
+      "at": "2026-12-19 01:03:31"
+    },
+    {
+      "name": "两个实例的 Agent key 前缀不同（masks_differ=True 已断言，不再只打印）",
+      "ok": true,
+      "detail": "{'masks_differ': 'True'}",
+      "at": "2026-12-19 01:03:31"
+    },
+    {
+      "name": "本地仓库/证据/文档扫描（4 个真实口令模式 × 482 个文件）：命中 0",
+      "ok": true,
+      "detail": "{'hits': 'NONE', 'filesScanned': 482}",
+      "at": "2026-12-19 01:03:31"
+    },
+    {
+      "name": "同步盘工作区无 SSH 私钥文件、无旧 ntfy 主题字面量（排除 .git/node_modules/target/dist/git-backup）",
+      "ok": true,
+      "detail": "{'privateKeyHits': [], 'topicLiteralHits': []}",
+      "at": "2026-12-19 01:03:32"
+    }
+  ],
+  "evidence": {
+    "encodedPathBypass": {
+      "/%61pi/hosts": {
+        "status": 400,
+        "leakedBody": false
+      },
+      "/%2561pi/hosts": {
+        "status": 400,
+        "leakedBody": false
+      },
+      "/api%2fhosts": {
+        "status": 400,
+        "leakedBody": false
+      },
+      "/api//hosts": {
+        "status": 400,
+        "leakedBody": false
+      },
+      "/api/./hosts": {
+        "status": 400,
+        "leakedBody": false
+      },
+      "/api/hosts;x=1": {
+        "status": 400,
+        "leakedBody": false
+      },
+      "/%61pi/db-instances": {
+        "status": 400,
+        "leakedBody": false
+      },
+      "/%61pi/system-config": {
+        "status": 400,
+        "leakedBody": false
+      }
+    },
+    "bypassWrites": {
+      "postEncodedAlertRule": 400,
+      "putEncodedSystemConfig": 400,
+      "postProbes": 401
+    },
+    "serviceKeyAtRest": [
+      "行号       'MASKED='||MASKED||'LEN='||LENGTH(CONFIG_VALUE)||'ENC='||CASEWHENCONFIG_VALUELIKE'enc:v2:%'THEN1ELSE0END",
+      "1          MASKED=1 LEN=87 ENC=1"
+    ],
+    "purposeCiphertexts": {
+      "DB_CRED": {
+        "total": 1,
+        "p1": 1
+      },
+      "AGENT_KEY": {
+        "total": 1,
+        "p1": 1
+      },
+      "PROBE_PW": {
+        "total": 4,
+        "p1": 4
+      }
+    },
+    "serviceKeyLogScan": {
+      "logBytesScanned": 470410,
+      "hits": 0,
+      "method": "ssh cat logs -> local in-memory substring check"
+    },
+    "storedCredentialBinding": {
+      "changed_host": {
+        "status": 400,
+        "code": "STORED_CREDENTIAL_BOUND"
+      },
+      "changed_port": {
+        "status": 400,
+        "code": "STORED_CREDENTIAL_BOUND"
+      },
+      "changed_username": {
+        "status": 400,
+        "code": "STORED_CREDENTIAL_BOUND"
+      },
+      "changed_connectParams": {
+        "status": 400,
+        "code": "STORED_CREDENTIAL_BOUND"
+      }
+    },
+    "putCredentialBinding": {
+      "changed_port": {
+        "status": 400,
+        "code": "STORED_CREDENTIAL_BOUND"
+      },
+      "changed_host": {
+        "status": 400,
+        "code": "STORED_CREDENTIAL_BOUND"
+      },
+      "changed_username": {
+        "status": 400,
+        "code": "STORED_CREDENTIAL_BOUND"
+      },
+      "changed_connectParams": {
+        "status": 400,
+        "code": "STORED_CREDENTIAL_BOUND"
+      }
+    },
+    "crossAuth": {
+      "fresh_own_key_on_fresh": 200,
+      "fresh_key_on_main": 401,
+      "main_id_main_key_on_fresh": 401,
+      "main_own_key_on_main": 200
+    },
+    "localSecretScan": {
+      "patterns": 4,
+      "filesScanned": 482,
+      "hits": "NONE"
+    },
+    "workspaceHygiene": {
+      "privateKeyHits": [],
+      "topicLiteralHits": []
+    },
+    "note": "端口/官方进程/Agent 监听/权限/jar 内容/SBOM/VM 侧明文扫描见 evidence/M3/scan_vm.txt 与 SBOM 清单"
+  },
+  "savedAt": "2026-12-19 01:03:32"
+}

@@ -11,15 +11,21 @@ import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** 告警规则 / 事件 / 连续命中状态（V001 + V002）。 */
+/**
+ * 告警规则 / 事件 / 连续命中状态（V001 + V002 + V007）。
+ *
+ * <p>W1.5：规则逻辑删除（DELETED_AT）并带 RULE_VERSION；规则写与评估使用数据库行锁
+ * （lockEnabledRules / lockRule 的 SELECT ... FOR UPDATE）串行化；事件固化规则快照。
+ */
 @Repository
 public class AlertStore {
     private static final String RULE_COLS =
         "ID, NAME, TARGET_TYPE, METRIC, COMPARE_OP, THRESHOLD_VALUE, CONSECUTIVE_TIMES, DURATION_SEC, SEVERITY, "
-            + "ENABLED, DESCRIPTION, CREATED_AT, UPDATED_AT";
+            + "ENABLED, DESCRIPTION, CREATED_AT, UPDATED_AT, DELETED_AT, RULE_VERSION";
     private static final String EVENT_COLS =
         "ID, RULE_ID, RESOURCE_TYPE, RESOURCE_ID, STATUS, STARTED_AT, RESOLVED_AT, TRIGGER_VALUE, LAST_VALUE, "
-            + "CONSECUTIVE_COUNT, LAST_EVALUATED_AT, MESSAGE, CREATED_AT, UPDATED_AT";
+            + "CONSECUTIVE_COUNT, LAST_EVALUATED_AT, MESSAGE, CREATED_AT, UPDATED_AT, RULE_NAME, TARGET_TYPE, "
+            + "METRIC, COMPARE_OP, THRESHOLD_VALUE, SEVERITY, DURATION_SEC, CONSECUTIVE_TIMES";
     private static final String STATE_COLS =
         "ID, RULE_ID, RESOURCE_TYPE, RESOURCE_ID, CONSECUTIVE_COUNT, FIRST_HIT_AT, LAST_EVALUATED_AT, LAST_VALUE, "
             + "UPDATED_AT";
@@ -46,7 +52,8 @@ public class AlertStore {
             rs.getLong("ID"), rs.getString("NAME"), rs.getString("TARGET_TYPE"), rs.getString("METRIC"),
             rs.getString("COMPARE_OP"), rs.getDouble("THRESHOLD_VALUE"), rs.getInt("CONSECUTIVE_TIMES"),
             rs.getInt("DURATION_SEC"), rs.getString("SEVERITY"), Rows.bool(rs, "ENABLED"),
-            rs.getString("DESCRIPTION"), Rows.ldt(rs, "CREATED_AT"), Rows.ldt(rs, "UPDATED_AT"));
+            rs.getString("DESCRIPTION"), Rows.ldt(rs, "CREATED_AT"), Rows.ldt(rs, "UPDATED_AT"),
+            Rows.ldt(rs, "DELETED_AT"), rs.getInt("RULE_VERSION"));
     }
 
     public static AlertEvent mapEvent(ResultSet rs, int rowNum) throws SQLException {
@@ -55,7 +62,9 @@ public class AlertStore {
             rs.getString("STATUS"), Rows.ldt(rs, "STARTED_AT"), Rows.ldt(rs, "RESOLVED_AT"),
             Rows.doubleObj(rs, "TRIGGER_VALUE"), Rows.doubleObj(rs, "LAST_VALUE"), rs.getInt("CONSECUTIVE_COUNT"),
             Rows.ldt(rs, "LAST_EVALUATED_AT"), rs.getString("MESSAGE"), Rows.ldt(rs, "CREATED_AT"),
-            Rows.ldt(rs, "UPDATED_AT"));
+            Rows.ldt(rs, "UPDATED_AT"), rs.getString("RULE_NAME"), rs.getString("TARGET_TYPE"),
+            rs.getString("METRIC"), rs.getString("COMPARE_OP"), Rows.doubleObj(rs, "THRESHOLD_VALUE"),
+            rs.getString("SEVERITY"), Rows.intObj(rs, "DURATION_SEC"), Rows.intObj(rs, "CONSECUTIVE_TIMES"));
     }
 
     public static AlertState mapState(ResultSet rs, int rowNum) throws SQLException {
@@ -68,37 +77,74 @@ public class AlertStore {
     // ------------------------------------------------------------------ rules
 
     public List<AlertRule> listRules() {
-        return jdbc.query("SELECT " + RULE_COLS + " FROM ALERT_RULE ORDER BY ID", AlertStore::mapRule);
+        return jdbc.query("SELECT " + RULE_COLS + " FROM ALERT_RULE WHERE DELETED_AT IS NULL ORDER BY ID",
+            AlertStore::mapRule);
     }
 
     public AlertRule findRule(long id) {
-        List<AlertRule> list = jdbc.query("SELECT " + RULE_COLS + " FROM ALERT_RULE WHERE ID=?", AlertStore::mapRule, id);
+        List<AlertRule> list = jdbc.query("SELECT " + RULE_COLS
+            + " FROM ALERT_RULE WHERE ID=? AND DELETED_AT IS NULL", AlertStore::mapRule, id);
         return list.isEmpty() ? null : list.get(0);
     }
 
     public List<AlertRule> findEnabledRules(String targetType, String metric) {
-        return jdbc.query("SELECT " + RULE_COLS + " FROM ALERT_RULE WHERE ENABLED=1 AND TARGET_TYPE=? AND METRIC=? "
-            + "ORDER BY ID", AlertStore::mapRule, targetType, metric);
+        return jdbc.query("SELECT " + RULE_COLS + " FROM ALERT_RULE WHERE ENABLED=1 AND DELETED_AT IS NULL "
+            + "AND TARGET_TYPE=? AND METRIC=? ORDER BY ID", AlertStore::mapRule, targetType, metric);
+    }
+
+    /**
+     * W1.5：在当前事务内对匹配的启用规则行加数据库行锁并读取最新已提交版本。
+     * 与 lockRule/updateRule/softDeleteRule 的同一行锁互斥：规则写与评估无法交错读取半套规则。
+     */
+    public List<AlertRule> lockEnabledRules(String targetType, String metric) {
+        return jdbc.query("SELECT " + RULE_COLS + " FROM ALERT_RULE WHERE ENABLED=1 AND DELETED_AT IS NULL "
+            + "AND TARGET_TYPE=? AND METRIC=? ORDER BY ID FOR UPDATE", AlertStore::mapRule, targetType, metric);
+    }
+
+    /** 在当前事务内对未删除规则加行锁；不存在/已删除返回 null。 */
+    public AlertRule lockRule(long id) {
+        List<AlertRule> list = jdbc.query("SELECT " + RULE_COLS
+            + " FROM ALERT_RULE WHERE ID=? AND DELETED_AT IS NULL FOR UPDATE", AlertStore::mapRule, id);
+        return list.isEmpty() ? null : list.get(0);
     }
 
     public void insertRule(AlertRule r) {
         jdbc.update("INSERT INTO ALERT_RULE (ID, NAME, TARGET_TYPE, METRIC, COMPARE_OP, THRESHOLD_VALUE, "
-                + "CONSECUTIVE_TIMES, DURATION_SEC, SEVERITY, ENABLED, DESCRIPTION, CREATED_AT, UPDATED_AT) "
-                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                + "CONSECUTIVE_TIMES, DURATION_SEC, SEVERITY, ENABLED, DESCRIPTION, CREATED_AT, UPDATED_AT, "
+                + "RULE_VERSION) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             r.id(), r.name(), r.targetType(), r.metric(), r.compareOp(), r.thresholdValue(), r.consecutiveTimes(),
             r.durationSec(), r.severity(), r.enabled() ? 1 : 0, r.description(), Rows.ts(r.createdAt()),
-            Rows.ts(r.updatedAt()));
+            Rows.ts(r.updatedAt()), r.version());
     }
 
-    public void updateRule(AlertRule r) {
-        jdbc.update("UPDATE ALERT_RULE SET NAME=?, TARGET_TYPE=?, METRIC=?, COMPARE_OP=?, THRESHOLD_VALUE=?, "
-                + "CONSECUTIVE_TIMES=?, DURATION_SEC=?, SEVERITY=?, ENABLED=?, DESCRIPTION=?, UPDATED_AT=? WHERE ID=?",
+    /** 更新未删除规则并原子递增版本；返回值 0 表示规则已被删除/不存在。 */
+    public int updateRule(AlertRule r) {
+        return jdbc.update("UPDATE ALERT_RULE SET NAME=?, TARGET_TYPE=?, METRIC=?, COMPARE_OP=?, THRESHOLD_VALUE=?, "
+                + "CONSECUTIVE_TIMES=?, DURATION_SEC=?, SEVERITY=?, ENABLED=?, DESCRIPTION=?, UPDATED_AT=?, "
+                + "RULE_VERSION=COALESCE(RULE_VERSION,0)+1 WHERE ID=? AND DELETED_AT IS NULL",
             r.name(), r.targetType(), r.metric(), r.compareOp(), r.thresholdValue(), r.consecutiveTimes(),
             r.durationSec(), r.severity(), r.enabled() ? 1 : 0, r.description(), Rows.ts(r.updatedAt()), r.id());
     }
 
+    /** 兼容旧调用：物理删除（W1 引擎已改用 archiveRule + softDeleteRule；保留用于测试替身）。 */
     public void deleteRule(long id) {
         jdbc.update("DELETE FROM ALERT_RULE WHERE ID=?", id);
+    }
+
+    /** W1.5：把规则完整定义归档，供历史审计/追溯。 */
+    public void archiveRule(AlertRule r, LocalDateTime now) {
+        jdbc.update("INSERT INTO ALERT_RULE_ARCHIVE (ID, NAME, TARGET_TYPE, METRIC, COMPARE_OP, THRESHOLD_VALUE, "
+                + "CONSECUTIVE_TIMES, DURATION_SEC, SEVERITY, ENABLED, DESCRIPTION, CREATED_AT, UPDATED_AT, "
+                + "RULE_VERSION, DELETED_AT, ARCHIVED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            r.id(), r.name(), r.targetType(), r.metric(), r.compareOp(), r.thresholdValue(), r.consecutiveTimes(),
+            r.durationSec(), r.severity(), r.enabled() ? 1 : 0, r.description(), Rows.ts(r.createdAt()),
+            Rows.ts(r.updatedAt()), r.version(), Rows.ts(now), Rows.ts(now));
+    }
+
+    /** W1.5：逻辑删除未删除规则并递增版本；历史事件保留快照。 */
+    public int softDeleteRule(long id, LocalDateTime now) {
+        return jdbc.update("UPDATE ALERT_RULE SET DELETED_AT=?, ENABLED=0, UPDATED_AT=?, "
+            + "RULE_VERSION=COALESCE(RULE_VERSION,0)+1 WHERE ID=? AND DELETED_AT IS NULL", Rows.ts(now), Rows.ts(now), id);
     }
 
     public void deleteStatesForRule(long ruleId) {
@@ -150,12 +196,16 @@ public class AlertStore {
     public void insertEvent(AlertEvent e) {
         jdbc.update("INSERT INTO ALERT_EVENT (ID, RULE_ID, RESOURCE_TYPE, RESOURCE_ID, STATUS, STARTED_AT, "
                 + "RESOLVED_AT, TRIGGER_VALUE, LAST_VALUE, CONSECUTIVE_COUNT, LAST_EVALUATED_AT, MESSAGE, "
-                + "CREATED_AT, UPDATED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                + "CREATED_AT, UPDATED_AT, RULE_NAME, TARGET_TYPE, METRIC, COMPARE_OP, THRESHOLD_VALUE, SEVERITY, "
+                + "DURATION_SEC, CONSECUTIVE_TIMES) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             e.id(), e.ruleId(), e.resourceType(), e.resourceId(), e.status(), Rows.ts(e.startedAt()),
             Rows.ts(e.resolvedAt()), e.triggerValue(), e.lastValue(), e.consecutiveCount(),
-            Rows.ts(e.lastEvaluatedAt()), e.message(), Rows.ts(e.createdAt()), Rows.ts(e.updatedAt()));
+            Rows.ts(e.lastEvaluatedAt()), e.message(), Rows.ts(e.createdAt()), Rows.ts(e.updatedAt()),
+            e.ruleName(), e.targetType(), e.metric(), e.compareOp(), e.thresholdValue(), e.severity(),
+            e.durationSec(), e.consecutiveTimes());
     }
 
+    /** 只更新事件运行态；规则快照列创建后不再修改。 */
     public void updateEvent(AlertEvent e) {
         jdbc.update("UPDATE ALERT_EVENT SET STATUS=?, RESOLVED_AT=?, TRIGGER_VALUE=?, LAST_VALUE=?, "
                 + "CONSECUTIVE_COUNT=?, LAST_EVALUATED_AT=?, MESSAGE=?, UPDATED_AT=? WHERE ID=?",

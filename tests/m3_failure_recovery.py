@@ -79,10 +79,19 @@ def main():
     rec.check("fresh 平台 stop → start（health UP，RESTART_DONE_PLATFORM）", rc == 0 and "RESTART_DONE_PLATFORM" in out and '"status":"UP"' in out,
               [l for l in out.splitlines() if "DEMX platform" in l or '"status"' in l][-3:])
     t_restart = time.time()
-    # 旧会话失效：旧 cookie 请求 /api/hosts 应 401
+    # W1 语义更新（2026-12-18，W1 Gate #2）：会话从 W0-B 的 JVM 内存态升级为 USER_SESSION 持久会话。
+    # 原断言“平台重启后旧会话失效→401”与 W1 要求“平台重启后会话可恢复（未过期）”相反，故更新为等价的
+    # 更强断言：重启后旧 Cookie 仍有效（200）；随后 logout 必须立即撤销该会话（401）；再重新登录成功。
+    # 对应 W1 用例见 tests/w1_auth_rbac.py 的“重启后未过期的 DB 会话仍有效/logout 立即失效”。
     s_old, r_old = api.get("/api/hosts")
-    rec.check("平台重启后旧会话失效（旧 Cookie 访问 /api/hosts → 401 UNAUTHENTICATED），需重新登录",
-              s_old == 401 and isinstance(r_old, dict) and r_old.get("code") == "UNAUTHENTICATED", {"status": s_old, "code": r_old.get("code") if isinstance(r_old, dict) else r_old})
+    rec.check("W1 语义：平台重启后未过期的持久会话仍有效（旧 Cookie 访问 /api/hosts → 200，会话从 DB 恢复）",
+              s_old == 200 and isinstance(r_old, dict) and "items" in r_old, {"status": s_old, "items": len(r_old.get("items") or []) if isinstance(r_old, dict) else None})
+    old_api_save = api
+    s_lo, r_lo = api.post("/api/auth/logout", {})
+    s_after_logout, _ = old_api_save.get("/api/hosts")
+    rec.check("W1 语义：重启恢复的会话 logout 后立即失效（旧 Cookie → 401 UNAUTHENTICATED）",
+              s_lo == 200 and s_after_logout == 401, {"logout": s_lo, "after": s_after_logout})
+    globals()["api"] = Api()
     ok, r = login_fresh()
     rec.check("重启后重新登录成功", ok, r)
     after, raw = sql_probe()
@@ -91,8 +100,9 @@ def main():
               int(after["SAMPLES"]) >= int(before["SAMPLES"]) and int(after["BATCHES"]) >= int(before["BATCHES"])
               and after["AGENTS"] == "1" and after["DBS"] == "1" and int(after["CV"]) >= int(before["CV"]), {"before": before, "after": after})
     s, dbs = api.get("/api/db-instances")
-    rec.check("重启后配置仍在：EXAMDB 实例、默认频率 60/60/600/60、hasPassword=true（凭据未丢）",
-              any(d.get("name") == "EXAMDB" and d.get("frequencies") == {"gather_db_info_freq": 60, "gather_db_stat_freq": 60, "gather_db_tablespace_freq": 600, "gather_db_arch_freq": 60} and d.get("hasPassword") is True for d in dbs.get("items") or []),
+    # W1.4 语义更新：默认频率集合新增 3 个 W1 新族键（默认 60）；旧 4 键保持 60/60/600/60，凭据仍在。
+    rec.check("重启后配置仍在：EXAMDB 实例、默认频率 旧4键60/60/600/60 + W1新3键60、hasPassword=true（凭据未丢）",
+              any(d.get("name") == "EXAMDB" and all(d.get("frequencies", {}).get(k) == v for k, v in {"gather_db_info_freq": 60, "gather_db_stat_freq": 60, "gather_db_tablespace_freq": 600, "gather_db_arch_freq": 60, "gather_db_memory_freq": 60, "gather_db_redo_freq": 60, "gather_db_trx_freq": 60}.items()) and d.get("hasPassword") is True for d in dbs.get("items") or []),
               [d.get("name") for d in dbs.get("items") or []])
     # 重启后新样本继续出现（collect time > restart）
     import datetime

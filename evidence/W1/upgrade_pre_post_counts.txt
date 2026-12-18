@@ -1,0 +1,19 @@
+# W1 升级前后计数对照（18081 / DEMX_M3）
+
+- 来源：`/home/demxdev/backup/w1-pre/pre_counts.out`、`post_counts.out`（升级前、升级后立即由 disql 查询的实际结果，脚本生成）
+- 升级：W0-B jar → W1 jar；平台启动自动执行 V004–V008 迁移；业务表行数不变；原规则/事件/样本保留
+- 说明：下表顺序与查询顺序一致：HOST、DB_INSTANCE、METRIC_SAMPLE、ALERT_RULE、ALERT_EVENT、AGENT_NODE
+
+| 项目 | 升级前 | 升级后 | 结论 |
+|---|---:|---:|---|
+| HOST | 1 | 1 | 保留 |
+| DB_INSTANCE | 1 | 1 | 保留 |
+| METRIC_SAMPLE | 6843 | 6843 | 保留（无一丢失/未重建） |
+| ALERT_RULE | 1 | 1 | 保留（DELETED_AT 为 NULL，RULE_VERSION 回填 0） |
+| ALERT_EVENT | 1 | 1 | 保留（快照字段由 V007 回填） |
+| AGENT_NODE | 1 | 1 | 保留（Agent key 密文不变；旧 Agent 仍可心跳/上报） |
+| SCHEMA_VERSION | 001–003 | 001–008 | V004–V008 已应用（V004 51 语句、V005 6、V006 9、V007 29、V008 6） |
+
+- 迁移日志（`m3-fresh/opt/logs/server.log`，2026-12-19T00:20:41–00:20:42）：`Applied migration V004__w1_identity_audit.sql ... V008__w1_agent_commands.sql`、`Schema migration check complete: 3 migrations already applied, 5 newly applied`。
+- 升级后首次启动 `IdentityBootstrap` 用原 `DEMX_AUTH_USER/DEMX_AUTH_PASSWORD` 创建 ADMIN 账号（BCrypt、MUST_CHANGE_PASSWORD=1）；管理员首次改密后重登成功，原引导口令失效。随后执行 W0-B 回归 6 套件（151/151）与 JUnit；为复跑 main_flow 的“空库→添加 EXAMDB”用例，回归前按测试夹具流程清空过 18081 业务表（这发生在升级验证与计数记录之后；不影响升级保留结论）。
+- 全量证据见 `migration_evidence.txt`、`instance_evidence.txt`；`evidence/W1/w0b_regression/` 为回归结果。

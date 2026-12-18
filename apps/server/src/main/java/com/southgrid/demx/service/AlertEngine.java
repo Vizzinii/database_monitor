@@ -13,6 +13,7 @@ import com.southgrid.demx.model.MetricCatalog;
 import com.southgrid.demx.store.AgentStore;
 import com.southgrid.demx.store.AlertStore;
 import com.southgrid.demx.store.ConfigStore;
+import java.util.Set;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -27,14 +28,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * W0-B 告警引擎（最小版）：
- *   - 规则 = 对象类型 + 指标 + 比较符 + 阈值 + 持续次数(+持续时间) + 级别；
- *   - 状态机（每个 rule × resource）：OK 样本命中连续计数；首次/未达 N 不产生事件；
+ * 告警引擎（W1.5 加固版）。
+ *
+ * <ul>
+ *   <li>规则 = 对象类型 + 指标 + 比较符 + 阈值 + 持续次数(+持续时间) + 级别；</li>
+ *   <li>状态机（每个 rule × resource）：OK 样本命中连续计数；首次/未达 N 不产生事件；
  *     达到 N（且持续时长满足）创建一条 ACTIVE；活动期间重复命中只更新同一条事件（去重）；
- *     一次未命中 → 自动 RESOLVED 并清零连续计数；
- *   - ERROR / NO_DATA 样本不参与评估：不新增事件、不推进连续计数、不解决已有事件（采集失败不消警，无数据不误报）；
- *   - 连续计数持久化在 ALERT_STATE，事件持久化在 ALERT_EVENT，平台重启后保留；
- *   - evaluate 由上报入库同步调用（同一事务），且方法串行化，保证同一 rule×resource 只有一条 ACTIVE。
+ *     一次未命中 → 自动 RESOLVED 并清零连续计数；</li>
+ *   <li>ERROR / NO_DATA 样本不参与评估：不新增事件、不推进连续计数、不解决已有事件；</li>
+ *   <li>连续计数持久化在 ALERT_STATE，事件持久化在 ALERT_EVENT，平台重启后保留；</li>
+ *   <li><b>W1.5 快照</b>：事件创建时固化规则名称/目标类型/指标/算子/阈值/级别/持续次数；之后规则修改
+ *     或逻辑删除都不回写历史事件。规则删除为逻辑删除（DELETED_AT），并归档到 ALERT_RULE_ARCHIVE；</li>
+ *   <li><b>W1.5 并发</b>：evaluate 由 {@link AgentService#report} 在样本入库事务提交后调用（独立新事务），
+ *     本类不再使用 JVM {@code synchronized}。规则更新/删除与 evaluate 通过数据库行锁
+ *     （ALERT_RULE 行的 {@code SELECT ... FOR UPDATE}）串行化；同一规则的评估更新也在该事务内完成，
+ *     行锁持有到事务提交，保证单实例下不会出现双 ACTIVE 或读到半套规则。多节点分布式锁见 ADR，非 W1 阻断。</li>
+ * </ul>
  */
 @Service
 public class AlertEngine {
@@ -48,19 +57,63 @@ public class AlertEngine {
     private final ConfigStore configs;
     private final TimeService times;
     private final TransactionTemplate tx;
+    /** W1 权限/审计（旧单测构造器为 null：不限制、不写审计）。 */
+    private final PermissionService permissions;
+    private final AuditService audit;
 
     public AlertEngine(AlertStore alerts, AgentStore agents, ConfigStore configs, TimeService times,
                        org.springframework.transaction.PlatformTransactionManager txManager) {
+        this(alerts, agents, configs, times, txManager, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AlertEngine(AlertStore alerts, AgentStore agents, ConfigStore configs, TimeService times,
+                       org.springframework.transaction.PlatformTransactionManager txManager,
+                       PermissionService permissions, AuditService audit) {
         this.alerts = alerts;
         this.agents = agents;
         this.configs = configs;
         this.times = times;
         this.tx = new TransactionTemplate(txManager);
+        this.permissions = permissions;
+        this.audit = audit;
+    }
+
+    /** 当前用户是否有告警查看权限点（用于仪表盘在无 alert.view 时不请求告警事件）。 */
+    public boolean canViewAlerts() {
+        return permissions == null || permissions.has("alert.view");
+    }
+
+    private boolean canViewEvent(AlertEvent e) {
+        if (permissions == null) {
+            return true;
+        }
+        if (!permissions.has("alert.view")) {
+            return false;
+        }
+        if ("HOST".equals(e.resourceType())) {
+            Set<Long> vis = permissions.visibleHostIds();
+            return vis == null || vis.contains(e.resourceId());
+        }
+        if ("DB".equals(e.resourceType())) {
+            Set<Long> vis = permissions.visibleDbIds();
+            return vis == null || vis.contains(e.resourceId());
+        }
+        return false;
+    }
+
+    private void auditSuccess(String action, String resourceType, Object resourceId, Map<String, Object> detail) {
+        if (audit != null) {
+            audit.success(action, resourceType, resourceId, detail);
+        }
     }
 
     // ------------------------------------------------------------------ rules CRUD
 
     public List<Map<String, Object>> listRules() {
+        if (permissions != null) {
+            permissions.require("alert.view");
+        }
         List<Map<String, Object>> out = new ArrayList<>();
         for (AlertRule r : alerts.listRules()) {
             out.add(ruleMap(r));
@@ -69,6 +122,9 @@ public class AlertEngine {
     }
 
     public Map<String, Object> getRule(long id) {
+        if (permissions != null) {
+            permissions.require("alert.view");
+        }
         AlertRule rule = alerts.findRule(id);
         if (rule == null) {
             throw ApiException.notFound("告警规则不存在: " + id);
@@ -89,36 +145,48 @@ public class AlertEngine {
         m.put("severity", r.severity());
         m.put("enabled", r.enabled());
         m.put("description", r.description());
+        m.put("version", r.version());
         m.put("createdAt", times.iso(r.createdAt()));
         m.put("updatedAt", times.iso(r.updatedAt()));
         return m;
     }
 
     public Map<String, Object> createRule(AlertRuleRequest req) {
+        if (permissions != null) {
+            permissions.require("alert.manage");
+        }
         LocalDateTime now = times.now();
         AlertRule rule = validate(req, null, now);
         long id = tx.execute(status -> {
             long newId = alerts.nextId();
             AlertRule saved = new AlertRule(newId, rule.name(), rule.targetType(), rule.metric(), rule.compareOp(),
                 rule.thresholdValue(), rule.consecutiveTimes(), rule.durationSec(), rule.severity(), rule.enabled(),
-                rule.description(), now, now);
+                rule.description(), now, now, null, 1);
             alerts.insertRule(saved);
             return newId;
         });
+        auditSuccess("alert.rule.create", "ALERT_RULE", id, ruleDetail(alerts.findRule(id)));
         return getRule(id);
     }
 
+    /**
+     * 规则更新：先对规则行加数据库行锁再校验/写入/清计数/关闭（若停用）。
+     * 与 evaluate 的 lockEnabledRules 互斥，不会丢失并发写入的计数或读到半套规则。
+     */
     public Map<String, Object> updateRule(long id, AlertRuleRequest req) {
-        AlertRule existing = alerts.findRule(id);
-        if (existing == null) {
-            throw ApiException.notFound("告警规则不存在: " + id);
+        if (permissions != null) {
+            permissions.require("alert.manage");
         }
         LocalDateTime now = times.now();
-        AlertRule rule = validate(req, existing, now);
         tx.executeWithoutResult(status -> {
+            AlertRule existing = alerts.lockRule(id);
+            if (existing == null) {
+                throw ApiException.notFound("告警规则不存在: " + id);
+            }
+            AlertRule rule = validate(req, existing, now);
             AlertRule saved = new AlertRule(id, rule.name(), rule.targetType(), rule.metric(), rule.compareOp(),
                 rule.thresholdValue(), rule.consecutiveTimes(), rule.durationSec(), rule.severity(), rule.enabled(),
-                rule.description(), existing.createdAt(), now);
+                rule.description(), existing.createdAt(), now, null, existing.version() + 1);
             alerts.updateRule(saved);
             // 规则定义已变：清空连续命中状态（旧计数对应旧阈值/持续次数）；已有活动事件继续保留，
             // 由下一次 OK 样本按新阈值决定继续命中（更新同一事件）或恢复（RESOLVED）。
@@ -127,24 +195,48 @@ public class AlertEngine {
                 alerts.resolveActiveEventsForRule(id, now, "规则已停用，活动事件关闭");
             }
         });
+        auditSuccess("alert.rule.update", "ALERT_RULE", id, ruleDetail(alerts.findRule(id)));
         return getRule(id);
     }
 
+    /** 逻辑删除规则：加行锁 → 归档 → 关闭活动事件 → 清计数 → 置 DELETED_AT；历史事件凭快照仍可读。 */
     public Map<String, Object> deleteRule(long id) {
-        AlertRule existing = alerts.findRule(id);
-        if (existing == null) {
-            throw ApiException.notFound("告警规则不存在: " + id);
+        if (permissions != null) {
+            permissions.require("alert.manage");
         }
         LocalDateTime now = times.now();
         tx.executeWithoutResult(status -> {
+            AlertRule existing = alerts.lockRule(id);
+            if (existing == null) {
+                throw ApiException.notFound("告警规则不存在: " + id);
+            }
             alerts.resolveActiveEventsForRule(id, now, "规则已删除，活动事件关闭");
             alerts.deleteStatesForRule(id);
-            alerts.deleteRule(id);
+            alerts.archiveRule(existing, now);
+            alerts.softDeleteRule(id, now);
         });
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("deleted", true);
         resp.put("id", id);
+        auditSuccess("alert.rule.delete", "ALERT_RULE", id, Map.of("softDeleted", true));
         return resp;
+    }
+
+    private static Map<String, Object> ruleDetail(AlertRule r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (r == null) {
+            return m;
+        }
+        m.put("name", r.name());
+        m.put("targetType", r.targetType());
+        m.put("metric", r.metric());
+        m.put("compareOp", r.compareOp());
+        m.put("thresholdValue", r.thresholdValue());
+        m.put("consecutiveTimes", r.consecutiveTimes());
+        m.put("durationSec", r.durationSec());
+        m.put("severity", r.severity());
+        m.put("enabled", r.enabled());
+        return m;
     }
 
     private AlertRule validate(AlertRuleRequest req, AlertRule existing, LocalDateTime now) {
@@ -176,7 +268,7 @@ public class AlertEngine {
         if (family == null) {
             throw ApiException.badRequest("未知指标: " + metric + "（允许的指标见 /api/metric-catalog）");
         }
-        if ("HOST".equals(targetType) != "host.stat".equals(family)) {
+        if ("HOST".equals(targetType) != family.startsWith("host.")) {
             throw ApiException.badRequest("指标 " + metric + " 与 targetType " + targetType + " 不匹配");
         }
         String op = trimToNull(req.compareOp());
@@ -217,17 +309,20 @@ public class AlertEngine {
             throw ApiException.badRequest("description 不能超过 500 字符");
         }
         return new AlertRule(existing == null ? 0 : existing.id(), name, targetType, metric, op, threshold,
-            consecutive, duration, severity, enabled, description, existing == null ? now : existing.createdAt(), now);
+            consecutive, duration, severity, enabled, description, existing == null ? now : existing.createdAt(), now,
+            null, existing == null ? 0 : existing.version());
     }
 
     // ------------------------------------------------------------------ evaluation
 
     /**
      * 针对一次已入库批次中的样本评估所有启用规则。仅 OK 样本参与；ERROR/NO_DATA 完全忽略（状态机不动）。
+     * 整个评估在一个独立事务中执行；对每条样本命中的规则行加 {@code FOR UPDATE} 行锁，
+     * 锁持有到事务提交，从而与规则更新/删除的同一行锁串行化（取代旧的 JVM synchronized）。
      *
-     * @return 参与评估的 OK 样本数
+     * @return 参与评估的 OK 样本数（规则×样本）
      */
-    public synchronized int evaluate(List<SampleInput> samples, LocalDateTime collectedAt) {
+    public int evaluate(List<SampleInput> samples, LocalDateTime collectedAt) {
         if (samples == null || samples.isEmpty()) {
             return 0;
         }
@@ -238,7 +333,7 @@ public class AlertEngine {
                 if (!"OK".equals(s.status())) {
                     continue;
                 }
-                List<AlertRule> rules = alerts.findEnabledRules(s.resourceType(), s.metric());
+                List<AlertRule> rules = alerts.lockEnabledRules(s.resourceType(), s.metric());
                 for (AlertRule rule : rules) {
                     if (s.value() == null) {
                         // 纯文本型 OK 指标（如 db.instance.mode）没有数值，无法与数值阈值比较，跳过
@@ -279,17 +374,19 @@ public class AlertEngine {
                 if (count >= rule.consecutiveTimes() && durationOk) {
                     String msg = buildTriggerMessage(rule, resourceType, resourceId, value, count, elapsed);
                     AlertEvent created = new AlertEvent(alerts.nextId(), rule.id(), resourceType, resourceId, "ACTIVE",
-                        evalAt, null, value, value, count, evalAt, msg, now, now);
+                        evalAt, null, value, value, count, evalAt, msg, now, now).withSnapshots(rule);
                     alerts.insertEvent(created);
                     String subject = resourceLabel(resourceType, resourceId, true);
                     log.info("Alert triggered: ruleId={} rule={} resource={} value={} consecutive={}", rule.id(),
                         rule.name(), subject, value, count);
                 }
             } else {
-                // 重复命中合并到同一条 ACTIVE：不新建事件，只更新最后值/次数/最后评估时间
+                // 重复命中合并到同一条 ACTIVE：不新建事件，只更新最后值/次数/最后评估时间；快照保持不变
                 AlertEvent updated = new AlertEvent(active.id(), active.ruleId(), active.resourceType(),
                     active.resourceId(), "ACTIVE", active.startedAt(), null, active.triggerValue(), value, count,
-                    evalAt, active.message(), active.createdAt(), now);
+                    evalAt, active.message(), active.createdAt(), now, active.ruleName(), active.targetType(),
+                    active.metric(), active.compareOp(), active.thresholdValue(), active.severity(),
+                    active.durationSec(), active.consecutiveTimes());
                 alerts.updateEvent(updated);
             }
         } else {
@@ -306,7 +403,9 @@ public class AlertEngine {
                 msg = msg == null ? note : (msg.length() + note.length() + 1 > 1000 ? msg : msg + "；" + note);
                 AlertEvent resolved = new AlertEvent(active.id(), active.ruleId(), active.resourceType(),
                     active.resourceId(), "RESOLVED", active.startedAt(), evalAt, active.triggerValue(), value, 0,
-                    evalAt, msg, active.createdAt(), now);
+                    evalAt, msg, active.createdAt(), now, active.ruleName(), active.targetType(), active.metric(),
+                    active.compareOp(), active.thresholdValue(), active.severity(), active.durationSec(),
+                    active.consecutiveTimes());
                 alerts.updateEvent(resolved);
                 log.info("Alert resolved: ruleId={} resource={} value={} after={}s", rule.id(),
                     resourceType + ":" + resourceId, value, active.startedAt() == null ? 0
@@ -341,9 +440,19 @@ public class AlertEngine {
 
     public List<Map<String, Object>> listEvents(String status, Long ruleId, String resourceType, Long resourceId,
                                                 Integer limit) {
+        if (permissions != null) {
+            if (resourceType != null && resourceId != null) {
+                permissions.require("alert.view", resourceType.trim().toUpperCase(Locale.ROOT), resourceId);
+            } else {
+                permissions.require("alert.view");
+            }
+        }
         List<Map<String, Object>> out = new ArrayList<>();
         int n = limit == null ? 200 : limit;
         for (AlertEvent e : alerts.listEvents(status, ruleId, resourceType, resourceId, n)) {
+            if (!canViewEvent(e)) {
+                continue;
+            }
             out.add(eventMap(e));
         }
         return out;
@@ -354,19 +463,34 @@ public class AlertEngine {
         if (e == null) {
             throw ApiException.notFound("告警事件不存在: " + id);
         }
+        if (permissions != null) {
+            permissions.require("alert.view", e.resourceType(), e.resourceId());
+        }
         return eventMap(e);
     }
 
+    /**
+     * 事件视图：优先使用事件自身固化的规则快照；仅当旧内存测试替身没有快照时回退当前规则。
+     * 逻辑删除后的规则仍能读到快照（与规则表无关），因此删除规则后 ruleName/metric/severity 不会变 null。
+     */
     public Map<String, Object> eventMap(AlertEvent e) {
-        AlertRule rule = alerts.findRule(e.ruleId());
+        boolean hasSnapshot = e.ruleName() != null || e.severity() != null || e.metric() != null;
+        AlertRule rule = hasSnapshot ? null : alerts.findRule(e.ruleId());
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", e.id());
         m.put("ruleId", e.ruleId());
-        m.put("ruleName", rule == null ? null : rule.name());
-        m.put("severity", rule == null ? null : rule.severity());
-        m.put("metric", rule == null ? null : rule.metric());
-        m.put("compareOp", rule == null ? null : rule.compareOp());
-        m.put("thresholdValue", rule == null ? null : rule.thresholdValue());
+        m.put("ruleName", e.ruleName() != null ? e.ruleName() : (rule == null ? null : rule.name()));
+        m.put("severity", e.severity() != null ? e.severity() : (rule == null ? null : rule.severity()));
+        m.put("metric", e.metric() != null ? e.metric() : (rule == null ? null : rule.metric()));
+        m.put("compareOp", e.compareOp() != null ? e.compareOp() : (rule == null ? null : rule.compareOp()));
+        m.put("thresholdValue", e.thresholdValue() != null ? e.thresholdValue()
+            : (rule == null ? null : rule.thresholdValue()));
+        m.put("targetType", e.targetType() != null ? e.targetType() : (rule == null ? null : rule.targetType()));
+        m.put("durationSec", e.durationSec() != null ? e.durationSec() : (rule == null ? null : rule.durationSec()));
+        m.put("consecutiveTimes", e.consecutiveTimes() != null ? e.consecutiveTimes()
+            : (rule == null ? null : rule.consecutiveTimes()));
+        m.put("snapshot", hasSnapshot);
+        m.put("ruleDeleted", e.ruleName() != null && e.ruleName().startsWith("规则已删除"));
         m.put("resourceType", e.resourceType());
         m.put("resourceId", e.resourceId());
         m.put("resourceName", resourceLabel(e.resourceType(), e.resourceId(), false));
@@ -384,14 +508,14 @@ public class AlertEngine {
     public int countActive(String resourceType, long resourceId) {
         int n = 0;
         for (AlertEvent e : alerts.listActiveEvents()) {
-            if (e.resourceType().equals(resourceType) && e.resourceId() == resourceId) {
+            if (e.resourceType().equals(resourceType) && e.resourceId() == resourceId && canViewEvent(e)) {
                 n++;
             }
         }
         return n;
     }
 
-    /** 活动事件按级别计数（严格按每条 ACTIVE 事件的规则级别）。 */
+    /** 活动事件按级别计数（严格按每条 ACTIVE 事件的规则级别快照）。 */
     public Map<String, Object> activeSummary() {
         Map<String, Object> summary = new LinkedHashMap<>();
         Map<String, Integer> bySeverity = new LinkedHashMap<>();
@@ -401,7 +525,14 @@ public class AlertEngine {
         int host = 0;
         int db = 0;
         int total = 0;
-        for (Map<String, Object> e : listEvents("ACTIVE", null, null, null, 500)) {
+        for (AlertEvent ev : alerts.listEvents("ACTIVE", null, null, null, 500)) {
+            if (!canViewEvent(ev)) {
+                continue;
+            }
+            Map<String, Object> e = permissions == null || permissions.has("alert.view") ? eventMap(ev) : Map.of();
+            if (e.isEmpty()) {
+                continue;
+            }
             total++;
             String sev = (String) e.get("severity");
             if (sev != null && bySeverity.containsKey(sev)) {

@@ -1,9 +1,13 @@
 # DEMX 数据库监控平台（自研）
 
-- W0-B 自研产品仓库：平台（Java 17 / Spring Boot 3）+ 自研 Agent（Java 17）+ DM8 存储。
+- 自研产品仓库：平台（Java 17 / Spring Boot 3）+ 自研 Agent（Java 17）+ DM8 存储。
 - **零依赖官方 DEM / dmagent**；官方安装仅留在测试机作对照（已停止，目录与数据保留未动）。
+- **当前进度：W1（监控核心与治理底座）已完成并自验通过（Go for W2，2026-12-19）**：W1.0 基线冻结 → W1.1 账号/RBAC/对象授权/持久会话 → W1.2 审计/CSRF/登录加固/TLS → W1.3 时序汇总 5m/1h/12h + JobLease → W1.4 指标族第一批（+14 项）→ W1.5 告警加固（KI-01–04）→ W1.6 Agent 并发采集 + 最小远程命令（协议 v1.2）→ W1.7 页面与对照 → W1.8 验收文档。**W0-B 归档结论（`352a234` / `w0b-rework-r3`，150/150、JUnit 58/58）保留不变；W1 基线 tag `w1-baseline` → `352a234`。**
 - 当前进度：**W0-B 已完成并结项（M3 通过，2026-12-18）**：阶段一「数据通道打通」（M1）→ 阶段二「平台能看能报警」（M2）→ 阶段三「验收」（M3，Go）。阶段二经独立复核通过（[复核记录](docs/acceptance/W0B-M2-阶段二复核记录_20261218.md)）；阶段三在隔离 fresh 实例（18081 / `DEMX_M3`）完成 3.1–3.8。
 - 文档入口：
+  - **W1 验收记录**：[docs/acceptance/W1-阶段验收记录_20261219.md](docs/acceptance/W1-阶段验收记录_20261219.md)；[W1 已知问题](docs/acceptance/W1-已知问题_20261219.md)；[W1 基线冻结](docs/acceptance/W1-基线冻结_20261218.md)；[W1 页面对照清单](docs/acceptance/W1-页面对照清单_20261218.md)；[W1 证据索引](evidence/W1/README.md)
+  - **W1 设计/规格**：[W1 实现契约](docs/design/W1-实现契约_20261218.md)；[指标族第一批规格](docs/metrics/w1-metric-spec.md)；[ADR-003 身份/会话/审计/TLS](docs/adr/ADR-003-identity-sessions-audit-tls.md)；[ADR-004 汇总/租约](docs/adr/ADR-004-metrics-rollup-job-lease.md)；[ADR-005 Agent 命令通道](docs/adr/ADR-005-agent-command-channel.md)；[W1 运维说明](docs/deployment/W1-运维说明.md)
+  - **协议 v1.2**（W1.6 定稿）：[docs/protocols/agent-protocol.md](docs/protocols/agent-protocol.md)（§9 并发采集与最小远程命令）；**指标字典**（含 W1 §8 新增 14 项）：[docs/metrics/metric-dictionary.md](docs/metrics/metric-dictionary.md)
   - 设计方案 v1.0：[W0B_技术设计方案_20261217.md](../W0B_技术设计方案_20261217.md)
   - 执行计划：[W0B_执行计划_20261217.md](../W0B_执行计划_20261217.md)
   - 协议 v1.1：[docs/protocols/agent-protocol.md](docs/protocols/agent-protocol.md)
@@ -15,8 +19,49 @@
   - 阶段二执行结果：[../W0B_阶段二执行结果_20261218.md](../W0B_阶段二执行结果_20261218.md)
   - **阶段三验收（M3 · W0-B 结项）**：[docs/acceptance/W0B-M3-阶段三验收记录_20261218.md](docs/acceptance/W0B-M3-阶段三验收记录_20261218.md)；执行结果：[../W0B_阶段三执行结果_20261218.md](../W0B_阶段三执行结果_20261218.md)
   - 验收用例表：[docs/acceptance/W0B-acceptance.md](docs/acceptance/W0B-acceptance.md)；页面/字段对照（M3 第二轮）：[W0B-M3-页面对照清单_20261218.md](docs/acceptance/W0B-M3-页面对照清单_20261218.md)；SBOM：[W0B-M3-SBOM_20261218.md](docs/acceptance/W0B-M3-SBOM_20261218.md)；已知问题与 W1 待办：[W0B-M3-已知问题与W1待办_20261218.md](docs/acceptance/W0B-M3-已知问题与W1待办_20261218.md)
-  - 部署/安装说明（最小版）：[docs/deployment/W0B-安装说明.md](docs/deployment/W0B-安装说明.md)
+- 部署/安装说明（最小版）：[docs/deployment/W0B-安装说明.md](docs/deployment/W0B-安装说明.md)
   - 证据目录：[evidence/M1/](evidence/M1/)、[evidence/M2/](evidence/M2/)、[evidence/M3/](evidence/M3/)（已同步）
+
+## W1 实现摘要（2026-12-19 验收）
+
+- **身份治理**：`V004/V005`（USER_ACCOUNT/ROLE/USER_ROLE/ROLE_PERMISSION/ROLE_RESOURCE_GRANT/USER_SESSION/AUDIT_LOG/RESOURCE_GROUP(_MEMBER)）；BCrypt（SHA-256 预摘要，`spring-security-crypto:6.3.4` 仅此依赖）；默认开启认证、空库用 `DEMX_AUTH_USER/DEMX_AUTH_PASSWORD` 引导 ADMIN（无固定默认口令、强制首次改密）；DB 持久会话（滑动续期 8h、logout 条件撤销、重启恢复）；账号锁定（5 次/15min）+ IP 节流（10 次/5min）；CSRF 双重提交（头==Cookie==会话绑定哈希 + 同源 Origin/Referer）；14 个权限点、ADMIN/OPERATOR/VIEWER + 自定义角色、主机/DB/资源组动态对象范围；后端全接口 `PermissionService` 强制，前端按 `/api/auth/me` 隐藏。TLS 用 Spring `server.ssl.*`（env 映射），自签脚本 `scripts/tls/gen_self_signed.sh`，Agent 默认校验证书/显式 trustStore。审计追加式、脱敏（键名+内联凭据）、可按操作人/动作/结果/资源/时间/分页查询。
+- **数据底座**：`V006`（JOB_LEASE / METRIC_ROLLUP / METRIC_ROLLUP_WATERMARK）；raw→5m→1h→12h 加权平均/极值/最新/文本/计数、空档不造点、按 COLLECTED_AT 平台时区归桶、最近窗口重算+水位续跑+脏区间；`GET /api/metrics/query`（auto|raw|5m|1h|12h；auto 阈值 raw≤6h / 5m≤24h / 1h≤7d / 更长 12h）；保留期 7/30/365/1095 天（可配，小批量删除）；会话清理接入租约。**24h 夹具 5m 93 / 1h 20 / 12h 2 桶逐桶与独立复算一致，重跑行数稳定。**
+- **指标**：主机 `host.disk.read_wait_ms_per_op`、`host.disk.write_wait_ms_per_op`（/proc/diskstats 等待时间/完成次数 = ms/op；无完成 I/O→NO_DATA）；DB 新族 `db.memory.*`(6)、`db.redo.*`(4)、`db.trx.active_count/deadlock_count`(2)，共 +14 项，总 46 项（主机 14 + DB 32）；频率键 `gather_db_memory_freq|gather_db_redo_freq|gather_db_trx_freq`（默认 60）。详见 [w1-metric-spec.md](docs/metrics/w1-metric-spec.md)（含实机 SQL、口径、NO_DATA/ERROR 负例）。
+- **告警**：`V007` 逻辑删除 DELETED_AT/RULE_VERSION/归档 ALERT_RULE_ARCHIVE + 事件 8 项规则快照（回填旧事件）；规则写/删/evaluate 共 DB 行锁；KI-01→快照、KI-02→DB 行锁+版本、KI-03→移除 `recentAlertTotal` 改 `activeAlertTotal`、KI-04→注释修正。保留 ERROR/NO_DATA 不推进不误报不消警、重启计数、改规则清计数保活动事件、停用/删除 RESOLVED。
+- **Agent 与命令**：独立心跳/配置/上报/探针/命令线程；`CollectionScheduler` 每 DB 每族独立有界调度槽、主机独立线程、同槽不重叠（SKIPPED_BUSY）、JDBC connectTimeout=5000/socketTimeout=30000/queryTimeout=5s；Probe 优先。协议 v1.2：`protocolVersion`、capabilities `commands.v1/agent.ping/agent.sync_config/collect.now`；`V008` AGENT_COMMAND 状态机（条件 UPDATE，租约/重领/幂等回执，过期/超时后台）；管理 API `/api/hosts/{id}/commands`、`/api/commands`、`/api/commands/{id}`、`/api/commands/{id}/cancel`，Agent API `/agent/commands/claim`、`/agent/commands/{commandId}/result`；白名单仅 `agent.ping|agent.sync_config|collect.now`（无 shell/脚本/文件写）；旧 v1.1 Agent 不进入命令路径（409 AGENT_UPGRADE_REQUIRED/claim null）；旧 Agent 仍能注册/心跳/上报。
+- **页面（W1.7）**：系统管理新增 用户/角色权限/资源组/审计 四页；用户菜单显示角色名（`/api/auth/me.roleRefs`）、强制改密页；主机分组筛选/编辑/分组/删除（有 DB→409 HOST_HAS_DB，无 DB→删主机并注销 Agent/清组成员）；主机/数据库详情趋势改 `/api/metrics/query`（范围 1h/6h/24h/7d/30d × 粒度 auto/raw/5m/1h/12h）+ W1 新指标表；数据库列表新增缓冲池命中率/内存池占用率/重做日志使用率/活跃事务列；远程命令页（创建/轮询/取消/详情，旧 Agent 显示待升级）；前端权限隐藏 + 后端主判据；SPA 路由补充 `/hosts/{id}/commands`、`/system/users|roles|groups|audit`，审计分页固定 1-based，新前端 `index-p_1_2-4Z.js`。
+
+### W1 验证结果（全部证据在 `evidence/W1/`）
+
+| 套件/项目 | 结果 |
+|---|---|
+| W1 JUnit：server 132 + Agent 29 | **161/161**（`evidence/W1/junit_final_server_agent.txt`） |
+| W0-B 回归 6 套件（升级后 18081）：main_flow / protocol_checks / failure_recovery / liveness / ui_walk / security_scan | **151/151**（27+13+35+20+20+36；`evidence/W1/w0b_regression/`） |
+| W1 身份治理/RBAC/持久会话/CSRF/审计 E2E（18083） | **102/102** |
+| W1.3–W1.6 综合 E2E：24h 汇总+指标+告警加固+命令（18083+EXAMDB） | **60/60** |
+| W1.2 TLS E2E（18084，自签+显式 trustStore；含未信任 Agent 负例） | **15/15**（+ `w1_tls_agent_negative.txt`） |
+| W1.7 页面走查（Playwright 真实实例，24 张截图） | **34/34** |
+| W1.7 主机编辑/分组/删除约束 E2E | **24/24** |
+| 新隔离实例（新 schema `DEMX_W1` @18083、新目录、新端口、新密钥；TLS 另 18084 `DEMX_W1TLS`） | V001–V008 全新建表 29 张、首次引导/改密/采集/汇总/命令全链路通过（`instance_evidence.txt`、`migration_evidence.txt`） |
+| 旧 W0-B 实例 18081 `DEMX_M3` 原位升级 | V004–V008 应用；升级前后主机1/DB1/样本6843/规则1/事件1/Agent1 完全保留；首次引导 ADMIN + 改密；回滚 jar 在 `/home/demxdev/backup/w1-pre/` |
+
+**W1 未完成/外部事项（不冒充完成）**：① 真正独立 VM 或独立 DM 实例的“真·全新环境”复验未取得（测试机 2 vCPU/2.9GB 限制；现为共享 DEMXDB 的新 schema 隔离实例，已登记已知问题 W1-KI-01）；② DM8 测试许可 2026-12-29 到期，未续期（W1-KI-02）；③ 新增 `spring-security-crypto` 的 SBOM/THIRD_PARTY_NOTICES 更新与 CVE 扫描未做（W1-KI-08）；④ 多节点分布式锁仅 ADR 记录；⑤ 新指标口径为实机可复算的工程口径，官方手册原文待有资料后复核；`db.redo` 无切换次数、等待事务沿用既有 `db.trx.wait_count`。范围外项（告警模板/通知/处置、进程、深度监控、巡检/自定义/批量/API v2、离线补传/升级/跨平台、主题等）按计划转 W2–W4，无空壳入口。完整清单见 [W1 已知问题](docs/acceptance/W1-已知问题_20261219.md)。
+
+### W1 重跑（摘要；详见 W1 运维说明 §3–§4 与验收记录 §5）
+
+```powershell
+cd southgrid-dem; $env:PYTHONUTF8='1'
+# 需 W1 fresh 18083 运行且本机/或 VM 本机可达（w1_common: DEMX_W1_BASE 默认 http://127.0.0.1:18083）
+python tests/w1_auth_rbac.py evidence/W1/w1_auth_rbac_result.json
+python tests/w1_e2e.py       evidence/W1/w1_e2e_result.json
+python tests/w1_ui_walk.py   evidence/W1/w1_ui_result.json
+python tests/w1_host_admin.py evidence/W1/w1_host_admin_result.json
+# 需 TLS fresh 18084 运行（自签）：
+python tests/w1_tls.py evidence/W1/w1_tls_result.json
+# W0-B 回归（升级后 18081）：DEMX_M3_BASE/ADMIN_PW_FILE/EVIDENCE 指向 18081 与 evidence/W1/w0b_regression
+```
+
+> 运行凭据/密钥只在非同步目录（宿主 `~/.dem-lab/w1/` 与 VM `w1-fresh/secrets`、`w1-tls/tls`、`~/.dem-lab/w1`）；仓库/证据/审计无明文。W1 fresh 的初始引导口令已因首次改密失效；当前口令文件为宿主 `~/.dem-lab/w1/admin.pass`（VM `w1-fresh/secrets/admin.pass`）。W1 测试脚本的 SSH 隧道/本地模式细节见 `tests/w1_common.py` 头部说明；测试机资源有限且为共享 DEMXDB，复跑前勿清生产/归档实例（`evidence/M1–M3` 未改动）。
 
 ## 目录
 

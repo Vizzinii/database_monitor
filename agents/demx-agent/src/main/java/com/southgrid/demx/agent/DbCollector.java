@@ -28,6 +28,7 @@ public class DbCollector {
         "schema", "appname", "autocommit", "columnnameuppercase", "timezone", "time_zone");
     private static final java.util.regex.Pattern PARAM_KEY = java.util.regex.Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,39}");
     private static final java.util.regex.Pattern PARAM_VALUE = java.util.regex.Pattern.compile("[A-Za-z0-9_.:+\\-/]{1,128}");
+    static final int DEFAULT_CONNECT_TIMEOUT_MS = 5000;
     static final int DEFAULT_SOCKET_TIMEOUT_MS = 30000;
 
     public record DbTarget(long dbInstanceId, String host, int port, String username, String password,
@@ -153,9 +154,17 @@ public class DbCollector {
         return false;
     }
 
-    /** 未显式设置 socketTimeout 时注入默认 30s，避免慢/挂死连接无限占用采集线程。 */
+    /**
+     * 未显式设置时注入默认 connectTimeout=5s、socketTimeout=30s（W1.6：JDBC 必须同时有连接超时与读写超时，
+     * 避免慢/挂死连接无限占用采集槽）。显式配置的值原样保留。
+     */
     static String withTimeoutDefaults(String normalized) {
         String p = normalized == null ? "" : normalized;
+        // 保持调用方原有参数顺序；仅在缺失时依次追加 connectTimeout、socketTimeout（不改变已有值）。
+        if (!hasKey(p, "connectTimeout")) {
+            p = p.isEmpty() ? ("connectTimeout=" + DEFAULT_CONNECT_TIMEOUT_MS)
+                : (p + "&connectTimeout=" + DEFAULT_CONNECT_TIMEOUT_MS);
+        }
         if (!hasKey(p, "socketTimeout")) {
             p = p.isEmpty() ? ("socketTimeout=" + DEFAULT_SOCKET_TIMEOUT_MS)
                 : (p + "&socketTimeout=" + DEFAULT_SOCKET_TIMEOUT_MS);
@@ -199,6 +208,12 @@ public class DbCollector {
                 return collectTablespace(target);
             case "db.arch":
                 return collectArch(target);
+            case "db.memory":
+                return collectMemory(target);
+            case "db.redo":
+                return collectRedo(target);
+            case "db.trx":
+                return collectTrx(target);
             default:
                 throw new IllegalArgumentException("未知指标族: " + family);
         }
@@ -470,6 +485,199 @@ public class DbCollector {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    // ------------------------------------------------------------------ db.memory（W1.4）
+
+    /**
+     * 数据库内存/缓冲池（W1.4，真实 DM8 实测口径见 docs/metrics/w1-metric-spec.md）：
+     * <ul>
+     *   <li>buffer_pool_mb：V$BUFFERPOOL 按 NAME 去重后 N_TOTAL_PAGES×PAGE_SIZE 合计（MB）。
+     *       实机同一 NAME（如 NORMAL）有多行共享同页数，直接 SUM 会重复计；故每 NAME 取 MAX(N_TOTAL_PAGES)。</li>
+     *   <li>buffer_pool_free_mb：同一去重口径的 FREE×PAGE_SIZE 合计（空缓冲页）。</li>
+     *   <li>buffer_pool_hit_percent：每个 NAME 取逻辑读/物理读最大值汇总，
+     *       hit = (1 - Σ物理读/Σ逻辑读)×100（仅逻辑读>0 的池；无逻辑读样本 → NO_DATA）。</li>
+     *   <li>pool_used_mb = Σ V$MEM_POOL.DATA_SIZE（数据区占用，不是 OS RSS）；pool_total_mb =
+     *       Σ V$MEM_POOL.TOTAL_SIZE；pool_used_percent = DATA_SIZE/TOTAL_SIZE×100（TOTAL_SIZE>0）。</li>
+     * </ul>
+     * 查询失败（连接/权限/视图不存在）由调用方转换为整族 ERROR；视图为空/分母为 0 → 对应指标 NO_DATA，不写 0。
+     */
+    private List<AgentSample> collectMemory(DbTarget t) throws SQLException {
+        String fam = "db.memory";
+        long id = t.dbInstanceId();
+        List<AgentSample> out = new ArrayList<>();
+        try (Connection c = connect(t); Statement st = statement(c)) {
+            boolean bpOk = false;
+            double bpMb = 0;
+            double bpFreeMb = 0;
+            long logic = 0;
+            long phys = 0;
+            boolean hasLogic = false;
+            Map<String, long[]> byName = new LinkedHashMap<>();
+            try (ResultSet rs = st.executeQuery(
+                "SELECT NAME, N_TOTAL_PAGES, PAGE_SIZE, FREE, N_LOGIC_READS, N_PHY_READS64 FROM V$BUFFERPOOL")) {
+                while (rs.next()) {
+                    String name = rs.getString("NAME");
+                    long pages = rs.getLong("N_TOTAL_PAGES");
+                    long ps = rs.getLong("PAGE_SIZE");
+                    long free = rs.getLong("FREE");
+                    long lr = rs.getLong("N_LOGIC_READS");
+                    long pr = rs.getLong("N_PHY_READS64");
+                    if (pages <= 0 || ps <= 0) {
+                        continue;
+                    }
+                    long[] cur = byName.get(name);
+                    if (cur == null || pages > cur[0]) {
+                        byName.put(name, new long[] {pages, ps, free, lr, pr});
+                    } else if (lr > cur[3]) {
+                        cur[3] = lr;
+                        cur[4] = pr;
+                    }
+                }
+            }
+            for (long[] v : byName.values()) {
+                bpOk = true;
+                bpMb += v[0] * (double) v[1] / 1024.0 / 1024.0;
+                bpFreeMb += Math.min(v[2], v[0]) * (double) v[1] / 1024.0 / 1024.0;
+                if (v[3] > 0) {
+                    hasLogic = true;
+                    logic += v[3];
+                    phys += Math.max(0L, v[4]);
+                }
+            }
+            if (!bpOk) {
+                out.add(AgentSample.noData(fam, "DB", id, "db.memory.buffer_pool_mb", "MB", "V$BUFFERPOOL 无可用行"));
+                out.add(AgentSample.noData(fam, "DB", id, "db.memory.buffer_pool_free_mb", "MB", "V$BUFFERPOOL 无可用行"));
+                out.add(AgentSample.noData(fam, "DB", id, "db.memory.buffer_pool_hit_percent", "%", "V$BUFFERPOOL 无可用行"));
+            } else {
+                out.add(AgentSample.ok(fam, "DB", id, "db.memory.buffer_pool_mb", HostCollector.round2(bpMb), "MB"));
+                out.add(AgentSample.ok(fam, "DB", id, "db.memory.buffer_pool_free_mb", HostCollector.round2(bpFreeMb), "MB"));
+                if (!hasLogic) {
+                    out.add(AgentSample.noData(fam, "DB", id, "db.memory.buffer_pool_hit_percent", "%",
+                        "缓冲池无逻辑读计数，无法计算命中率"));
+                } else {
+                    double hit = (1.0 - (double) phys / logic) * 100.0;
+                    out.add(AgentSample.ok(fam, "DB", id, "db.memory.buffer_pool_hit_percent",
+                        HostCollector.round2(Math.max(0.0, Math.min(100.0, hit))), "%"));
+                }
+            }
+
+            double totalMb = 0;
+            double usedMb = 0;
+            boolean memOk = false;
+            try (ResultSet rs = st.executeQuery("SELECT TOTAL_SIZE, DATA_SIZE FROM V$MEM_POOL")) {
+                while (rs.next()) {
+                    double total = rs.getDouble("TOTAL_SIZE");
+                    double data = rs.getDouble("DATA_SIZE");
+                    if (total < 0 || data < 0) {
+                        continue;
+                    }
+                    memOk = true;
+                    totalMb += total / 1048576.0;
+                    usedMb += data / 1048576.0;
+                }
+            }
+            if (!memOk || totalMb <= 0) {
+                String reason = !memOk ? "V$MEM_POOL 无可用行" : "V$MEM_POOL.TOTAL_SIZE 合计为 0";
+                out.add(AgentSample.noData(fam, "DB", id, "db.memory.pool_used_mb", "MB", reason));
+                out.add(AgentSample.noData(fam, "DB", id, "db.memory.pool_total_mb", "MB", reason));
+                out.add(AgentSample.noData(fam, "DB", id, "db.memory.pool_used_percent", "%", reason));
+            } else {
+                double pct = Math.max(0.0, Math.min(100.0, usedMb * 100.0 / totalMb));
+                out.add(AgentSample.ok(fam, "DB", id, "db.memory.pool_used_mb", HostCollector.round2(usedMb), "MB"));
+                out.add(AgentSample.ok(fam, "DB", id, "db.memory.pool_total_mb", HostCollector.round2(totalMb), "MB"));
+                out.add(AgentSample.ok(fam, "DB", id, "db.memory.pool_used_percent", HostCollector.round2(pct), "%"));
+            }
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ db.redo（W1.4）
+
+    /**
+     * 重做日志空间（W1.4 实测口径）：V$RLOG.TOTAL_SPACE 为固定总空间（字节），FREE_SPACE 随重做写入减少
+     * （已在 EXAMDB 用 2×2000 行插入验证 FREE_SPACE 由 804855808 降到 803590144，TOTAL_SPACE 不变）。
+     * used = TOTAL_SPACE − FREE_SPACE；free = FREE_SPACE（钳制在 [0,total] 保持 total=used+free）；
+     * usage_percent = used/total×100。无行 / TOTAL_SPACE<=0 → 整族 NO_DATA。
+     * 说明：不提供“切换次数”指标（实机 V$SYSSTAT 无 log switch 计数），用日志使用率口径。
+     */
+    private List<AgentSample> collectRedo(DbTarget t) throws SQLException {
+        String fam = "db.redo";
+        long id = t.dbInstanceId();
+        double totalMb = 0;
+        double usedMb = 0;
+        double freeMb = 0;
+        boolean ok = false;
+        try (Connection c = connect(t); Statement st = statement(c)) {
+            try (ResultSet rs = st.executeQuery("SELECT TOTAL_SPACE, FREE_SPACE FROM V$RLOG")) {
+                if (rs.next()) {
+                    double total = rs.getDouble("TOTAL_SPACE");
+                    double free = rs.getDouble("FREE_SPACE");
+                    if (total > 0) {
+                        double freeClamped = Math.max(0.0, Math.min(total, free));
+                        double used = Math.max(0.0, Math.min(total, total - freeClamped));
+                        totalMb = total / 1048576.0;
+                        usedMb = used / 1048576.0;
+                        freeMb = freeClamped / 1048576.0;
+                        ok = true;
+                    }
+                }
+            }
+        }
+        List<AgentSample> out = new ArrayList<>();
+        if (!ok) {
+            String reason = "V$RLOG 无可用行或 TOTAL_SPACE<=0";
+            out.add(AgentSample.noData(fam, "DB", id, "db.redo.total_mb", "MB", reason));
+            out.add(AgentSample.noData(fam, "DB", id, "db.redo.used_mb", "MB", reason));
+            out.add(AgentSample.noData(fam, "DB", id, "db.redo.free_mb", "MB", reason));
+            out.add(AgentSample.noData(fam, "DB", id, "db.redo.usage_percent", "%", reason));
+            return out;
+        }
+        out.add(AgentSample.ok(fam, "DB", id, "db.redo.total_mb", HostCollector.round2(totalMb), "MB"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.redo.used_mb", HostCollector.round2(usedMb), "MB"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.redo.free_mb", HostCollector.round2(freeMb), "MB"));
+        out.add(AgentSample.ok(fam, "DB", id, "db.redo.usage_percent", HostCollector.round2(usedMb * 100.0 / totalMb), "%"));
+        return out;
+    }
+
+    // ------------------------------------------------------------------ db.trx（W1.4）
+
+    /**
+     * 事务/锁（W1.4）：active_count = V$TRX 行数（DM8 V$TRX 显示当前活动事务；实机仅当前会话 1 行 ACTIVE）；
+     * deadlock_count = V$SYSSTAT('transaction deadlock count')，实例启动以来的累计死锁次数（单调计数器）。
+     * 等待事务沿用既有 db.stat 族 db.trx.wait_count（V$TRXWAIT 行数），新族不重复定义。
+     */
+    private List<AgentSample> collectTrx(DbTarget t) throws SQLException {
+        String fam = "db.trx";
+        long id = t.dbInstanceId();
+        List<AgentSample> out = new ArrayList<>();
+        try (Connection c = connect(t); Statement st = statement(c)) {
+            Long active = null;
+            try (ResultSet rs = st.executeQuery("SELECT COUNT(*) CNT FROM V$TRX WHERE STATUS='ACTIVE'")) {
+                if (rs.next()) {
+                    active = rs.getLong("CNT");
+                }
+            }
+            if (active == null) {
+                out.add(AgentSample.noData(fam, "DB", id, "db.trx.active_count", "count", "V$TRX 无返回行"));
+            } else {
+                out.add(AgentSample.ok(fam, "DB", id, "db.trx.active_count", active, "count"));
+            }
+            Long deadlock = null;
+            try (ResultSet rs = st.executeQuery(
+                "SELECT STAT_VAL FROM V$SYSSTAT WHERE NAME='transaction deadlock count'")) {
+                if (rs.next()) {
+                    deadlock = rs.getLong("STAT_VAL");
+                }
+            }
+            if (deadlock == null) {
+                out.add(AgentSample.noData(fam, "DB", id, "db.trx.deadlock_count", "count",
+                    "V$SYSSTAT 缺少 transaction deadlock count"));
+            } else {
+                out.add(AgentSample.ok(fam, "DB", id, "db.trx.deadlock_count", deadlock, "count"));
+            }
+        }
+        return out;
+    }
 
     public void retainBaselines(Set<Long> validDbInstanceIds) {
         Set<String> prefix = new LinkedHashSet<>();

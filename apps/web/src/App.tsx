@@ -1,18 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { api, errorMessage } from './api';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { authApi, errorMessage, setCsrfToken } from './api';
 import type { Me } from './Shell';
-import { Shell } from './Shell';
+import { Shell, useShell } from './Shell';
 import { Spinner, ToastProvider } from './ui';
 import LoginPage from './pages/LoginPage';
+import ChangePasswordPage from './pages/ChangePasswordPage';
 import HomePage from './pages/HomePage';
 import HostsPage from './pages/HostsPage';
 import HostDetailPage from './pages/HostDetailPage';
+import HostCommandsPage from './pages/HostCommandsPage';
 import DatabasesPage from './pages/DatabasesPage';
 import DatabaseDetailPage from './pages/DatabaseDetailPage';
 import AlertsPage from './pages/AlertsPage';
 import AlertRulesPage from './pages/AlertRulesPage';
 import SystemConfigPage from './pages/SystemConfigPage';
+import SystemUsersPage from './pages/SystemUsersPage';
+import SystemRolesPage from './pages/SystemRolesPage';
+import SystemGroupsPage from './pages/SystemGroupsPage';
+import SystemAuditPage from './pages/SystemAuditPage';
 
 function NotFound() {
   return (
@@ -24,6 +30,21 @@ function NotFound() {
   );
 }
 
+/** 权限门：页面内容按 /api/auth/me 的权限点隐藏；后端 PermissionService 仍会拒绝越权请求。 */
+function RequirePerm({ perm, children }: { perm: string; children: React.ReactNode }) {
+  const { can } = useShell();
+  if (!can(perm)) {
+    return (
+      <div className="card page-notfound" data-testid="forbidden-page">
+        <h2>无权限访问</h2>
+        <p>当前账号缺少所需权限（<code>{perm}</code>），请联系管理员授权。</p>
+        <Link className="link-btn" to="/">返回首页</Link>
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
 function AuthGate() {
   const [me, setMe] = useState<Me | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
@@ -31,7 +52,8 @@ function AuthGate() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api<Me>('/api/auth/me');
+      const r = await authApi.me();
+      if (r.csrfToken) setCsrfToken(r.csrfToken);
       setMe(r);
       setBootError(null);
     } catch (e) {
@@ -45,8 +67,13 @@ function AuthGate() {
 
   useEffect(() => {
     const onUnauthorized = () => { void load(); };
+    const onPasswordChangeRequired = () => { void load(); };
     window.addEventListener('demx:unauthorized', onUnauthorized);
-    return () => window.removeEventListener('demx:unauthorized', onUnauthorized);
+    window.addEventListener('demx:password-change-required', onPasswordChangeRequired);
+    return () => {
+      window.removeEventListener('demx:unauthorized', onUnauthorized);
+      window.removeEventListener('demx:password-change-required', onPasswordChangeRequired);
+    };
   }, [load]);
 
   if (!me) {
@@ -65,22 +92,40 @@ function AuthGate() {
     );
   }
 
-  if (!me.authenticated && location.pathname !== '/login') {
-    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (!me.authenticated) {
+    if (location.pathname !== '/login') {
+      return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+    }
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage onLoggedIn={load} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  // 首次改密/管理员重置后的强制改密：会话只能访问 /api/auth/me|change-password|logout。
+  if (me.mustChangePassword) {
+    return <ChangePasswordPage me={me} onChanged={load} />;
   }
 
   return (
     <Routes>
-      <Route path="/login" element={me.authenticated ? <Navigate to="/" replace /> : <LoginPage onLoggedIn={load} />} />
+      <Route path="/login" element={<Navigate to="/" replace />} />
       <Route element={<Shell me={me} onLogout={load} />}>
         <Route path="/" element={<HomePage />} />
-        <Route path="/hosts" element={<HostsPage />} />
-        <Route path="/hosts/:id" element={<HostDetailPage />} />
-        <Route path="/databases" element={<DatabasesPage />} />
-        <Route path="/databases/:id" element={<DatabaseDetailPage />} />
-        <Route path="/alerts" element={<AlertsPage />} />
-        <Route path="/alerts/rules" element={<AlertRulesPage />} />
-        <Route path="/system" element={<SystemConfigPage />} />
+        <Route path="/hosts" element={<RequirePerm perm="host.view"><HostsPage /></RequirePerm>} />
+        <Route path="/hosts/:id" element={<RequirePerm perm="host.view"><HostDetailPage /></RequirePerm>} />
+        <Route path="/hosts/:id/commands" element={<RequirePerm perm="command.view"><HostCommandsPage /></RequirePerm>} />
+        <Route path="/databases" element={<RequirePerm perm="db.view"><DatabasesPage /></RequirePerm>} />
+        <Route path="/databases/:id" element={<RequirePerm perm="db.view"><DatabaseDetailPage /></RequirePerm>} />
+        <Route path="/alerts" element={<RequirePerm perm="alert.view"><AlertsPage /></RequirePerm>} />
+        <Route path="/alerts/rules" element={<RequirePerm perm="alert.view"><AlertRulesPage /></RequirePerm>} />
+        <Route path="/system" element={<RequirePerm perm="system.config"><SystemConfigPage /></RequirePerm>} />
+        <Route path="/system/users" element={<RequirePerm perm="user.manage"><SystemUsersPage /></RequirePerm>} />
+        <Route path="/system/roles" element={<RequirePerm perm="role.manage"><SystemRolesPage /></RequirePerm>} />
+        <Route path="/system/groups" element={<RequirePerm perm="group.manage"><SystemGroupsPage /></RequirePerm>} />
+        <Route path="/system/audit" element={<RequirePerm perm="audit.view"><SystemAuditPage /></RequirePerm>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

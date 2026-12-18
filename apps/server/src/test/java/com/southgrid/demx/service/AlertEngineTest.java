@@ -53,6 +53,7 @@ class AlertEngineTest {
         final List<AlertRule> rules = new ArrayList<>();
         final List<AlertEvent> events = new ArrayList<>();
         final List<AlertState> states = new ArrayList<>();
+        final List<AlertRule> archived = new ArrayList<>();
 
         InMemoryAlertStore() {
         }
@@ -64,18 +65,47 @@ class AlertEngineTest {
 
         @Override
         public List<AlertRule> listRules() {
-            return new ArrayList<>(rules);
+            return rules.stream().filter(r -> r.deletedAt() == null).toList();
         }
 
         @Override
         public AlertRule findRule(long id) {
-            return rules.stream().filter(r -> r.id() == id).findFirst().orElse(null);
+            return rules.stream().filter(r -> r.id() == id && r.deletedAt() == null).findFirst().orElse(null);
         }
 
         @Override
         public List<AlertRule> findEnabledRules(String targetType, String metric) {
             return rules.stream().filter(r -> r.enabled() && r.targetType().equals(targetType)
-                && r.metric().equals(metric)).toList();
+                && r.metric().equals(metric) && r.deletedAt() == null).toList();
+        }
+
+        @Override
+        public List<AlertRule> lockEnabledRules(String targetType, String metric) {
+            return findEnabledRules(targetType, metric);
+        }
+
+        @Override
+        public AlertRule lockRule(long id) {
+            return findRule(id);
+        }
+
+        @Override
+        public void archiveRule(AlertRule r, LocalDateTime now) {
+            archived.add(r);
+        }
+
+        @Override
+        public int softDeleteRule(long id, LocalDateTime now) {
+            for (int i = 0; i < rules.size(); i++) {
+                AlertRule r = rules.get(i);
+                if (r.id() == id && r.deletedAt() == null) {
+                    rules.set(i, new AlertRule(r.id(), r.name(), r.targetType(), r.metric(), r.compareOp(),
+                        r.thresholdValue(), r.consecutiveTimes(), r.durationSec(), r.severity(), false, r.description(),
+                        r.createdAt(), now, now, r.version() + 1));
+                    return 1;
+                }
+            }
+            return 0;
         }
 
         @Override
@@ -84,9 +114,20 @@ class AlertEngineTest {
         }
 
         @Override
-        public void updateRule(AlertRule r) {
-            rules.removeIf(x -> x.id() == r.id());
-            rules.add(r);
+        public int updateRule(AlertRule r) {
+            for (int i = 0; i < rules.size(); i++) {
+                if (rules.get(i).id() == r.id()) {
+                    if (rules.get(i).deletedAt() != null) {
+                        return 0;
+                    }
+                    AlertRule old = rules.get(i);
+                    rules.set(i, new AlertRule(r.id(), r.name(), r.targetType(), r.metric(), r.compareOp(),
+                        r.thresholdValue(), r.consecutiveTimes(), r.durationSec(), r.severity(), r.enabled(),
+                        r.description(), r.createdAt(), r.updatedAt(), null, old.version() + 1));
+                    return 1;
+                }
+            }
+            return 0;
         }
 
         @Override
@@ -143,7 +184,8 @@ class AlertEngineTest {
                 if (e.ruleId() == ruleId && "ACTIVE".equals(e.status())) {
                     events.set(i, new AlertEvent(e.id(), e.ruleId(), e.resourceType(), e.resourceId(), "RESOLVED",
                         e.startedAt(), now, e.triggerValue(), e.lastValue(), e.consecutiveCount(), e.lastEvaluatedAt(),
-                        e.message(), e.createdAt(), now));
+                        e.message(), e.createdAt(), now, e.ruleName(), e.targetType(), e.metric(), e.compareOp(),
+                        e.thresholdValue(), e.severity(), e.durationSec(), e.consecutiveTimes()));
                 }
             }
         }
@@ -449,5 +491,54 @@ class AlertEngineTest {
         Map<String, Integer> sev = (Map<String, Integer>) after.get("bySeverity");
         assertEquals(1, sev.get("CRITICAL"));
         assertEquals(0, sev.get("WARN"));
+    }
+
+    @Test
+    void deletingRuleKeepsEventSnapshotReadableAndArchivesRule() {
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        eval(hostSample("OK", 87.0), 2);
+        AlertEvent active = store.listActiveEvents().get(0);
+        assertEquals("主机 CPU 过高", active.ruleName());
+        assertEquals("host.cpu.usage_percent", active.metric());
+        assertEquals("CRITICAL", active.severity());
+        assertEquals(80.0, active.thresholdValue());
+        assertEquals(3, active.consecutiveTimes());
+        Map<String, Object> deleted = engine.deleteRule(ruleId);
+        assertEquals(Boolean.TRUE, deleted.get("deleted"));
+        assertEquals(0, store.listRules().size(), "逻辑删除后规则列表不可见");
+        assertEquals(1, store.archived.size(), "删除的规则定义归档可追溯");
+        Map<String, Object> event = engine.getEvent(active.id());
+        assertEquals("RESOLVED", event.get("status"), "删除规则仍关闭活动事件");
+        assertEquals("主机 CPU 过高", event.get("ruleName"), "历史事件名称取快照而非 null");
+        assertEquals("host.cpu.usage_percent", event.get("metric"));
+        assertEquals(">", event.get("compareOp"));
+        assertEquals(80.0, event.get("thresholdValue"));
+        assertEquals("CRITICAL", event.get("severity"));
+        assertEquals(3, event.get("consecutiveTimes"));
+        assertEquals(Boolean.TRUE, event.get("snapshot"));
+        assertNull(store.findRule(ruleId));
+    }
+
+    @Test
+    void updatingRuleDoesNotRewriteExistingEventSnapshot() {
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        eval(hostSample("OK", 87.0), 2);
+        AlertEvent before = store.listActiveEvents().get(0);
+        engine.updateRule(ruleId, new AlertRuleRequest("改名后的规则", "HOST", "host.cpu.usage_percent", ">=",
+            70.0, 1, 0, "WARN", true, "new desc"));
+        Map<String, Object> event = engine.getEvent(before.id());
+        assertEquals("主机 CPU 过高", event.get("ruleName"), "历史事件保留触发时的规则名");
+        assertEquals(">", event.get("compareOp"));
+        assertEquals(80.0, event.get("thresholdValue"));
+        assertEquals("CRITICAL", event.get("severity"));
+        assertEquals("ACTIVE", event.get("status"));
+        // 新规则定义下继续命中仍是同一活动事件，快照仍不因规则修改而变
+        eval(hostSample("OK", 88.0), 3);
+        Map<String, Object> after = engine.getEvent(before.id());
+        assertEquals(88.0, after.get("lastValue"));
+        assertEquals("主机 CPU 过高", after.get("ruleName"));
+        assertEquals(1, store.countEvents());
     }
 }

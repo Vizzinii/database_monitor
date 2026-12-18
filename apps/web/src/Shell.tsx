@@ -1,14 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { api, errorMessage } from './api';
-import type { SystemConfigItem } from './types';
+import { api, authApi, errorMessage } from './api';
+import type { Me, SystemConfigItem } from './types';
+import { hasPermission, meRoleLabels } from './auth';
 import { IconBell, IconHelp, IconHome, IconMonitor, IconRefresh, IconSettings, IconUser } from './Icons';
 
-export interface Me {
-  authEnabled: boolean;
-  authenticated: boolean;
-  username?: string | null;
-}
+export type { Me } from './types';
 
 interface ShellCtxValue {
   refreshTick: number;
@@ -24,6 +21,10 @@ interface ShellCtxValue {
   authEnabled: boolean;
   logout: () => Promise<void>;
   reloadConfig: () => Promise<void>;
+  /** 当前登录用户（/api/auth/me）。 */
+  me: Me;
+  /** 权限判断（仅用于前端隐藏；后端 PermissionService 仍是主判据）。 */
+  can: (permission: string) => boolean;
 }
 
 const ShellCtx = createContext<ShellCtxValue | null>(null);
@@ -43,6 +44,8 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [userMenu, setUserMenu] = useState(false);
 
+  const can = useCallback((permission: string) => hasPermission(me, permission), [me]);
+
   const pageInterval = useMemo(() => {
     const v = Number(config.find((c) => c.configKey === 'dem_page_refresh_freq')?.configValue);
     return Number.isFinite(v) && v >= 5 ? v : 60;
@@ -53,13 +56,15 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
   }, [config]);
 
   const reloadConfig = useCallback(async () => {
+    // 无系统配置权限的账号不请求配置接口（避免 403 噪音）；刷新间隔使用默认值。
+    if (!hasPermission(me, 'system.config')) return;
     try {
       const r = await api<{ items: SystemConfigItem[] }>('/api/system-config');
       setConfig(r.items || []);
     } catch {
       // 配置读取失败保留默认频率；页面数据请求会展示各自的错误
     }
-  }, []);
+  }, [me]);
 
   useEffect(() => {
     void reloadConfig();
@@ -95,18 +100,39 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
 
   const logout = useCallback(async () => {
     try {
-      await api('/api/auth/logout', { method: 'POST' });
+      await authApi.logout();
     } catch {
       // 即使接口失败也返回登录页（会话已在服务端失效或网络中断）
     }
+    setUserMenu(false);
     await onLogout();
     navigate('/login', { replace: true });
   }, [navigate, onLogout]);
 
   const value: ShellCtxValue = {
     refreshTick, manualRefresh, auto, setAuto, countdown, pageInterval, dashboardInterval,
-    lastUpdated, markUpdated, user: me.username || 'admin', authEnabled: me.authEnabled, logout, reloadConfig,
+    lastUpdated, markUpdated, user: me.username || me.displayName || '—', authEnabled: me.authEnabled, logout, reloadConfig,
+    me, can,
   };
+
+  // ---- 导航只渲染当前账号有权限的已实现入口（管理员全量时仍为 首页/监控/告警/系统）
+  const canHosts = can('host.view');
+  const canDbs = can('db.view');
+  const canMonitor = canHosts || canDbs;
+  const monitorTo = canHosts ? '/hosts' : '/databases';
+  const canAlerts = can('alert.view');
+  const systemLinks: { to: string; perm: string }[] = [
+    { to: '/system', perm: 'system.config' },
+    { to: '/system/users', perm: 'user.manage' },
+    { to: '/system/roles', perm: 'role.manage' },
+    { to: '/system/groups', perm: 'group.manage' },
+    { to: '/system/audit', perm: 'audit.view' },
+  ].filter((x) => can(x.perm));
+  const canSystem = systemLinks.length > 0;
+  const systemTo = systemLinks[0]?.to || '/system';
+
+  const displayName = me.displayName || me.username || '—';
+  const roleText = meRoleLabels(me).join(' / ');
 
   const timeText = lastUpdated
     ? lastUpdated.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -130,13 +156,13 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
           </div>
           <nav className="rail-nav">
             <RailItem to="/" end icon={<IconHome size={22} />} label="首页" />
-            <RailItem to="/hosts" icon={<IconMonitor size={22} />} label="监控" match={['/hosts', '/databases']} />
-            <RailItem to="/alerts" icon={<IconBell size={22} />} label="告警" match={['/alerts']} />
-            <RailItem to="/system" icon={<IconSettings size={22} />} label="系统" match={['/system']} />
+            {canMonitor && <RailItem to={monitorTo} icon={<IconMonitor size={22} />} label="监控" match={['/hosts', '/databases']} />}
+            {canAlerts && <RailItem to="/alerts" icon={<IconBell size={22} />} label="告警" match={['/alerts']} />}
+            {canSystem && <RailItem to={systemTo} icon={<IconSettings size={22} />} label="系统" match={['/system']} />}
           </nav>
           <div className="rail-bottom">
             <div className="rail-mini" title="帮助：参见仓库 docs/ 与验收记录"><IconHelp size={18} /></div>
-            <div className="rail-avatar" title={value.user}>{value.user.slice(0, 1).toUpperCase()}</div>
+            <div className="rail-avatar" title={`${displayName}${roleText ? `（${roleText}）` : ''}`}>{displayName.slice(0, 1).toUpperCase()}</div>
           </div>
         </aside>
         <div className="main-area">
@@ -155,13 +181,18 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
                 <span>{auto ? '自动刷新' : '已暂停'}</span>
               </button>
               <div className="user-menu-wrap">
-                <button type="button" className="icon-btn user-btn" onClick={() => setUserMenu((v) => !v)} title={value.user}>
+                <button type="button" className="icon-btn user-btn" onClick={() => setUserMenu((v) => !v)} title={`${displayName}${roleText ? `（${roleText}）` : ''}`} aria-label="用户菜单">
                   <IconUser size={18} />
                 </button>
                 {userMenu && (
-                  <div className="user-menu" onMouseLeave={() => setUserMenu(false)}>
-                    <div className="user-menu-name">{value.user}</div>
-                    <div className="user-menu-sub">最小会话登录（单管理员）</div>
+                  <div className="user-menu" onMouseLeave={() => setUserMenu(false)} data-testid="user-menu">
+                    <div className="user-menu-name">{displayName}</div>
+                    {me.username && me.displayName && me.username !== me.displayName && (
+                      <div className="user-menu-account mono" data-testid="user-menu-username">{me.username}</div>
+                    )}
+                    <div className="user-menu-sub" data-testid="user-menu-roles">
+                      角色：{roleText || (me.authEnabled ? '—' : '开发模式（认证关闭）')}
+                    </div>
                     <button type="button" className="btn btn-sm user-logout" onClick={() => { void logout(); }}>退出登录</button>
                   </div>
                 )}
@@ -190,20 +221,27 @@ function RailItem({ to, icon, label, end, match }: { to: string; icon: React.Rea
 
 function crumbFor(pathname: string): string {
   if (pathname === '/') return '首页';
+  if (pathname.startsWith('/system/users')) return '系统 / 用户管理';
+  if (pathname.startsWith('/system/roles')) return '系统 / 角色权限';
+  if (pathname.startsWith('/system/groups')) return '系统 / 资源组';
+  if (pathname.startsWith('/system/audit')) return '系统 / 审计日志';
+  if (pathname.startsWith('/system')) return '系统 / 系统配置';
+  if (/^\/hosts\/[^/]+\/commands/.test(pathname)) return '监控 / 主机 / 远程命令';
   if (pathname.startsWith('/hosts')) return '监控 / 主机';
   if (pathname.startsWith('/databases')) return '监控 / 数据库';
   if (pathname.startsWith('/alerts')) return '告警';
-  if (pathname.startsWith('/system')) return '系统 / 系统管理';
   return '';
 }
 
-/** 页面顶部的二级页签条（主机 / 数据库 / 进程等只渲染已实现入口）。 */
+/** 页面顶部的二级页签条（只传入当前账号可见的已实现入口）。最长前缀匹配高亮。 */
 export function PageTabs({ items }: { items: { label: string; to: string; icon?: React.ReactNode }[] }) {
   const location = useLocation();
+  const matched = items.filter((it) => location.pathname === it.to || (it.to !== '/' && location.pathname.startsWith(it.to + '/')));
+  const activeTo = matched.reduce<string | null>((best, it) => (best === null || it.to.length > best.length ? it.to : best), null);
   return (
     <div className="page-tabs" role="tablist">
       {items.map((it) => {
-        const active = location.pathname === it.to || (it.to !== '/' && location.pathname.startsWith(it.to + '/'));
+        const active = activeTo === it.to;
         return (
           <NavLink key={it.to} to={it.to} role="tab" aria-selected={active} className={`page-tab ${active ? 'active' : ''}`}>
             {it.icon}

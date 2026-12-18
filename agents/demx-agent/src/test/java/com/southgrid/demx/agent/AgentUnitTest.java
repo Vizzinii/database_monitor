@@ -79,17 +79,17 @@ class AgentUnitTest {
         DbCollector.DbTarget a = new DbCollector.DbTarget(1, "192.168.17.129", 5238, "SYSDBA", "x", "EXAMSVR", "",
             Map.of());
         // 2026-12-18 复审二轮：未显式给 socketTimeout 时注入默认 30s
-        assertEquals("jdbc:dm://192.168.17.129:5238?socketTimeout=30000", a.jdbcUrl());
+        assertEquals("jdbc:dm://192.168.17.129:5238?connectTimeout=5000&socketTimeout=30000", a.jdbcUrl());
         DbCollector.DbTarget b = new DbCollector.DbTarget(1, "127.0.0.1", 5238, "SYSDBA", "x", "EXAMSVR",
             "loginEncrypt=false&foo=bar", Map.of());
         // 非白名单 foo=bar 被 Agent 侧拒绝，不拼进 URL
         assertThrows(IllegalArgumentException.class, b::jdbcUrl);
         DbCollector.DbTarget c = new DbCollector.DbTarget(1, "127.0.0.1", 5238, "SYSDBA", "x", "EXAMSVR",
             "loginEncrypt=false&loginMode=1", Map.of());
-        assertEquals("jdbc:dm://127.0.0.1:5238?loginEncrypt=false&loginMode=1&socketTimeout=30000", c.jdbcUrl());
+        assertEquals("jdbc:dm://127.0.0.1:5238?loginEncrypt=false&loginMode=1&connectTimeout=5000&socketTimeout=30000", c.jdbcUrl());
         DbCollector.DbTarget d = new DbCollector.DbTarget(1, "127.0.0.1", 5238, "SYSDBA", "x", "EXAMSVR",
             "socketTimeout=5000", Map.of());
-        assertEquals("jdbc:dm://127.0.0.1:5238?socketTimeout=5000", d.jdbcUrl());
+        assertEquals("jdbc:dm://127.0.0.1:5238?socketTimeout=5000&connectTimeout=5000", d.jdbcUrl());
     }
 
     @Test

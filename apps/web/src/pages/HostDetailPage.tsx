@@ -1,11 +1,17 @@
 import React from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { NavLink, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import type { AgentNode, AlertEvent, OverviewData } from '../types';
-import { useAsync, ErrorBanner, EmptyState, Spinner, StatusBadge, Sparkline, MetricTile } from '../ui';
+import { useAsync, ErrorBanner, EmptyState, Spinner, StatusBadge, MetricTile } from '../ui';
 import { useRefreshOnTick, useShell, PageTabs } from '../Shell';
 import { fmtTime, fmtUptime, hostStatus, metricLabel, metricNumber, metricText, trimNum } from '../format';
-import { IconDatabase, IconMonitor } from '../Icons';
+import { IconDatabase, IconMonitor, IconTerminal } from '../Icons';
+import { HOST_LEGACY_METRICS, NewMetricsTable, SampleStatus, TrendCard, TrendSection } from '../MetricViews';
+import { hostGroupNames } from '../hostGroups';
+
+export { SampleStatus, TrendCard };
+/** W0-B 既有 12 项主机指标（基础表保持 12 行；W1 新指标单独在 NewMetricsTable 展示）。 */
+export const HOST_METRICS = HOST_LEGACY_METRICS;
 
 interface HostOverview extends OverviewData {
   alerts: AlertEvent[];
@@ -15,7 +21,7 @@ interface HostOverview extends OverviewData {
 export default function HostDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { markUpdated } = useShell();
+  const { markUpdated, can } = useShell();
   const { data, loading, error, reload } = useAsync<HostOverview>(async () => {
     const ov = await api<HostOverview>(`/api/hosts/${id}/overview`);
     markUpdated();
@@ -26,23 +32,24 @@ export default function HostDetailPage() {
   const host = data?.host;
   const live = host?.status === 'ONLINE';
   const st = hostStatus(host?.status || 'UNKNOWN');
-  const history = data?.history || {};
+  const L = host?.latest || {};
 
   if (loading && !data) return <div className="card loading-card"><Spinner /> 加载中…</div>;
   if (error && !data) return <ErrorBanner message={error} onRetry={() => void reload(false)} />;
   if (!host) return <EmptyState>主机不存在</EmptyState>;
 
-  const L = host.latest || {};
-  const trend = (m: string) => (history[m] || []).map((p) => (p.status === 'OK' && p.value !== null ? Number(p.value) : null));
   const activeAlerts = data?.alerts.filter((a) => a.status === 'ACTIVE') || [];
   const agent = data?.agent;
+  const groupNames = hostGroupNames(host);
+
+  const monitorTabs = [
+    ...(can('host.view') ? [{ label: '主机', to: '/hosts', icon: <IconMonitor size={16} /> }] : []),
+    ...(can('db.view') ? [{ label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> }] : []),
+  ];
 
   return (
     <>
-      <PageTabs items={[
-        { label: '主机', to: '/hosts', icon: <IconMonitor size={16} /> },
-        { label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> },
-      ]} />
+      <PageTabs items={monitorTabs} />
       <div className="content-inner" data-testid="host-detail">
         <div className="detail-head">
           <div className="detail-title">
@@ -53,7 +60,12 @@ export default function HostDetailPage() {
             {!live && <span className="detail-unknown-hint">已失联或状态未知：数值不显示过期缓存</span>}
           </div>
           <div className="detail-tabs">
-            <span className="detail-subtab active">概览</span>
+            <NavLink end to={`/hosts/${host.id}`} className={({ isActive }) => `detail-subtab ${isActive ? 'active' : ''}`}>概览</NavLink>
+            {can('command.view') && (
+              <NavLink to={`/hosts/${host.id}/commands`} className={({ isActive }) => `detail-subtab ${isActive ? 'active' : ''}`}>
+                <IconTerminal size={14} /> 远程命令
+              </NavLink>
+            )}
           </div>
         </div>
 
@@ -75,6 +87,7 @@ export default function HostDetailPage() {
               <div><dt>最近心跳</dt><dd>{fmtTime(host.lastHeartbeatAt)}</dd></div>
               <div><dt>最近上报</dt><dd>{fmtTime(host.lastReportAt)}</dd></div>
               <div><dt>IP 列表</dt><dd>{(host.ipList || []).join(', ') || '—'}</dd></div>
+              <div><dt>资源组</dt><dd>{groupNames.length ? groupNames.join('、') : '未分组'}</dd></div>
             </dl>
           </section>
 
@@ -82,7 +95,7 @@ export default function HostDetailPage() {
             <div className="card-title">代理信息</div>
             <dl className="kv-grid">
               <div><dt>Agent 状态</dt><dd><StatusBadge tone={st.tone} text={st.text} /></dd></div>
-              <div><dt>Agent 版本</dt><dd>{agent?.version || '—'}</dd></div>
+              <div><dt>Agent 版本</dt><dd>{agent?.version || '—'}{agent?.protocolVersion ? `（协议 ${agent.protocolVersion}）` : ''}</dd></div>
               <div><dt>能力</dt><dd>{(agent?.capabilities || []).join(', ') || '—'}</dd></div>
               <div><dt>Agent 密钥</dt><dd className="mono small">{agent?.agentKeyMasked || '—'}</dd></div>
               <div><dt>最近心跳距今</dt><dd>{live && host.heartbeatAgeSec !== null && host.heartbeatAgeSec !== undefined ? `${host.heartbeatAgeSec}s` : '—'}</dd></div>
@@ -107,12 +120,18 @@ export default function HostDetailPage() {
               sub={recordedAt(L['host.disk.usage_percent'])} hint="host.disk.usage_percent" />
           </div>
 
-          <div className="trend-row">
-            <TrendCard title="CPU使用率趋势" unit="%" data={trend('host.cpu.usage_percent')} color="#2f6bff" />
-            <TrendCard title="内存使用率趋势" unit="%" data={trend('host.memory.usage_percent')} color="#f08a24" />
-            <TrendCard title="交换区使用率趋势" unit="%" data={trend('host.swap.usage_percent')} color="#e2a100" />
-            <TrendCard title="1分钟平均负载趋势" unit="" data={trend('host.load.1m')} color="#18a07c" />
-          </div>
+          {/* W1：历史趋势改走 GET /api/metrics/query（raw/5m/1h/12h/auto + 时间范围） */}
+          <TrendSection
+            resourceType="HOST"
+            resourceId={host.id}
+            testId="host-trends"
+            specs={[
+              { metric: 'host.cpu.usage_percent', title: 'CPU使用率趋势', unit: '%', color: '#2f6bff' },
+              { metric: 'host.memory.usage_percent', title: '内存使用率趋势', unit: '%', color: '#f08a24' },
+              { metric: 'host.swap.usage_percent', title: '交换区使用率趋势', unit: '%', color: '#e2a100' },
+              { metric: 'host.load.1m', title: '1分钟平均负载趋势', unit: '', color: '#18a07c' },
+            ]}
+          />
 
           <div className="card-subtitle">全部已采指标（12 项）</div>
           <div className="table-scroll">
@@ -136,8 +155,13 @@ export default function HostDetailPage() {
               </tbody>
             </table>
           </div>
+
+          {/* W1.4 新指标（磁盘读/写等待等）：按真实样本展示，未采显示 — */}
+          <NewMetricsTable target="HOST" latest={L} live={live} testId="host-w1-metric-table" />
+
           <div className="form-hint">
-            未采项（磁盘读等待、磁盘写等待等）不展示假数据；数据库级 CPU/内存/IO 指标不在 W0-B 范围（W1）。
+            W0-B 既有 12 项主机指标保持原表结构；W1 新增指标（磁盘读等待/磁盘写等待等）单独展示在“W1 新指标”表中。
+            未采项显示 <code>—</code>，不显示假数据；数据库级 CPU/内存/IO 指标不在本页范围。
           </div>
         </section>
 
@@ -187,40 +211,7 @@ export default function HostDetailPage() {
   );
 }
 
-export const HOST_METRICS = [
-  'host.cpu.usage_percent', 'host.memory.usage_percent', 'host.swap.usage_percent', 'host.disk.usage_percent',
-  'host.load.1m', 'host.load.5m', 'host.load.15m', 'host.net.rx_kbps', 'host.net.tx_kbps',
-  'host.disk.read_kbps', 'host.disk.write_kbps', 'host.uptime_seconds',
-];
-
 export function recordedAt(s?: { collectedAt?: string | null; receivedAt?: string | null }): string {
   if (!s) return '暂无样本';
   return s.collectedAt ? `采集于 ${fmtTime(s.collectedAt)}` : '暂无样本';
-}
-
-export function SampleStatus({ sample }: { sample?: { status: string; error?: string | null } }) {
-  if (!sample) return <span className="muted">无样本（—）</span>;
-  if (sample.status === 'OK') return <span className="sample-ok">OK</span>;
-  if (sample.status === 'ERROR') return <span className="sample-error" title={sample.error || ''}>ERROR</span>;
-  if (sample.status === 'NO_DATA') return <span className="sample-nodata">NO_DATA</span>;
-  return <span className="muted">{sample.status}</span>;
-}
-
-export function TrendCard({ title, unit, data, color }: { title: string; unit: string; data: (number | null)[]; color: string }) {
-  const pts = data.filter((v): v is number => v !== null && Number.isFinite(v));
-  const latest = pts.length ? pts[pts.length - 1] : null;
-  const min = pts.length ? Math.min(...pts) : null;
-  const max = pts.length ? Math.max(...pts) : null;
-  return (
-    <div className="trend-card">
-      <div className="trend-head">
-        <span className="trend-title">{title}</span>
-        <span className="trend-latest">{latest === null ? '暂无趋势' : `${trimNum(latest)}${unit}`}</span>
-      </div>
-      <Sparkline data={data} width={210} height={48} color={color} />
-      <div className="trend-range">
-        <span>最小 {min === null ? '—' : trimNum(min)}</span><span>最大 {max === null ? '—' : trimNum(max)}</span><span>{data.length} 点</span>
-      </div>
-    </div>
-  );
 }

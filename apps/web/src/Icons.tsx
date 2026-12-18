@@ -25,3 +25,9 @@ export const IconTrash = (p: P) => (<svg {...S(p)}><path d="M4 7h16M9.5 7V4.5h5V
 export const IconEdit = (p: P) => (<svg {...S(p)}><path d="M4 20h4.2L19.5 8.7l-4.2-4.2L4 15.8V20Z"/><path d="m13.5 6.3 4.2 4.2"/></svg>);
 export const IconClock = (p: P) => (<svg {...S(p)}><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>);
 export const IconShield = (p: P) => (<svg {...S(p)}><path d="M12 3 4.5 6v6c0 4.4 3.2 7.8 7.5 9 4.3-1.2 7.5-4.6 7.5-9V6L12 3Z"/><path d="m8.5 12 2.4 2.4 4.6-4.8"/></svg>);
+export const IconUsers = (p: P) => (<svg {...S(p)}><circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.2 3-5 6.2-5s5.6 1.8 6.2 5"/><path d="M15.5 5.2a3.2 3.2 0 0 1 0 5.8M17.5 14.8c2 .5 3.3 2 3.8 4.4"/></svg>);
+export const IconFolder = (p: P) => (<svg {...S(p)}><path d="M3 7.5V5.8C3 4.8 3.8 4 4.8 4h4.4l2 2.2h8c1 0 1.8.8 1.8 1.8v10.2c0 1-.8 1.8-1.8 1.8H4.8C3.8 20 3 19.2 3 18.2V7.5Z"/></svg>);
+export const IconList = (p: P) => (<svg {...S(p)}><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg>);
+export const IconTerminal = (p: P) => (<svg {...S(p)}><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12.5 15H17"/></svg>);
+export const IconPlay = (p: P) => (<svg {...S(p)}><path d="M7 5.2v13.6L19 12 7 5.2Z"/></svg>);
+export const IconStop = (p: P) => (<svg {...S(p)}><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>);

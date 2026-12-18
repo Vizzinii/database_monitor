@@ -1,0 +1,23 @@
+package com.southgrid.demx.agent;
+
+import java.util.List;
+import java.util.Set;
+
+/** Agent 协议 v1.2 常量（W1.6）：协议版本、能力宣告、W1 最小命令白名单。 */
+public final class AgentProtocol {
+    private AgentProtocol() {
+    }
+
+    public static final String PROTOCOL_VERSION = "1.2";
+
+    /** 注册/心跳宣告的完整能力：旧能力 host/db/probe + v1.2 新能力。 */
+    public static final List<String> CAPABILITIES = List.of(
+        "host", "db", "probe",
+        "commands.v1", "agent.ping", "agent.sync_config", "collect.now");
+
+    /** W1 允许的命令白名单；任意 shell/脚本/文件写/进程控制不在此列，平台与 Agent 双重校验。 */
+    public static final Set<String> COMMANDS = Set.of("agent.ping", "agent.sync_config", "collect.now");
+
+    /** collect.now 的 target 参数白名单。 */
+    public static final Set<String> COLLECT_TARGETS = Set.of("ALL", "HOST");
+}

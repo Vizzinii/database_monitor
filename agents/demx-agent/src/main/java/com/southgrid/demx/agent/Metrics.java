@@ -7,13 +7,14 @@ import java.util.Map;
 /** Agent 侧指标清单（与平台端 com.southgrid.demx.model.MetricCatalog、docs/metrics/metric-dictionary.md 一致）。 */
 public final class Metrics {
     public static final String HOST_FAMILY = "host.stat";
-    public static final List<String> DB_FAMILIES = List.of("db.info", "db.stat", "db.tablespace", "db.arch");
+    public static final List<String> DB_FAMILIES = List.of("db.info", "db.stat", "db.tablespace", "db.arch",
+        "db.memory", "db.redo", "db.trx");
 
     public static final List<String> HOST_METRICS = List.of(
         "host.cpu.usage_percent", "host.memory.usage_percent", "host.swap.usage_percent",
         "host.disk.usage_percent", "host.load.1m", "host.load.5m", "host.load.15m",
         "host.net.rx_kbps", "host.net.tx_kbps", "host.disk.read_kbps", "host.disk.write_kbps",
-        "host.uptime_seconds");
+        "host.uptime_seconds", "host.disk.read_wait_ms_per_op", "host.disk.write_wait_ms_per_op");
 
     private static final Map<String, List<String>> FAMILY_METRICS = new LinkedHashMap<>();
 
@@ -30,6 +31,13 @@ public final class Metrics {
             "db.tablespace.used_mb", "db.tablespace.free_mb", "db.tablespace.count"));
         FAMILY_METRICS.put("db.arch", List.of(
             "db.archive.mode", "db.archive.enabled", "db.archived_log.count"));
+        FAMILY_METRICS.put("db.memory", List.of(
+            "db.memory.buffer_pool_mb", "db.memory.buffer_pool_free_mb", "db.memory.buffer_pool_hit_percent",
+            "db.memory.pool_used_mb", "db.memory.pool_total_mb", "db.memory.pool_used_percent"));
+        FAMILY_METRICS.put("db.redo", List.of(
+            "db.redo.total_mb", "db.redo.used_mb", "db.redo.free_mb", "db.redo.usage_percent"));
+        FAMILY_METRICS.put("db.trx", List.of(
+            "db.trx.active_count", "db.trx.deadlock_count"));
     }
 
     private static final Map<String, String> UNITS = new LinkedHashMap<>();
@@ -47,6 +55,8 @@ public final class Metrics {
         UNITS.put("host.disk.read_kbps", "KB/s");
         UNITS.put("host.disk.write_kbps", "KB/s");
         UNITS.put("host.uptime_seconds", "s");
+        UNITS.put("host.disk.read_wait_ms_per_op", "ms/op");
+        UNITS.put("host.disk.write_wait_ms_per_op", "ms/op");
         UNITS.put("db.instance.open", "bool");
         UNITS.put("db.instance.mode", "");
         UNITS.put("db.instance.version", "");
@@ -67,6 +77,18 @@ public final class Metrics {
         UNITS.put("db.archive.mode", "");
         UNITS.put("db.archive.enabled", "bool");
         UNITS.put("db.archived_log.count", "count");
+        UNITS.put("db.memory.buffer_pool_mb", "MB");
+        UNITS.put("db.memory.buffer_pool_free_mb", "MB");
+        UNITS.put("db.memory.buffer_pool_hit_percent", "%");
+        UNITS.put("db.memory.pool_used_mb", "MB");
+        UNITS.put("db.memory.pool_total_mb", "MB");
+        UNITS.put("db.memory.pool_used_percent", "%");
+        UNITS.put("db.redo.total_mb", "MB");
+        UNITS.put("db.redo.used_mb", "MB");
+        UNITS.put("db.redo.free_mb", "MB");
+        UNITS.put("db.redo.usage_percent", "%");
+        UNITS.put("db.trx.active_count", "count");
+        UNITS.put("db.trx.deadlock_count", "count");
     }
 
     private Metrics() {
@@ -90,6 +112,12 @@ public final class Metrics {
                 return 600;
             case "gather_db_arch_freq":
                 return 60;
+            case "gather_db_memory_freq":
+                return 60;
+            case "gather_db_redo_freq":
+                return 60;
+            case "gather_db_trx_freq":
+                return 60;
             default:
                 return 60;
         }
@@ -105,6 +133,12 @@ public final class Metrics {
                 return "gather_db_tablespace_freq";
             case "db.arch":
                 return "gather_db_arch_freq";
+            case "db.memory":
+                return "gather_db_memory_freq";
+            case "db.redo":
+                return "gather_db_redo_freq";
+            case "db.trx":
+                return "gather_db_trx_freq";
             default:
                 return null;
         }

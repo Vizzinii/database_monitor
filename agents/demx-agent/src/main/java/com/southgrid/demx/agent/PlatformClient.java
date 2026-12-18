@@ -3,12 +3,17 @@ package com.southgrid.demx.agent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
+import java.io.FileInputStream;
+import java.security.KeyStore;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 
 /** 平台 HTTP 客户端：全部为主动出站请求；不监听任何端口。 */
 public final class PlatformClient {
@@ -29,11 +34,37 @@ public final class PlatformClient {
     private final ObjectMapper mapper = new ObjectMapper();
 
     public PlatformClient(String baseUrl) {
+        this(baseUrl, "", "", "PKCS12");
+    }
+
+    /**
+     * W1.2：HTTPS 默认使用 JVM 默认信任库校验证书与主机名（不信任全部证书）；测试环境可在
+     * agent.properties 显式给出 tls.truststore/tls.truststore.password/tls.truststore.type，
+     * 仅信任该 trustStore 中的 CA/自签证书。
+     */
+    public PlatformClient(String baseUrl, String trustStorePath, String trustStorePassword, String trustStoreType) {
         this.baseUrl = baseUrl;
-        this.http = HttpClient.newBuilder()
+        HttpClient.Builder builder = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
-            .version(HttpClient.Version.HTTP_1_1)
-            .build();
+            .version(HttpClient.Version.HTTP_1_1);
+        if (trustStorePath != null && !trustStorePath.isBlank()) {
+            try {
+                KeyStore ts = KeyStore.getInstance(trustStoreType == null || trustStoreType.isBlank()
+                    ? "PKCS12" : trustStoreType);
+                try (FileInputStream in = new FileInputStream(trustStorePath)) {
+                    ts.load(in, trustStorePassword == null ? new char[0] : trustStorePassword.toCharArray());
+                }
+                TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+                tmf.init(ts);
+                SSLContext ctx = SSLContext.getInstance("TLS");
+                ctx.init(null, tmf.getTrustManagers(), null);
+                builder.sslContext(ctx);
+            } catch (Exception e) {
+                throw new IllegalStateException("Agent TLS trustStore 加载失败: " + e.getClass().getSimpleName()
+                    + (e.getMessage() == null ? "" : " " + e.getMessage()), e);
+            }
+        }
+        this.http = builder.build();
     }
 
     public Resp register(String agentId, String agentKey, String enrollKey, Map<String, Object> body) {
@@ -72,6 +103,23 @@ public final class PlatformClient {
 
     public Resp probeResult(String agentId, String agentKey, Map<String, Object> body) {
         return jsonPost("/agent/probes/result", agentId, agentKey, body, 10000);
+    }
+
+    /** 协议 v1.2：原子领取一条本 Agent 的命令（可空 requestBody 也可带 capabilities 数组）。 */
+    public Resp claimCommands(String agentId, String agentKey, Map<String, Object> body) {
+        return jsonPost("/agent/commands/claim", agentId, agentKey, body == null ? Map.of() : body, 10000);
+    }
+
+    /** 协议 v1.2：回传命令结果（幂等；同一 commandId/attempt 重试安全）。 */
+    public Resp commandResult(String agentId, String agentKey, String commandId, Map<String, Object> body) {
+        String encoded;
+        try {
+            encoded = URLEncoder.encode(commandId == null ? "" : commandId, StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("invalid commandId", e);
+        }
+        return jsonPost("/agent/commands/" + encoded + "/result", agentId, agentKey, body, 10000);
     }
 
     private Resp jsonPost(String path, String agentId, String agentKey, Map<String, Object> body, int timeoutMs) {

@@ -17,8 +17,13 @@ public final class AgentConfig {
     public final long heartbeatIntervalMs;
     public final long reportIntervalMs;
     public final long probePollIntervalMs;
+    public final long commandPollIntervalMs;
     public final long hostSampleWindowMs;
     public final Path stateFile;
+    /** W1.2 可选：显式配置的信任库（测试环境自签证书）。为空时使用 JVM 默认信任库，不信任所有证书。 */
+    public final String tlsTrustStore;
+    public final String tlsTrustStorePassword;
+    public final String tlsTrustStoreType;
 
     private AgentConfig(Path home, Properties p) {
         this.home = home;
@@ -29,7 +34,12 @@ public final class AgentConfig {
         this.heartbeatIntervalMs = seconds(p.getProperty("heartbeat.interval.sec", "15"), 15, 1, 3600) * 1000L;
         this.reportIntervalMs = seconds(p.getProperty("report.interval.sec", "1"), 1, 1, 3600) * 1000L;
         this.probePollIntervalMs = seconds(p.getProperty("probe.poll.interval.ms", "1000"), 1000, 200, 600000);
+        // W1.6 协议 v1.2：命令轮询周期（仍为 Agent 主动出站；默认 5s，上限 60s）
+        this.commandPollIntervalMs = seconds(p.getProperty("command.poll.interval.ms", "5000"), 5000, 500, 60000);
         this.hostSampleWindowMs = seconds(p.getProperty("host.sample.window.ms", "1000"), 1000, 50, 10000);
+        this.tlsTrustStore = p.getProperty("tls.truststore", "").trim();
+        this.tlsTrustStorePassword = p.getProperty("tls.truststore.password", "");
+        this.tlsTrustStoreType = p.getProperty("tls.truststore.type", "PKCS12").trim();
         String state = p.getProperty("state.file", "data/state.properties").trim();
         Path sp = Paths.get(state);
         this.stateFile = sp.isAbsolute() ? sp : home.resolve(sp).normalize();

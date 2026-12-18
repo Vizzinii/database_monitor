@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, errorMessage } from '../api';
+import { api, errorMessage, settle } from '../api';
 import type { AlertEvent, DbInstance, Host, ProbeResult, DirectTestResult, SystemConfigItem } from '../types';
 import { useAsync, ErrorBanner, EmptyState, Modal, ConfirmDialog, Spinner, StatusBadge, useToast } from '../ui';
 import { useRefreshOnTick, useShell, PageTabs } from '../Shell';
@@ -19,7 +19,8 @@ interface DbsData {
 export default function DatabasesPage() {
   const navigate = useNavigate();
   const toast = useToast();
-  const { markUpdated } = useShell();
+  const { markUpdated, can } = useShell();
+  const canManage = can('db.manage');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<DbInstance | null | undefined>(undefined); // undefined=closed, null=add
   const [deleting, setDeleting] = useState<DbInstance | null>(null);
@@ -28,11 +29,11 @@ export default function DatabasesPage() {
   const { data, loading, error, reload } = useAsync<DbsData>(async () => {
     const [d, a, h] = await Promise.all([
       api<{ items: DbInstance[] }>('/api/db-instances'),
-      api<{ items: AlertEvent[] }>('/api/alert-events?status=ACTIVE&limit=500'),
-      api<{ items: Host[] }>('/api/hosts'),
+      settle(api<{ items: AlertEvent[] }>('/api/alert-events?status=ACTIVE&limit=500')),
+      settle(api<{ items: Host[] }>('/api/hosts')),
     ]);
     markUpdated();
-    return { dbs: d.items || [], active: a.items || [], hosts: h.items || [], probes: null };
+    return { dbs: d.items || [], active: a.data?.items || [], hosts: h.data?.items || [], probes: null };
   });
   useRefreshOnTick(reload);
 
@@ -69,8 +70,8 @@ export default function DatabasesPage() {
   return (
     <>
       <PageTabs items={[
-        { label: '主机', to: '/hosts', icon: <IconMonitor size={16} /> },
-        { label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> },
+        ...(can('host.view') ? [{ label: '主机', to: '/hosts', icon: <IconMonitor size={16} /> }] : []),
+        ...(can('db.view') ? [{ label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> }] : []),
       ]} />
       <div className="content-inner">
         <div className="toolbar" data-testid="db-toolbar">
@@ -84,7 +85,7 @@ export default function DatabasesPage() {
             <input placeholder="名称/集群名称" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="搜索数据库" />
           </div>
           <button type="button" className="btn btn-ghost-blue" onClick={() => void reload(false)}><IconRefresh size={14} /> 刷新</button>
-          <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="db-add-btn"><IconPlus size={14} /> 添加</button>
+          {canManage && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="db-add-btn"><IconPlus size={14} /> 添加</button>}
         </div>
 
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
@@ -107,15 +108,19 @@ export default function DatabasesPage() {
                     <th style={{ minWidth: 72 }}>QPS</th>
                     <th style={{ minWidth: 92 }}>等待任务数</th>
                     <th style={{ minWidth: 60 }}>锁数</th>
+                    <th style={{ minWidth: 96 }} title="W1.4 新指标 db.memory.buffer_pool_hit_percent（不是数据库级 CPU/内存使用率）">缓冲池命中率</th>
+                    <th style={{ minWidth: 96 }} title="W1.4 新指标 db.memory.pool_used_percent">内存池占用率</th>
+                    <th style={{ minWidth: 92 }} title="W1.4 新指标 db.redo.usage_percent">重做日志使用率</th>
+                    <th style={{ minWidth: 78 }} title="W1.4 新指标 db.trx.active_count">活跃事务</th>
                     <th style={{ minWidth: 60 }}>告警</th>
                     <th style={{ minWidth: 64 }}>健康度</th>
                     <th style={{ minWidth: 190 }}>操作</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr className="group-row"><td colSpan={14}><span className="group-caret">⌄</span> 单实例（{filtered.length}）</td></tr>
+                  <tr className="group-row"><td colSpan={18}><span className="group-caret">⌄</span> 单实例（{filtered.length}）</td></tr>
                   {filtered.length === 0 && (
-                    <tr><td colSpan={14}><EmptyState>暂无数据库监控对象，点击右上角“添加”手动添加实例</EmptyState></td></tr>
+                    <tr><td colSpan={18}><EmptyState>暂无数据库监控对象，点击右上角“添加”手动添加实例</EmptyState></td></tr>
                   )}
                   {filtered.map((d) => {
                     const live = d.enabled && d.status === 'ONLINE';
@@ -143,12 +148,17 @@ export default function DatabasesPage() {
                         <td>{live ? metricText('db.qps', L['db.qps'], true) : '—'}</td>
                         <td>{intSample('db.trx.wait_count')}</td>
                         <td>{intSample('db.locks.total')}</td>
+                        {/* W1.4 新指标（真实样本；未采/旧样本显示 —）；数据库级 CPU/内存/磁盘/网络列仍未实现，不在此伪造 */}
+                        <td data-metric="db.memory.buffer_pool_hit_percent">{metricText('db.memory.buffer_pool_hit_percent', L['db.memory.buffer_pool_hit_percent'], live)}</td>
+                        <td data-metric="db.memory.pool_used_percent">{metricText('db.memory.pool_used_percent', L['db.memory.pool_used_percent'], live)}</td>
+                        <td data-metric="db.redo.usage_percent">{metricText('db.redo.usage_percent', L['db.redo.usage_percent'], live)}</td>
+                        <td data-metric="db.trx.active_count">{metricText('db.trx.active_count', L['db.trx.active_count'], live)}</td>
                         <td>{live && ac > 0 ? <span className="alert-pill alert-pill-orange">{ac}</span> : <span className="muted">--</span>}</td>
                         <td className="muted" title="W0-B 未采集健康度口径，W1 对齐；不显示假数值">--</td>
                         <td className="ops-cell">
                           <a href={`/databases/${d.id}`} onClick={(e) => { e.preventDefault(); navigate(`/databases/${d.id}`); }}>打开</a>
-                          <button type="button" className="link-btn" onClick={() => setEditing(d)}>编辑</button>
-                          <button type="button" className="link-btn link-danger" onClick={() => setDeleting(d)}>删除</button>
+                          {canManage && <button type="button" className="link-btn" onClick={() => setEditing(d)}>编辑</button>}
+                          {canManage && <button type="button" className="link-btn link-danger" onClick={() => setDeleting(d)}>删除</button>}
                         </td>
                       </tr>
                     );
@@ -157,9 +167,11 @@ export default function DatabasesPage() {
               </table>
             </div>
             <div className="table-foot-note">
-              数据来自 Agent 周期上报的最新 OK 样本（未采项整列不显示；未采项以 <code>--</code> 标记，不显示假 0）。
+              数据来自 Agent 周期上报的最新 OK 样本（未采项以 <code>—</code>/<code>--</code> 标记，不显示假 0）。
+              “缓冲池命中率 / 内存池占用率 / 重做日志使用率 / 活跃事务”为 W1.4 新增数据库指标（真实样本，未采显示 <code>—</code>）；
+              数据库级 CPU/内存/磁盘/网络/QPS(IN PL/SQL) 列仍未实现（D4 保留）。
               数据库失联阈值 <code>db_invalid_time</code>（默认 300s）：超过阈值未收到上报显示“未知”，数值显示“—”。
-              “健康度”与数据库级 CPU/内存/IO 不在 W0-B 范围（W1）。
+              “健康度”仍未实现口径，显示 <code>--</code>（D3）。
             </div>
           </div>
         )}

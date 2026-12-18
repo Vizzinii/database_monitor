@@ -8,7 +8,8 @@ import { IconAlert, IconBell, IconEdit, IconPlus, IconTrash } from '../Icons';
 
 export default function AlertRulesPage() {
   const toast = useToast();
-  const { markUpdated } = useShell();
+  const { markUpdated, can } = useShell();
+  const canManage = can('alert.manage');
   const [editing, setEditing] = useState<AlertRule | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<AlertRule | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +62,7 @@ export default function AlertRulesPage() {
         <div className="toolbar">
           <div className="toolbar-title">告警规则（{rules.length}）</div>
           <div className="toolbar-spacer" />
-          <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="rule-add-btn"><IconPlus size={14} /> 添加规则</button>
+          {canManage && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="rule-add-btn"><IconPlus size={14} /> 添加规则</button>}
         </div>
         <div className="form-hint" style={{ marginBottom: 10 }}>
           规则只针对<strong>已采数值指标</strong>：指标 + 比较符 + 阈值 + 持续次数（+持续时间）+ 级别。每次收到 Agent 的 OK 样本即评估一次（60s 主机 / 30–60s 数据库等，取决于采集频率）；
@@ -105,9 +106,10 @@ export default function AlertRulesPage() {
                       <td className="small">{r.description || '—'}</td>
                       <td>{fmtTime(r.updatedAt)}</td>
                       <td className="ops-cell">
-                        <button type="button" className="link-btn" onClick={() => setEditing(r)}><IconEdit size={13} /> 编辑</button>
-                        <button type="button" className="link-btn" onClick={() => void toggle(r)}>{r.enabled ? '停用' : '启用'}</button>
-                        <button type="button" className="link-btn link-danger" onClick={() => setDeleting(r)}><IconTrash size={13} /> 删除</button>
+                        {canManage && <button type="button" className="link-btn" onClick={() => setEditing(r)}><IconEdit size={13} /> 编辑</button>}
+                        {canManage && <button type="button" className="link-btn" onClick={() => void toggle(r)}>{r.enabled ? '停用' : '启用'}</button>}
+                        {canManage && <button type="button" className="link-btn link-danger" onClick={() => setDeleting(r)}><IconTrash size={13} /> 删除</button>}
+                        {!canManage && <span className="muted small">只读（缺少 alert.manage）</span>}
                       </td>
                     </tr>
                   ))}

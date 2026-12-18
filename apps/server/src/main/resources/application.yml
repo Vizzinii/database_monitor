@@ -28,6 +28,14 @@ server:
   port: ${DEMX_PORT:18080}
   address: ${DEMX_BIND_ADDRESS:127.0.0.1}
   shutdown: graceful
+  # W1.2 TLS：默认关闭（测试机经回环/SSH 隧道）。开启时设置 DEMX_TLS_ENABLED=true 并提供 keystore；
+  # 自签测试证书生成见 scripts/tls/gen_self_signed.sh（证书/口令不入库，放非同步部署目录）。
+  ssl:
+    enabled: ${DEMX_TLS_ENABLED:false}
+    key-store: ${DEMX_TLS_KEYSTORE:}
+    key-store-password: ${DEMX_TLS_KEYSTORE_PASSWORD:}
+    key-store-type: ${DEMX_TLS_KEYSTORE_TYPE:PKCS12}
+    key-alias: ${DEMX_TLS_KEY_ALIAS:}
   error:
     include-message: never
     include-stacktrace: never
@@ -44,10 +52,15 @@ demx:
     probe-timeout-ms: 5000
     max-batch-samples: 500
   auth:
-    # 阶段二最小登录（单管理员）；默认关闭，测试环境在 server.env 中设为 true
-    enabled: ${DEMX_AUTH_ENABLED:false}
+    # W1 起新安装默认开启认证；false 仅允许显式开发 profile（DEMX_AUTH_ENABLED=false）
+    enabled: ${DEMX_AUTH_ENABLED:true}
     username: ${DEMX_AUTH_USER:admin}
     password: ${DEMX_AUTH_PASSWORD:}
+    session-ttl-minutes: ${DEMX_AUTH_SESSION_TTL_MIN:480}
+    login-max-failures: ${DEMX_AUTH_LOGIN_MAX_FAILURES:5}
+    login-lock-minutes: ${DEMX_AUTH_LOGIN_LOCK_MIN:15}
+    ip-max-failures: ${DEMX_AUTH_IP_MAX_FAILURES:10}
+    ip-window-minutes: ${DEMX_AUTH_IP_WINDOW_MIN:5}
 
 logging:
   level:

@@ -149,6 +149,23 @@ public class AgentStore {
             Rows.ts(now), Rows.ts(now), agentId);
     }
 
+    /** W1.7 人工编辑主机基本信息（不改 IP/状态/心跳/报告时间；Agent 重新注册会刷新硬件事实）。 */
+    public int updateHostProfile(long id, String name, String os, String osVersion, String arch, Integer cpuCores,
+                                 Long memTotalMb, Long diskTotalMb, LocalDateTime now) {
+        return jdbc.update("UPDATE HOST SET NAME=?, OS=?, OS_VERSION=?, ARCH=?, CPU_CORES=?, MEM_TOTAL_MB=?, "
+                + "DISK_TOTAL_MB=?, UPDATED_AT=? WHERE ID=?",
+            name, os, osVersion, arch, cpuCores, memTotalMb, diskTotalMb, Rows.ts(now), id);
+    }
+
+    /** W1.7 删除主机时同时移除其 Agent 注册（该 Agent 的密钥随之失效）；历史样本/事件保留。 */
+    public int deleteAgent(String agentId) {
+        return jdbc.update("DELETE FROM AGENT_NODE WHERE AGENT_ID=?", agentId);
+    }
+
+    public int deleteHost(long id) {
+        return jdbc.update("DELETE FROM HOST WHERE ID=?", id);
+    }
+
     public int updateHostNetwork(long id, String innerIp, String outerIp, String ipList, LocalDateTime now) {
         return jdbc.update("UPDATE HOST SET INNER_IP=?, OUTER_IP=?, IP_LIST=?, UPDATED_AT=? WHERE ID=?",
             innerIp, outerIp, ipList, Rows.ts(now), id);

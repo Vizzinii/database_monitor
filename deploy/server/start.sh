@@ -25,7 +25,11 @@ case "$BIND" in
   *:*) HEALTH_HOST="[$BIND]" ;;
   *) HEALTH_HOST="$BIND" ;;
 esac
-HEALTH_URL="http://${HEALTH_HOST}:${PORT}/api/health"
+# W1.2：TLS 开启时健康检查走 https（自签测试证书需 -k）；默认 http。
+if [ "${DEMX_TLS_ENABLED:-false}" = "true" ]; then HEALTH_SCHEME="https"; else HEALTH_SCHEME="http"; fi
+HEALTH_URL="${HEALTH_SCHEME}://${HEALTH_HOST}:${PORT}/api/health"
+CURL_TLS=()
+if [ "$HEALTH_SCHEME" = "https" ]; then CURL_TLS=(-k); fi
 mkdir -p "$APP_HOME/run" "$APP_HOME/logs" "$DEMX_LOG_DIR"
 if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
   echo "DEMX platform already running (pid $(cat "$PID_FILE"))"
@@ -51,8 +55,8 @@ nohup setsid "$JAVA_HOME/bin/java" \
   -jar "$JAR" > "$LOG" 2>&1 < /dev/null &
 echo $! > "$PID_FILE"
 for _ in $(seq 1 90); do
-  if curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; then
-    echo "DEMX platform started (pid $(cat "$PID_FILE")) at http://${HEALTH_HOST}:${PORT}/"
+  if curl -fsS "${CURL_TLS[@]}" --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; then
+    echo "DEMX platform started (pid $(cat "$PID_FILE")) at ${HEALTH_SCHEME}://${HEALTH_HOST}:${PORT}/"
     exit 0
   fi
   if ! kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then

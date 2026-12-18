@@ -18,11 +18,15 @@ case "$BIND" in
   *:*) HEALTH_HOST="[$BIND]" ;;
   *) HEALTH_HOST="$BIND" ;;
 esac
-HEALTH_URL="http://${HEALTH_HOST}:${PORT}/api/health"
+# W1.2：TLS 开启时状态检查走 https（自签测试证书用 curl -k）。
+if [ "${DEMX_TLS_ENABLED:-false}" = "true" ]; then HEALTH_SCHEME="https"; else HEALTH_SCHEME="http"; fi
+HEALTH_URL="${HEALTH_SCHEME}://${HEALTH_HOST}:${PORT}/api/health"
+CURL_TLS=()
+if [ "$HEALTH_SCHEME" = "https" ]; then CURL_TLS=(-k); fi
 PID_FILE="$APP_HOME/run/server.pid"
 if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
   echo "DEMX platform RUNNING (pid $(cat "$PID_FILE"))"
-  curl -fsS --max-time 3 "$HEALTH_URL" || true
+  curl -fsS "${CURL_TLS[@]}" --max-time 3 "$HEALTH_URL" || true
   echo
 else
   echo "DEMX platform NOT RUNNING"

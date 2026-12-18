@@ -1,18 +1,20 @@
 param(
-    [Parameter(Mandatory=$true)][string]$LocalFile,
-    [Parameter(Mandatory=$true)][string]$RemotePath
+    [Parameter(Mandatory = $true)][string]$LocalFile,
+    [Parameter(Mandatory = $true)][string]$RemotePath,
+    [string]$SshKey = '',
+    [string]$TopicFile = ''
 )
-# Upload one small file to the DEMX Kylin test VM via the latest Pinggy SSH endpoint.
+# Upload one small file to the DEMX Kylin test VM (W1.0: non-synchronised key/topic, Python fetch).
 $ErrorActionPreference = 'Stop'
-$workspace = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-$key = Join-Path $workspace 'demx-laptop-access\demx_laptop'
-$raw = & curl.exe -sS --max-time 40 'https://ntfy.sh/demx-<ntfy-topic-redacted>/raw?poll=1'
-$line = ($raw -split "`n" | Where-Object { $_ -match '^ssh -p (\d+) ' } | Select-Object -Last 1)
-if (-not $line) { throw "no endpoint from ntfy" }
-if ($line -notmatch '^ssh -p (\d+) -L \d+:127\.0\.0\.1:\d+ demxdev@(.+)$') { throw "unexpected endpoint: $line" }
-$port = $Matches[1]; $hostName = $Matches[2]
+if ($SshKey) { $env:DEMX_SSH_KEY = $SshKey }
+if ($TopicFile) { $env:DEMX_NTFY_TOPIC_FILE = $TopicFile }
+. (Join-Path $PSScriptRoot 'demx-lab.ps1')
+$ep = Get-DemxEndpoint
+$sshArgs = Get-DemxSshArgs -Endpoint $ep
+if ($RemotePath -notmatch "^/[A-Za-z0-9._/ -]+$" -or $RemotePath.Contains("'")) { throw "unsafe RemotePath" }
 $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $LocalFile).Path)
 $b64 = [Convert]::ToBase64String($bytes)
-$remote = "mkdir -p `$(dirname '$RemotePath') && echo $b64 | base64 -d > '$RemotePath'"
-& ssh.exe -i $key -p $port -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=NUL -o ConnectTimeout=20 -o BatchMode=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 "demxdev@$hostName" $remote
+$remoteDir = $RemotePath.Substring(0, $RemotePath.LastIndexOf('/'))
+$remote = "mkdir -p '$remoteDir' && echo $b64 | base64 -d > '$RemotePath' && chmod 600 '$RemotePath'"
+& ssh.exe @sshArgs "demxdev@$($ep.HostName)" $remote
 exit $LASTEXITCODE

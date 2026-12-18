@@ -100,9 +100,20 @@ public class DemxProperties {
     }
 
     public static class Auth {
-        private boolean enabled = false;
+        // W1 起新安装默认开启认证；false 只允许显式开发配置（DEMX_AUTH_ENABLED=false）。
+        private boolean enabled = true;
         private String username = "admin";
         private String password = "";
+        /** 会话滑动 TTL（分钟），默认 8 小时。 */
+        private int sessionTtlMinutes = 480;
+        /** 账号连续失败多少次锁定。 */
+        private int loginMaxFailures = 5;
+        /** 账号锁定时长（分钟）。 */
+        private int loginLockMinutes = 15;
+        /** 同一 IP 在窗口内允许的失败次数。 */
+        private int ipMaxFailures = 10;
+        /** IP 失败节流窗口（分钟）。 */
+        private int ipWindowMinutes = 5;
 
         public boolean isEnabled() {
             return enabled;
@@ -126,6 +137,46 @@ public class DemxProperties {
 
         public void setPassword(String password) {
             this.password = password;
+        }
+
+        public int getSessionTtlMinutes() {
+            return sessionTtlMinutes;
+        }
+
+        public void setSessionTtlMinutes(int sessionTtlMinutes) {
+            this.sessionTtlMinutes = sessionTtlMinutes;
+        }
+
+        public int getLoginMaxFailures() {
+            return loginMaxFailures;
+        }
+
+        public void setLoginMaxFailures(int loginMaxFailures) {
+            this.loginMaxFailures = loginMaxFailures;
+        }
+
+        public int getLoginLockMinutes() {
+            return loginLockMinutes;
+        }
+
+        public void setLoginLockMinutes(int loginLockMinutes) {
+            this.loginLockMinutes = loginLockMinutes;
+        }
+
+        public int getIpMaxFailures() {
+            return ipMaxFailures;
+        }
+
+        public void setIpMaxFailures(int ipMaxFailures) {
+            this.ipMaxFailures = ipMaxFailures;
+        }
+
+        public int getIpWindowMinutes() {
+            return ipWindowMinutes;
+        }
+
+        public void setIpWindowMinutes(int ipWindowMinutes) {
+            this.ipWindowMinutes = ipWindowMinutes;
         }
     }
 }

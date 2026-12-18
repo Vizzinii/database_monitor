@@ -14,15 +14,19 @@ interface HomeData {
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { markUpdated, dashboardInterval, pageInterval } = useShell();
+  const { markUpdated, dashboardInterval, pageInterval, can } = useShell();
+  const canAlertView = can('alert.view');
   const { data, loading, error, reload } = useAsync<HomeData>(async () => {
+    // 无 alert.view 权限的账号不请求告警事件（避免整页 403）；告警总览仅显示 dashboard 返回的汇总数字。
     const [dash, active] = await Promise.all([
       api<DashboardData>('/api/dashboard'),
-      api<{ items: AlertEvent[] }>('/api/alert-events?status=ACTIVE&limit=500'),
+      canAlertView
+        ? api<{ items: AlertEvent[] }>('/api/alert-events?status=ACTIVE&limit=500').catch(() => ({ items: [] as AlertEvent[] }))
+        : Promise.resolve({ items: [] as AlertEvent[] }),
     ]);
     markUpdated();
     return { dash, active: active.items || [] };
-  });
+  }, [canAlertView]);
   useRefreshOnTick(reload);
 
   const dash = data?.dash;
@@ -87,7 +91,7 @@ export default function HomePage() {
                 <div className="alert-overview-note">
                   <div>仅统计<strong>活动</strong>告警事件（ACTIVE），已恢复事件不计入。</div>
                   <div>进程告警不在 W0-B 范围。</div>
-                  <button type="button" className="link-btn" onClick={() => navigate('/alerts')}>查看全部告警 <IconArrowRight size={13} /></button>
+                  {canAlertView && <button type="button" className="link-btn" onClick={() => navigate('/alerts')}>查看全部告警 <IconArrowRight size={13} /></button>}
                 </div>
               </div>
             </section>
@@ -123,7 +127,7 @@ export default function HomePage() {
             <section className="card latest-alerts-card" data-testid="home-latest-alerts">
               <div className="overview-head">
                 <div className="card-title">最新告警实例</div>
-                <button type="button" className="link-btn" onClick={() => navigate('/alerts')}>查看更多 <IconArrowRight size={13} /></button>
+                {canAlertView && <button type="button" className="link-btn" onClick={() => navigate('/alerts')}>查看更多 <IconArrowRight size={13} /></button>}
               </div>
               {recent.length === 0 ? (
                 <EmptyState>暂无告警</EmptyState>
@@ -134,7 +138,7 @@ export default function HomePage() {
                   </thead>
                   <tbody>
                     {recent.map((e) => (
-                      <tr key={e.id} className="clickable" onClick={() => navigate('/alerts')}>
+                        <tr key={e.id} className="clickable" onClick={() => { if (canAlertView) navigate('/alerts'); }}>
                         <td>
                           <span className={`res-tag ${e.resourceType === 'DB' ? 'res-db' : 'res-host'}`}>
                             {e.resourceType === 'DB' ? <IconDatabase size={14} /> : <IconHost size={14} />}

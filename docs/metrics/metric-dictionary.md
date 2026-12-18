@@ -107,3 +107,36 @@ W0-A 页面列头中的 数据库级 `CPU使用率 / 内存使用率 / 磁盘读
 | db.arch | `gather_db_arch_freq` | 60 | `V$DATABASE/V$ARCHIVED_LOG` |
 
 频率改值（`PUT /api/collect-config`）立即 `configVersion+1`；Agent 在下一次 heartbeat/report 响应看到版本变化后拉取、按新频率调度（实测 60→30s：`db.stat` 相邻样本间隔从 60.49s 变为稳定的 30.16–30.25s；未改的 `db.arch` 保持 60.3–60.4s；配置生效延迟 14.65s，落在 1 个心跳周期内）。
+
+## 8. W1.4 第一批新增指标（2026-12-18，14 项）
+
+> 完整依据、SQL、实机实测值与 NO_DATA/ERROR 负例见 [w1-metric-spec.md](w1-metric-spec.md)。原有 32 项的指标名/单位/语义不变；W1 总数为 **46 项（主机 14 + 数据库 32）**，`MetricCatalog`/Agent `Metrics` 同步登记，可用于告警规则并按 `METRIC_ROLLUP` 自动汇总。
+
+### 8.1 主机 `host.stat` 新增 2 项（12 → 14）
+
+| 指标名 | 中文 | 单位 | 口径 | 无数据 |
+|---|---|---|---|---|
+| `host.disk.read_wait_ms_per_op` | 磁盘平均读等待 | ms/op | `/proc/diskstats` 整盘：Δ第7列(ms read)/Δ第4列(reads completed)，含排队与服务时间，不是利用率 | 无读完成（Δ次数=0）/计数器回退 → NO_DATA |
+| `host.disk.write_wait_ms_per_op` | 磁盘平均写等待 | ms/op | 同上：Δ第11列(ms write)/Δ第8列(writes completed) | 同上（写） |
+
+### 8.2 数据库新增 3 族 12 项
+
+| 指标名 | 中文 | 单位 | 口径（EXAMDB 5238 实测） |
+|---|---|---|---|
+| `db.memory.buffer_pool_mb` | 缓冲池总大小 | MB | `V$BUFFERPOOL` 按 NAME 去重后 Σ(MAX(N_TOTAL_PAGES)×PAGE_SIZE)/1048576（实机 313 MB） |
+| `db.memory.buffer_pool_free_mb` | 缓冲池空闲页容量 | MB | 同去重口径 Σ(FREE×PAGE_SIZE)/1048576（实机约 268.8 MB） |
+| `db.memory.buffer_pool_hit_percent` | 缓冲池命中率 | % | 100×(1−ΣN_PHY_READS64/ΣN_LOGIC_READS)，仅逻辑读>0 的 NAME，裁剪 [0,100]（实机约 99.74%） |
+| `db.memory.pool_used_mb` | 内存池数据区已用 | MB | Σ`V$MEM_POOL.DATA_SIZE`/1048576（不是 OS RSS；实机约 197 MB） |
+| `db.memory.pool_total_mb` | 内存池总大小 | MB | Σ`V$MEM_POOL.TOTAL_SIZE`/1048576（实机约 827 MB） |
+| `db.memory.pool_used_percent` | 内存池数据区占用率 | % | 100×pool_used_mb/pool_total_mb（实机约 23.8%） |
+| `db.redo.total_mb` | 重做日志总空间 | MB | `V$RLOG.TOTAL_SPACE`/1048576（实机 768 MB） |
+| `db.redo.used_mb` | 重做日志已用空间 | MB | (TOTAL_SPACE−FREE_SPACE)/1048576（FREE_SPACE 钳制[0,total]；实测写入后可用减少） |
+| `db.redo.free_mb` | 重做日志可用空间 | MB | FREE_SPACE 钳制[0,total]/1048576 |
+| `db.redo.usage_percent` | 重做日志使用率 | % | 100×used_mb/total_mb |
+| `db.trx.active_count` | 活跃事务数 | count | `SELECT COUNT(*) FROM V$TRX WHERE STATUS='ACTIVE'`（实机空闲 1） |
+| `db.trx.deadlock_count` | 死锁累计次数 | count | `V$SYSSTAT` NAME=`transaction deadlock count` 的 STAT_VAL（实例启动以来累计，不是速率） |
+
+- 未新增“redo 切换次数”：实机 `V$SYSSTAT` 无该计数（NEXT_SEQ 不是切换次数），按计划“切换次数或使用率”采用使用率口径。
+- 未新增等待事务指标：沿用既有 `db.trx.wait_count`（V$TRXWAIT），避免重复口径。
+- 新增频率键：`gather_db_memory_freq`、`gather_db_redo_freq`、`gather_db_trx_freq`，默认 60s、0 关闭；主机磁盘等待随 `gather_mf_stat_freq`。
+- ERROR/NO_DATA 语义：连接失败/权限错误/视图不存在→整族 ERROR（value=null）；视图无行、分母为 0、无逻辑读、无 I/O 完成→对应指标 NO_DATA（value=null，不写 0）。单族失败不影响其他族。

@@ -44,15 +44,24 @@ public class SystemConfigService implements ApplicationRunner {
         DEFAULTS.put("process_invalid_time", "300");
         DEFAULTS.put("dem_page_refresh_freq", "60");
         DEFAULTS.put("dashboard_refresh_freq", "10");
+        DEFAULTS.put("metric_raw_retention_days", "7");
+        DEFAULTS.put("metric_5m_retention_days", "30");
+        DEFAULTS.put("metric_1h_retention_days", "365");
+        DEFAULTS.put("metric_12h_retention_days", "1095");
         DEFAULTS.put("service_key", MASK);
         NUMERIC_BOUNDS.put("mf_invalid_time", new int[] {10, 86400});
         NUMERIC_BOUNDS.put("db_invalid_time", new int[] {10, 86400});
         NUMERIC_BOUNDS.put("process_invalid_time", new int[] {10, 86400});
         NUMERIC_BOUNDS.put("dem_page_refresh_freq", new int[] {5, 3600});
         NUMERIC_BOUNDS.put("dashboard_refresh_freq", new int[] {5, 3600});
+        NUMERIC_BOUNDS.put("metric_raw_retention_days", new int[] {1, 3650});
+        NUMERIC_BOUNDS.put("metric_5m_retention_days", new int[] {1, 3650});
+        NUMERIC_BOUNDS.put("metric_1h_retention_days", new int[] {1, 3650});
+        NUMERIC_BOUNDS.put("metric_12h_retention_days", new int[] {1, 3650});
         GROUP.put("service_key", "8.其他功能");
         for (String k : List.of("mf_invalid_time", "db_invalid_time", "process_invalid_time", "dem_page_refresh_freq",
-            "dashboard_refresh_freq")) {
+            "dashboard_refresh_freq", "metric_raw_retention_days", "metric_5m_retention_days",
+            "metric_1h_retention_days", "metric_12h_retention_days")) {
             GROUP.put(k, "失联与刷新");
         }
     }
@@ -62,12 +71,22 @@ public class SystemConfigService implements ApplicationRunner {
     private final DemxProperties props;
     private final CryptoService crypto;
     private final SecureRandom random = new SecureRandom();
+    private final PermissionService permissions;
+    private final AuditService audit;
 
     public SystemConfigService(ConfigStore configs, TimeService times, DemxProperties props, CryptoService crypto) {
+        this(configs, times, props, crypto, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SystemConfigService(ConfigStore configs, TimeService times, DemxProperties props, CryptoService crypto,
+                               PermissionService permissions, AuditService audit) {
         this.configs = configs;
         this.times = times;
         this.props = props;
         this.crypto = crypto;
+        this.permissions = permissions;
+        this.audit = audit;
     }
 
     /**
@@ -128,6 +147,9 @@ public class SystemConfigService implements ApplicationRunner {
     }
 
     public List<Map<String, Object>> list() {
+        if (permissions != null) {
+            permissions.require("system.config");
+        }
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> row : configs.listSystemConfig()) {
             String key = (String) row.get("configKey");
@@ -147,6 +169,9 @@ public class SystemConfigService implements ApplicationRunner {
     }
 
     public Map<String, Object> update(String key, SystemConfigUpdateRequest req) {
+        if (permissions != null) {
+            permissions.require("system.config");
+        }
         if (key == null || !DEFAULTS.containsKey(key)) {
             throw ApiException.notFound("配置项不存在: " + key);
         }
@@ -169,6 +194,12 @@ public class SystemConfigService implements ApplicationRunner {
             resp.put("saved", true);
             resp.put("updatedAt", times.iso(now));
             log.info("System config updated: key=service_key (value hidden)");
+            if (audit != null) {
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("configKey", key);
+                d.put("masked", true);
+                audit.success("system.config.update", "SYSTEM_CONFIG", key, d);
+            }
             return resp;
         }
         int[] bounds = NUMERIC_BOUNDS.get(key);
@@ -190,6 +221,12 @@ public class SystemConfigService implements ApplicationRunner {
         if ("mf_invalid_time".equals(key)) {
             // 探针离线阈值读取 SYSTEM_CONFIG.mf_invalid_time（无需额外同步）
             log.info("mf_invalid_time updated to {}s (applies to agent probe offline check and liveness scheduler)", number);
+        }
+        if (audit != null) {
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("configKey", key);
+            d.put("configValue", number);
+            audit.success("system.config.update", "SYSTEM_CONFIG", key, d);
         }
         return resp;
     }

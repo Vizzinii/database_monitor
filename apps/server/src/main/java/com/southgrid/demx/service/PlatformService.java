@@ -12,6 +12,8 @@ import com.southgrid.demx.model.Models.Credential;
 import com.southgrid.demx.model.Models.DbInstance;
 import com.southgrid.demx.model.Models.DbInstanceRequest;
 import com.southgrid.demx.model.Models.Host;
+import com.southgrid.demx.model.Models.HostGroupsRequest;
+import com.southgrid.demx.model.Models.HostUpdateRequest;
 import com.southgrid.demx.model.Models.NetworkRequest;
 import com.southgrid.demx.model.Models.CollectConfigRequest;
 import com.southgrid.demx.store.AgentStore;
@@ -43,6 +45,9 @@ public class PlatformService {
         DB_DEFAULT_FREQ.put("gather_db_stat_freq", 60);
         DB_DEFAULT_FREQ.put("gather_db_tablespace_freq", 600);
         DB_DEFAULT_FREQ.put("gather_db_arch_freq", 60);
+        DB_DEFAULT_FREQ.put("gather_db_memory_freq", 60);
+        DB_DEFAULT_FREQ.put("gather_db_redo_freq", 60);
+        DB_DEFAULT_FREQ.put("gather_db_trx_freq", 60);
         DB_FREQ_KEYS.addAll(DB_DEFAULT_FREQ.keySet());
     }
 
@@ -54,10 +59,22 @@ public class PlatformService {
     private final TimeService times;
     private final AlertEngine alerts;
     private final TransactionTemplate tx;
+    /** W1 权限/审计/资源组（测试中经 W0-B 旧构造器创建时为 null，保持既有单测可独立运行）。 */
+    private final PermissionService permissions;
+    private final AuditService audit;
+    private final ResourceGroupService resourceGroups;
 
     public PlatformService(AgentStore agents, ConfigStore configs, IngestStore ingest, ProbeStore probes,
                            CryptoService crypto, TimeService times, AlertEngine alerts,
                            org.springframework.transaction.PlatformTransactionManager txManager) {
+        this(agents, configs, ingest, probes, crypto, times, alerts, txManager, null, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public PlatformService(AgentStore agents, ConfigStore configs, IngestStore ingest, ProbeStore probes,
+                           CryptoService crypto, TimeService times, AlertEngine alerts,
+                           org.springframework.transaction.PlatformTransactionManager txManager,
+                           PermissionService permissions, AuditService audit, ResourceGroupService resourceGroups) {
         this.agents = agents;
         this.configs = configs;
         this.ingest = ingest;
@@ -66,6 +83,50 @@ public class PlatformService {
         this.times = times;
         this.alerts = alerts;
         this.tx = new TransactionTemplate(txManager);
+        this.permissions = permissions;
+        this.audit = audit;
+        this.resourceGroups = resourceGroups;
+    }
+
+    // ------------------------------------------------------------------ W1 权限辅助
+
+    private void require(String permission) {
+        if (permissions != null) {
+            permissions.require(permission);
+        }
+    }
+
+    private void require(String permission, String resourceType, Long resourceId) {
+        if (permissions != null) {
+            permissions.require(permission, resourceType, resourceId);
+        }
+    }
+
+    /** 查看类接口：具备 view 或 manage 均可（manage 隐含查看自己管理对象的返回值需要）。 */
+    private void requireViewOrManage(String view, String manage, String resourceType, Long resourceId) {
+        if (permissions == null) {
+            return;
+        }
+        if (permissions.has(view) || permissions.has(manage)) {
+            // 仍需对象范围校验：用实际拥有的那个权限点走 require（无范围会抛 403 并写审计）
+            permissions.require(permissions.has(view) ? view : manage, resourceType, resourceId);
+        } else {
+            permissions.require(view);
+        }
+    }
+
+    private void auditSuccess(String action, String type, Object id, Map<String, Object> detail) {
+        if (audit != null) {
+            audit.success(action, type, id, detail);
+        }
+    }
+
+    private static Map<String, Object> detail(Object... kv) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            m.put(String.valueOf(kv[i]), kv[i + 1]);
+        }
+        return m;
     }
 
     // ------------------------------------------------------------------ maps
@@ -113,6 +174,20 @@ public class PlatformService {
         m.put("heartbeatAgeSec", ageSec(h.lastHeartbeatAt()));
         m.put("lastReportAt", times.iso(h.lastReportAt()));
         m.put("registeredAt", times.iso(h.registeredAt()));
+        List<Map<String, Object>> groups = resourceGroups == null ? List.of() : resourceGroups.groupRefsOfHost(h.id());
+        m.put("groups", groups);
+        List<Long> groupIds = new ArrayList<>();
+        List<String> groupNames = new ArrayList<>();
+        for (Map<String, Object> g : groups) {
+            if (g.get("id") instanceof Number n) {
+                groupIds.add(n.longValue());
+            }
+            if (g.get("name") != null) {
+                groupNames.add(String.valueOf(g.get("name")));
+            }
+        }
+        m.put("groupIds", groupIds);
+        m.put("groupNames", groupNames);
         Map<String, Object> latest = latestMetrics("HOST", h.id(), 1000);
         m.put("latest", latest);
         m.put("activeAlerts", alerts.countActive("HOST", h.id()));
@@ -220,22 +295,37 @@ public class PlatformService {
     // ------------------------------------------------------------------ agents / hosts
 
     public List<Map<String, Object>> listAgents() {
+        if (permissions != null) {
+            if (!permissions.has("host.view") && !permissions.has("command.view")) {
+                permissions.require("host.view");
+            }
+        }
+        Set<String> visibleAgents = permissions == null ? null : permissions.visibleAgentIds();
         List<Map<String, Object>> items = new ArrayList<>();
         for (AgentNode a : agents.listAgents()) {
+            if (visibleAgents != null && !visibleAgents.contains(a.agentId())) {
+                continue;
+            }
             items.add(agentMap(a));
         }
         return items;
     }
 
     public List<Map<String, Object>> listHosts() {
+        require("host.view");
+        Set<Long> visible = permissions == null ? null : permissions.visibleHostIds();
         List<Map<String, Object>> items = new ArrayList<>();
         for (Host h : agents.listHosts()) {
+            if (visible != null && !visible.contains(h.id())) {
+                continue;
+            }
             items.add(hostMap(h));
         }
         return items;
     }
 
     public Map<String, Object> getHost(long id) {
+        requireViewOrManage("host.view", "host.manage", "HOST", id);
         Host h = agents.findHostById(id);
         if (h == null) {
             throw ApiException.notFound("主机不存在: " + id);
@@ -244,6 +334,7 @@ public class PlatformService {
     }
 
     public Map<String, Object> updateHostNetwork(long id, NetworkRequest req) {
+        require("host.manage", "HOST", id);
         Host host = agents.findHostById(id);
         if (host == null) {
             throw ApiException.notFound("主机不存在: " + id);
@@ -292,21 +383,145 @@ public class PlatformService {
                 configs.bumpConfigVersion(now);
             });
         }
+        if (changed) {
+            auditSuccess("host.network.update", "HOST", id,
+                detail("innerIp", inner, "outerIp", outer, "ipCount", ipList.size()));
+        }
         return hostMap(agents.findHostById(id));
+    }
+
+    /**
+     * W1.7 主机编辑（不包含 IP；IP 走 {@link #updateHostNetwork} 的跨实例绑定校验）。
+     * 不修改 Agent 注册身份与最后心跳；仅名称/系统信息/硬件信息可改（用于人工修正）。
+     */
+    public Map<String, Object> updateHost(long id, HostUpdateRequest req) {
+        require("host.manage", "HOST", id);
+        Host host = agents.findHostById(id);
+        if (host == null) {
+            throw ApiException.notFound("主机不存在: " + id);
+        }
+        if (req == null) {
+            throw ApiException.badRequest("请求体不能为空");
+        }
+        String name = req.name() == null ? host.name() : req.name().trim();
+        if (name.isEmpty() || name.length() > 128) {
+            throw ApiException.badRequest("name 必须为 1-128 字符");
+        }
+        String os = req.os() == null ? host.os() : trimOrNull(req.os());
+        String osVersion = req.osVersion() == null ? host.osVersion() : trimOrNull(req.osVersion());
+        String arch = req.arch() == null ? host.arch() : trimOrNull(req.arch());
+        if ((os != null && os.length() > 64) || (osVersion != null && osVersion.length() > 128)
+            || (arch != null && arch.length() > 32)) {
+            throw ApiException.badRequest("os/osVersion/arch 超长");
+        }
+        Integer cpuCores = req.cpuCores() == null ? host.cpuCores() : req.cpuCores();
+        Long memTotalMb = req.memTotalMb() == null ? host.memTotalMb() : req.memTotalMb();
+        Long diskTotalMb = req.diskTotalMb() == null ? host.diskTotalMb() : req.diskTotalMb();
+        if (cpuCores != null && (cpuCores < 1 || cpuCores > 4096)) {
+            throw ApiException.badRequest("cpuCores 必须在 1-4096 之间");
+        }
+        if ((memTotalMb != null && (memTotalMb < 0 || memTotalMb > 1_000_000_000L))
+            || (diskTotalMb != null && (diskTotalMb < 0 || diskTotalMb > 1_000_000_000L))) {
+            throw ApiException.badRequest("memTotalMb/diskTotalMb 超出范围");
+        }
+        LocalDateTime now = times.now();
+        tx.executeWithoutResult(status -> agents.updateHostProfile(id, name, os, osVersion, arch, cpuCores,
+            memTotalMb, diskTotalMb, now));
+        auditSuccess("host.update", "HOST", id, detail("name", name, "os", os, "osVersion", osVersion,
+            "arch", arch, "cpuCores", cpuCores, "memTotalMb", memTotalMb, "diskTotalMb", diskTotalMb));
+        return hostMap(agents.findHostById(id));
+    }
+
+    /**
+     * W1.7 主机删除约束：有 DB 实例 → 409 HOST_HAS_DB（不级联删实例/凭据/指标，不静默丢数据）。
+     * 无 DB 实例时删除该主机及其 Agent 注册记录（该 Agent 密钥随之失效，需 enroll key 才能重新注册），
+     * 同时清理该主机的采集频率配置与资源组成员关系；历史样本/告警事件保留为历史数据。
+     */
+    public Map<String, Object> deleteHost(long id) {
+        require("host.manage", "HOST", id);
+        Host host = agents.findHostById(id);
+        if (host == null) {
+            throw ApiException.notFound("主机不存在: " + id);
+        }
+        List<DbInstance> dbs = configs.listDbsByHost(id);
+        if (dbs != null && !dbs.isEmpty()) {
+            throw ApiException.conflict("HOST_HAS_DB", "主机下仍有 " + dbs.size() + " 个数据库监控实例，不能删除；请先删除数据库实例");
+        }
+        AgentNode agent = agents.findAgentByHostId(id);
+        String agentId = agent == null ? host.agentId() : agent.agentId();
+        LocalDateTime now = times.now();
+        tx.executeWithoutResult(status -> {
+            if (resourceGroups != null) {
+                resourceGroups.removeHostMembershipsOnDelete(id);
+            }
+            configs.deleteConfigByScope("HOST", id);
+            if (agentId != null && !agentId.isBlank()) {
+                agents.deleteAgent(agentId);
+            }
+            agents.deleteHost(id);
+            configs.bumpConfigVersion(now);
+        });
+        auditSuccess("host.delete", "HOST", id, detail("name", host.name(), "agentId", agentId));
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("deleted", true);
+        resp.put("ok", true);
+        resp.put("id", id);
+        return resp;
+    }
+
+    /** 主机所属资源组（W1.7）。 */
+    public Map<String, Object> hostGroups(long id) {
+        requireViewOrManage("host.view", "host.manage", "HOST", id);
+        Host host = agents.findHostById(id);
+        if (host == null) {
+            throw ApiException.notFound("主机不存在: " + id);
+        }
+        List<Map<String, Object>> refs = resourceGroups == null ? List.of() : resourceGroups.groupRefsOfHost(id);
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("hostId", id);
+        resp.put("items", refs);
+        resp.put("groups", refs);
+        resp.put("groupIds", refs.stream().filter(r -> r.get("id") instanceof Number).map(r -> ((Number) r.get("id")).longValue()).toList());
+        return resp;
+    }
+
+    /** 保存主机所属资源组（W1.7）：仅替换该主机的 RESOURCE_GROUP_MEMBER 行；组授权按当前成员动态生效。 */
+    public Map<String, Object> replaceHostGroups(long id, HostGroupsRequest req) {
+        require("host.manage", "HOST", id);
+        Host host = agents.findHostById(id);
+        if (host == null) {
+            throw ApiException.notFound("主机不存在: " + id);
+        }
+        if (req == null || req.groupIds() == null) {
+            throw ApiException.badRequest("groupIds 必填（可为空数组）");
+        }
+        if (resourceGroups == null) {
+            throw ApiException.badRequest("资源组服务不可用");
+        }
+        PermissionService.CurrentUser u = permissions == null ? null : permissions.current();
+        String actor = u == null ? "system" : u.username();
+        resourceGroups.replaceHostGroups(id, req.groupIds(), actor);
+        return hostGroups(id);
     }
 
     // ------------------------------------------------------------------ db instances
 
     public List<Map<String, Object>> listDbInstances(Long hostId) {
+        require("db.view");
+        Set<Long> visible = permissions == null ? null : permissions.visibleDbIds();
         List<DbInstance> list = hostId == null ? configs.listAllDbs() : configs.listDbsByHost(hostId);
         List<Map<String, Object>> items = new ArrayList<>();
         for (DbInstance d : list) {
+            if (visible != null && !visible.contains(d.id())) {
+                continue;
+            }
             items.add(dbMap(d));
         }
         return items;
     }
 
     public Map<String, Object> getDbInstance(long id) {
+        requireViewOrManage("db.view", "db.manage", "DB", id);
         DbInstance db = configs.findDb(id);
         if (db == null) {
             throw ApiException.notFound("数据库监控对象不存在: " + id);
@@ -325,6 +540,7 @@ public class PlatformService {
         if (host == null) {
             throw ApiException.notFound("主机不存在: " + req.hostId());
         }
+        require("db.manage", "HOST", host.id());
         if (host.innerIp() == null || host.innerIp().isBlank()) {
             throw ApiException.badRequest("HOST_NETWORK_NOT_CONFIGURED", "主机未配置网络（inner_ip 为空），不能添加数据库监控");
         }
@@ -371,10 +587,14 @@ public class PlatformService {
             }
             return dbId;
         });
-        return getDbInstance(id);
+        DbInstance created = configs.findDb(id);
+        auditSuccess("db.create", "DB", id, detail("name", name, "hostId", host.id(), "host", hostAddr,
+            "port", port, "enabled", created == null ? req.enabled() : created.enabled()));
+        return created == null ? getDbInstance(id) : dbMap(created);
     }
 
     public Map<String, Object> updateDbInstance(long id, DbInstanceRequest req) {
+        require("db.manage", "DB", id);
         DbInstance db = configs.findDb(id);
         if (db == null) {
             throw ApiException.notFound("数据库监控对象不存在: " + id);
@@ -386,6 +606,9 @@ public class PlatformService {
         Host host = agents.findHostById(hostId);
         if (host == null) {
             throw ApiException.notFound("主机不存在: " + hostId);
+        }
+        if (hostId != db.hostId()) {
+            require("db.manage", "HOST", hostId);
         }
         if (host.innerIp() == null || host.innerIp().isBlank()) {
             throw ApiException.badRequest("HOST_NETWORK_NOT_CONFIGURED", "主机未配置网络（inner_ip 为空），不能添加数据库监控");
@@ -487,10 +710,15 @@ public class PlatformService {
                 configs.bumpConfigVersion(updated.updatedAt());
             }
         });
-        return getDbInstance(id);
+        Map<String, Object> result = getDbInstance(id);
+        auditSuccess("db.update", "DB", id, detail("name", result.get("name"), "hostId", hostId,
+            "host", result.get("host"), "port", result.get("port"), "enabled", result.get("enabled"),
+            "passwordChanged", passwordProvided, "frequenciesChanged", fFreqChanged));
+        return result;
     }
 
     public Map<String, Object> deleteDbInstance(long id) {
+        require("db.manage", "DB", id);
         DbInstance db = configs.findDb(id);
         if (db == null) {
             throw ApiException.notFound("数据库监控对象不存在: " + id);
@@ -507,6 +735,7 @@ public class PlatformService {
         resp.put("id", id);
         resp.put("configVersion", configs.configVersion());
         resp.put("serverTime", times.iso(now));
+        auditSuccess("db.delete", "DB", id, detail("name", db.name(), "hostId", db.hostId()));
         return resp;
     }
 
@@ -543,6 +772,11 @@ public class PlatformService {
         }
         if (scopeId == null) {
             throw ApiException.badRequest("scopeId 必填");
+        }
+        if ("HOST".equals(type)) {
+            requireViewOrManage("host.view", "host.manage", "HOST", scopeId);
+        } else {
+            requireViewOrManage("db.view", "db.manage", "DB", scopeId);
         }
         List<Map<String, Object>> items = new ArrayList<>();
         for (CollectConfigRow r : configs.listConfig(type, scopeId)) {
@@ -584,6 +818,11 @@ public class PlatformService {
         if (req.configValue() < 0 || req.configValue() > 86400) {
             throw ApiException.badRequest("configValue 必须为 0-86400 的整数");
         }
+        if ("HOST".equals(type)) {
+            require("host.manage", "HOST", req.scopeId());
+        } else {
+            require("db.manage", "DB", req.scopeId());
+        }
         String agentId;
         if ("HOST".equals(type)) {
             Host host = agents.findHostById(req.scopeId());
@@ -618,10 +857,28 @@ public class PlatformService {
         resp.put("configKey", key);
         resp.put("configValue", req.configValue());
         resp.put("serverTime", times.iso(now));
+        auditSuccess("collect.config.update", type, req.scopeId(), detail("configKey", key,
+            "configValue", req.configValue(), "configVersion", holder[0]));
         return resp;
     }
 
     // ------------------------------------------------------------------ samples / health / batches / probes
+
+    /** 当前用户是否可读给定资源的监控数据（host.view/db.view 或对应 manage + 对象范围）。 */
+    private boolean canReadResource(String resourceType, long resourceId) {
+        if (permissions == null) {
+            return true;
+        }
+        if ("HOST".equals(resourceType)) {
+            return permissions.canAccess("host.view", "HOST", resourceId)
+                || permissions.canAccess("host.manage", "HOST", resourceId);
+        }
+        if ("DB".equals(resourceType)) {
+            return permissions.canAccess("db.view", "DB", resourceId)
+                || permissions.canAccess("db.manage", "DB", resourceId);
+        }
+        return false;
+    }
 
     public Map<String, Object> listSamples(String resourceType, Long resourceId, String metric, String family,
                                             String status, String batchId, String sinceIso, Integer limit) {
@@ -633,8 +890,26 @@ public class PlatformService {
                 throw ApiException.badRequest("since 必须是带偏移的 ISO-8601 时间");
             }
         }
+        if (permissions != null) {
+            if (resourceType != null && resourceId != null) {
+                String rt = resourceType.trim().toUpperCase();
+                if ("HOST".equals(rt)) {
+                    requireViewOrManage("host.view", "host.manage", "HOST", resourceId);
+                } else if ("DB".equals(rt)) {
+                    requireViewOrManage("db.view", "db.manage", "DB", resourceId);
+                } else {
+                    require("host.view");
+                }
+            } else if (!permissions.has("host.view") && !permissions.has("db.view")
+                && !permissions.has("host.manage") && !permissions.has("db.manage")) {
+                permissions.require("host.view");
+            }
+        }
         List<Map<String, Object>> items = new ArrayList<>();
         for (var s : ingest.listSamples(resourceType, resourceId, metric, family, status, batchId, since, limit)) {
+            if (!canReadResource(s.resourceType(), s.resourceId())) {
+                continue;
+            }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", s.id());
             m.put("agentId", s.agentId());
@@ -659,8 +934,26 @@ public class PlatformService {
     }
 
     public Map<String, Object> listHealth(String resourceType, Long resourceId) {
+        if (permissions != null) {
+            if (resourceType != null && resourceId != null) {
+                String rt = resourceType.trim().toUpperCase();
+                if ("HOST".equals(rt)) {
+                    requireViewOrManage("host.view", "host.manage", "HOST", resourceId);
+                } else if ("DB".equals(rt)) {
+                    requireViewOrManage("db.view", "db.manage", "DB", resourceId);
+                } else {
+                    require("host.view");
+                }
+            } else if (!permissions.has("host.view") && !permissions.has("db.view")
+                && !permissions.has("host.manage") && !permissions.has("db.manage")) {
+                permissions.require("host.view");
+            }
+        }
         List<Map<String, Object>> items = new ArrayList<>();
         for (var h : ingest.listHealth(resourceType, resourceId)) {
+            if (!canReadResource(h.resourceType(), h.resourceId())) {
+                continue;
+            }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", h.id());
             m.put("agentId", h.agentId());
@@ -682,9 +975,19 @@ public class PlatformService {
     }
 
     public Map<String, Object> listBatches(Integer limit) {
+        if (permissions != null) {
+            if (!permissions.has("host.view") && !permissions.has("db.view") && !permissions.has("host.manage")
+                && !permissions.has("db.manage") && !permissions.has("audit.view")) {
+                permissions.require("host.view");
+            }
+        }
+        Set<String> visibleAgents = permissions == null ? null : permissions.visibleAgentIds();
         int n = limit == null ? 50 : Math.max(1, Math.min(limit, 500));
         List<Map<String, Object>> items = new ArrayList<>();
         for (var b : ingest.listBatches(n)) {
+            if (visibleAgents != null && !visibleAgents.contains(b.agentId())) {
+                continue;
+            }
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", b.id());
             m.put("agentId", b.agentId());
@@ -712,6 +1015,13 @@ public class PlatformService {
         var p = probes.find(probeId);
         if (p == null) {
             throw ApiException.notFound("探针不存在: " + probeId);
+        }
+        if (permissions != null) {
+            if (p.dbInstanceId() != null) {
+                requireViewOrManage("db.view", "db.manage", "DB", p.dbInstanceId());
+            } else if (!permissions.has("host.manage") && !permissions.has("db.manage")) {
+                permissions.require("host.manage");
+            }
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("probeId", p.probeId());

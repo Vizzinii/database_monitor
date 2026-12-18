@@ -38,15 +38,25 @@ public class ProbeService {
     private final CryptoService crypto;
     private final TimeService times;
     private final DemxProperties props;
+    private final PermissionService permissions;
+    private final AuditService audit;
 
     public ProbeService(AgentStore agents, ConfigStore configs, ProbeStore probes, CryptoService crypto,
                         TimeService times, DemxProperties props) {
+        this(agents, configs, probes, crypto, times, props, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ProbeService(AgentStore agents, ConfigStore configs, ProbeStore probes, CryptoService crypto,
+                        TimeService times, DemxProperties props, PermissionService permissions, AuditService audit) {
         this.agents = agents;
         this.configs = configs;
         this.probes = probes;
         this.crypto = crypto;
         this.times = times;
         this.props = props;
+        this.permissions = permissions;
+        this.audit = audit;
     }
 
     public Map<String, Object> startProbe(ProbeRequest req) {
@@ -66,8 +76,11 @@ public class ProbeService {
         String instanceName;
         String connectParams;
         Long dbInstanceId = req.dbInstanceId();
-        if (dbInstanceId != null) {
-            DbInstance db = configs.findDb(dbInstanceId);
+            if (dbInstanceId != null) {
+                if (permissions != null) {
+                    permissions.require("db.manage", "DB", dbInstanceId);
+                }
+                DbInstance db = configs.findDb(dbInstanceId);
             if (db == null) {
                 throw ApiException.notFound("数据库监控对象不存在: " + dbInstanceId);
             }
@@ -106,6 +119,14 @@ public class ProbeService {
             if (node == null) {
                 throw ApiException.notFound("Agent 不存在: " + req.agentId());
             }
+            if (permissions != null) {
+                Host ah = agents.findHostByAgentId(node.agentId());
+                if (ah == null) {
+                    permissions.require("db.manage");
+                } else {
+                    permissions.require("db.manage", "HOST", ah.id());
+                }
+            }
             agentId = node.agentId();
             host = HostValidator.require(req.host(), "host");
             port = req.port();
@@ -127,6 +148,16 @@ public class ProbeService {
             offlineReason == null ? null : now, offlineReason == null ? null : false,
             offlineReason, null);
         probes.insert(task);
+        if (audit != null) {
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("probeId", probeId);
+            d.put("agentId", agentId);
+            d.put("dbInstanceId", dbInstanceId);
+            d.put("host", host);
+            d.put("port", port);
+            d.put("offline", offlineReason != null);
+            audit.success("probe.create", "PROBE", probeId, d);
+        }
         if (offlineReason != null) {
             log.info("Probe {} not sent: agentId={} offline ({})", probeId, agentId, offlineReason);
             return probeResponse(probes.find(probeId), waitMs, offlineReason, false);

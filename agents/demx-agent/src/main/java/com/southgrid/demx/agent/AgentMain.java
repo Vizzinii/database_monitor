@@ -8,20 +8,25 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 自研 DEMX Agent（W0-B 最小版）主循环。
- * 全部请求主动出站；不监听任何入站端口。功能：注册（幂等）、心跳、周期采集上报、配置版本检查/拉取、探针领取/回传。
+ * 自研 DEMX Agent（协议 v1.2，W1.6）主程序。
+ * 全部请求主动出站；不监听任何入站端口。功能：注册（幂等）、心跳、周期采集上报、配置版本检查/拉取、
+ * 探针领取/回传、最小远程命令（claim/result）。
+ *
+ * <p>并发模型（W1.6）：心跳、配置拉取、上报、探针轮询、命令轮询各占一条独立 daemon 线程；
+ * 采集统一交给 {@link CollectionScheduler}（主机 1 线程、每 DB 独立有界线程池、每 DB 每族一个调度槽，
+ * 同族不重叠，慢 JDBC 不阻塞心跳/主机/其他 DB）。线程池关闭不泄漏。
  */
 public final class AgentMain {
-    private static final String PROTOCOL_VERSION = "1.0";
+    private static final String PROTOCOL_VERSION = AgentProtocol.PROTOCOL_VERSION;
 
     private final AgentConfig config;
     private final PlatformClient client;
@@ -30,40 +35,27 @@ public final class AgentMain {
     private final ProbeExecutor probeExecutor = new ProbeExecutor();
     private final AgentState state;
 
-    private String agentId;
-    private long hostId = -1;
-    private long localConfigVersion = -1;
-    private long heartbeatIntervalMs;
-    private long reportIntervalMs;
-    private long tickMs;
+    private volatile String agentId;
+    private volatile long hostId = -1;
+    private volatile long localConfigVersion = -1;
+    private volatile long heartbeatIntervalMs;
+    private volatile long reportIntervalMs;
 
-    private long hostFreqSec = 0;
-    private long lastHostRunAt = -1;
-    private long nextHostDueAt = 0;
-    private Map<Long, DbCollector.DbTarget> databases = new LinkedHashMap<>();
-    private Map<String, FamilyState> familyStates = new LinkedHashMap<>();
+    private volatile long hostFreqSec = 0;
+    private volatile Map<Long, DbCollector.DbTarget> databases = new LinkedHashMap<>();
+    private volatile Set<Long> enabledDbIds = Set.of();
 
+    /** 待上报批次；所有访问都在 synchronized(pending) 内完成，网络发送不持锁。 */
     private final Map<String, PendingReport> pending = new LinkedHashMap<>();
-    private long nextReportRetryAt = 0;
-    private long lastHeartbeatAt = 0;
-    private long lastProbePollAt = 0;
-    private boolean configFetchNeeded = true;
-    private final Set<String> handledProbes = new HashSet<>();
-    private volatile boolean running = true;
+    private final Object reportLock = new Object();
+    private final AtomicBoolean configFetchNeeded = new AtomicBoolean(true);
+    private final AtomicBoolean forceConfigFetch = new AtomicBoolean(false);
+    private final AtomicBoolean running = new AtomicBoolean(true);
+    private final List<AgentLoops.Loop> loops = new ArrayList<>();
 
-    private static final class FamilyState {
-        final long dbId;
-        final String family;
-        final int freqSec;
-        long lastRunAt = -1;
-        long nextDueAt;
-
-        FamilyState(long dbId, String family, int freqSec) {
-            this.dbId = dbId;
-            this.family = family;
-            this.freqSec = freqSec;
-        }
-    }
+    private volatile CollectionScheduler scheduler;
+    private volatile AgentCommandHandler commandHandler;
+    private volatile Thread mainThread;
 
     private static final class PendingReport {
         final String batchId;
@@ -79,12 +71,12 @@ public final class AgentMain {
 
     private AgentMain(AgentConfig config) {
         this.config = config;
-        this.client = new PlatformClient(config.serverUrl);
+        this.client = new PlatformClient(config.serverUrl, config.tlsTrustStore, config.tlsTrustStorePassword,
+            config.tlsTrustStoreType);
         this.hostCollector = new HostCollector(Paths.get("/proc"), Paths.get("/"), config.hostSampleWindowMs);
         this.state = AgentState.load(config.stateFile);
         this.heartbeatIntervalMs = config.heartbeatIntervalMs;
         this.reportIntervalMs = config.reportIntervalMs;
-        this.tickMs = Math.max(200, Math.min(reportIntervalMs, 5000));
         if (state.agentId != null) {
             this.agentId = state.agentId;
         }
@@ -108,44 +100,103 @@ public final class AgentMain {
     }
 
     private void shutdown() {
-        running = false;
+        if (!running.compareAndSet(true, false)) {
+            return;
+        }
         Log.info("Agent stopping (shutdown requested)");
+        Thread t = mainThread;
+        if (t != null) {
+            t.interrupt();
+        }
+        List<AgentLoops.Loop> snapshot;
+        synchronized (loops) {
+            snapshot = new ArrayList<>(loops);
+            loops.clear();
+        }
+        for (AgentLoops.Loop loop : snapshot) {
+            loop.close();
+        }
+        CollectionScheduler sched = scheduler;
+        if (sched != null) {
+            sched.close();
+        }
+        AgentCommandHandler handler = commandHandler;
+        if (handler != null) {
+            handler.close();
+        }
+        probeExecutor.close();
     }
 
     private void run() {
+        mainThread = Thread.currentThread();
         Log.info("DEMX agent starting: version=" + config.version + " protocol=" + PROTOCOL_VERSION
             + " home=" + config.home + " server=" + config.serverUrl);
         Log.info("Local facts: hostname=" + HostFacts.hostname() + " os=" + HostFacts.osName() + " "
             + HostFacts.osVersion() + " arch=" + HostFacts.arch() + " cpus=" + HostFacts.cpuCores()
             + " memTotalMb=" + HostFacts.memTotalMb() + " ipList=" + HostFacts.ipList());
-        while (running && !registerWithRetry()) {
+        while (running.get() && !registerWithRetry()) {
             sleep(5000);
         }
-        if (!running) {
+        if (!running.get()) {
             return;
         }
-        lastHeartbeatAt = System.currentTimeMillis();
-        while (running) {
+        // W1.6：心跳/配置/上报/探针/命令各自独立线程；采集由 CollectionScheduler 独立调度。
+        this.scheduler = new CollectionScheduler(new SchedulerListener());
+        this.scheduler.start();
+        this.commandHandler = new AgentCommandHandler(client, () -> agentId, () -> config.agentKey,
+            new CommandActions());
+
+        final long[] lastHeartbeatAt = {0};
+        final long[] lastProbePollAt = {0};
+        final long[] lastCommandPollAt = {0};
+
+        addLoop(AgentLoops.start("demx-heartbeat", 100, () -> {
             long now = System.currentTimeMillis();
-            try {
-                if (configFetchNeeded) {
-                    fetchConfig();
-                }
-                if (System.currentTimeMillis() - lastHeartbeatAt >= heartbeatIntervalMs) {
-                    doHeartbeat();
-                    lastHeartbeatAt = System.currentTimeMillis();
-                }
-                if (System.currentTimeMillis() - lastProbePollAt >= config.probePollIntervalMs) {
-                    pollProbes();
-                    lastProbePollAt = System.currentTimeMillis();
-                }
-                if (System.currentTimeMillis() >= nextReportRetryAt) {
-                    collectDueAndReport();
-                }
-            } catch (Exception e) {
-                Log.error("Agent tick error", e);
+            if (now - lastHeartbeatAt[0] >= heartbeatIntervalMs) {
+                doHeartbeat();
+                lastHeartbeatAt[0] = System.currentTimeMillis();
             }
-            sleep(tickMs);
+        }));
+        // 独立配置线程：heartbeat/命令只是置标志，慢 HTTP 配置拉取不阻塞心跳。
+        addLoop(AgentLoops.start("demx-config", 100, () -> {
+            if (configFetchNeeded.get()) {
+                fetchConfig();
+            }
+        }));
+        addLoop(AgentLoops.start("demx-report", 250, () -> flushPending(System.currentTimeMillis())));
+        // 探针线程独立（探针优先）：即使正在等探针 JDBC/超时，也不影响心跳、上报与采集。
+        addLoop(AgentLoops.start("demx-probe", 100, () -> {
+            long now = System.currentTimeMillis();
+            if (now - lastProbePollAt[0] >= config.probePollIntervalMs) {
+                pollProbes();
+                lastProbePollAt[0] = System.currentTimeMillis();
+            }
+        }));
+        // 命令轮询线程独立：旧服务端无 /agent/commands 时自动停用（404/405），不影响旧协议流程。
+        addLoop(AgentLoops.start("demx-command", 100, () -> {
+            AgentCommandHandler handler = commandHandler;
+            if (handler == null || handler.isUnsupported()) {
+                return;
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastCommandPollAt[0] >= config.commandPollIntervalMs) {
+                handler.pollOnce();
+                lastCommandPollAt[0] = System.currentTimeMillis();
+            }
+        }));
+        // 主线程驻留直到收到停机信号（所有工作线程均为 daemon；主线程退出会触发 JVM 关闭）。
+        while (running.get()) {
+            sleep(1000);
+        }
+    }
+
+    private void addLoop(AgentLoops.Loop loop) {
+        synchronized (loops) {
+            if (!running.get()) {
+                loop.close();
+                return;
+            }
+            loops.add(loop);
         }
     }
 
@@ -157,7 +208,9 @@ public final class AgentMain {
             if (state.agentId != null) {
                 body.put("agentId", state.agentId);
             }
-            body.put("hostname", HostFacts.hostname());
+            String hn = HostFacts.hostname();
+            this.registeredHostname = hn;
+            body.put("hostname", hn);
             body.put("os", HostFacts.osName());
             body.put("osVersion", HostFacts.osVersion());
             body.put("arch", HostFacts.arch());
@@ -166,7 +219,10 @@ public final class AgentMain {
             body.put("memTotalMb", HostFacts.memTotalMb());
             body.put("diskTotalMb", HostFacts.diskTotalMb());
             body.put("version", config.version);
-            body.put("capabilities", List.of("host", "db", "probe"));
+            // 协议 v1.2：显式 protocolVersion + 能力宣告（commands.v1 / agent.ping / agent.sync_config / collect.now）。
+            // 旧 v1.1 服务端会忽略未知字段或仍按 capabilities 前缀判断，不影响注册/心跳/上报兼容。
+            body.put("protocolVersion", PROTOCOL_VERSION);
+            body.put("capabilities", AgentProtocol.CAPABILITIES);
             if (state.installTime != null) {
                 body.put("installTime", state.installTime);
             }
@@ -192,7 +248,7 @@ public final class AgentMain {
             hostId = state.hostId == null ? -1 : state.hostId;
             updateIntervals(b);
             localConfigVersion = -1;
-            configFetchNeeded = true;
+            configFetchNeeded.set(true);
             Log.info("Registered: agentId=" + agentId + " hostId=" + hostId
                 + " serverConfigVersion=" + b.path("configVersion").asLong(-1)
                 + " heartbeatIntervalMs=" + heartbeatIntervalMs + " reportIntervalMs=" + reportIntervalMs);
@@ -211,25 +267,28 @@ public final class AgentMain {
         long rp = b.path("reportIntervalSec").asLong(0);
         if (rp >= 1) {
             reportIntervalMs = Math.min(rp, 3600) * 1000L;
-            tickMs = Math.max(200, Math.min(reportIntervalMs, 5000));
         }
     }
 
     private void maybeConfigNeeded(JsonNode b) {
         long cv = b.path("configVersion").asLong(-1);
         if (cv >= 0 && cv != localConfigVersion) {
-            configFetchNeeded = true;
+            configFetchNeeded.set(true);
         }
     }
 
     // ------------------------------------------------------------------ config
 
     private void fetchConfig() {
+        boolean force = forceConfigFetch.getAndSet(false);
         try {
-            PlatformClient.Resp r = client.config(agentId, config.agentKey,
-                localConfigVersion >= 0 ? localConfigVersion : null);
+            Long clientVersion = force ? null : (localConfigVersion >= 0 ? localConfigVersion : null);
+            PlatformClient.Resp r = client.config(agentId, config.agentKey, clientVersion);
             if (!r.ok()) {
                 Log.warn("Config fetch failed: HTTP " + r.status() + " code=" + r.body().path("code").asText("?"));
+                if (force) {
+                    forceConfigFetch.set(true);
+                }
                 return;
             }
             JsonNode b = r.body();
@@ -239,15 +298,19 @@ public final class AgentMain {
                 if (cv >= 0) {
                     localConfigVersion = cv;
                 }
-                configFetchNeeded = false;
+                configFetchNeeded.set(false);
                 return;
             }
             if (cv >= 0) {
                 localConfigVersion = cv;
             }
             applyConfig(b);
-            configFetchNeeded = false;
+            configFetchNeeded.set(false);
         } catch (Exception e) {
+            if (force) {
+                // sync_config 强制重取失败：保留强制标志，下一次配置线程重试仍取完整配置。
+                forceConfigFetch.set(true);
+            }
             Log.warn("Config fetch failed: " + e.getMessage());
         }
     }
@@ -255,16 +318,16 @@ public final class AgentMain {
     private void applyConfig(JsonNode b) {
         long now = System.currentTimeMillis();
         JsonNode host = b.path("host");
-        long newHostFreq = host.path("frequencies").path("gather_mf_stat_freq").asLong(60);
-        newHostFreq = Math.max(0, newHostFreq);
-        if (newHostFreq != hostFreqSec || lastHostRunAt < 0) {
-            nextHostDueAt = lastHostRunAt < 0 ? now : lastHostRunAt + newHostFreq * 1000L;
-        }
+        long newHostFreq = Math.max(0, host.path("frequencies").path("gather_mf_stat_freq").asLong(60));
         hostFreqSec = newHostFreq;
 
+        List<CollectionScheduler.SlotSpec> slots = new ArrayList<>();
+        // 主机槽始终存在（周期 0 = 仅 collect.now 手动触发），保持旧语义：freq=0 不自动采集。
+        slots.add(new CollectionScheduler.SlotSpec("HOST", "HOST", newHostFreq * 1000L,
+            () -> hostCollector.collect(hostId)));
+
         Map<Long, DbCollector.DbTarget> newDatabases = new LinkedHashMap<>();
-        Map<String, FamilyState> newStates = new LinkedHashMap<>();
-        Set<Long> enabledDbIds = new LinkedHashSet<>();
+        Set<Long> newEnabledIds = new LinkedHashSet<>();
         JsonNode dbs = b.path("databases");
         if (dbs.isArray()) {
             for (JsonNode n : dbs) {
@@ -276,6 +339,9 @@ public final class AgentMain {
                 Map<String, Integer> freqs = new LinkedHashMap<>();
                 for (String family : Metrics.DB_FAMILIES) {
                     String freqKey = Metrics.freqKeyOf(family);
+                    if (freqKey == null) {
+                        continue;
+                    }
                     JsonNode fv = n.path("frequencies").path(freqKey);
                     int freq = fv.isNumber() ? Math.max(0, fv.asInt()) : Metrics.defaultDbFreq(freqKey);
                     freqs.put(family, freq);
@@ -303,7 +369,7 @@ public final class AgentMain {
                     Log.error("Config: cannot decrypt DB password for dbInstanceId=" + dbId, e);
                     password = "";
                 }
-                DbCollector.DbTarget target = new DbCollector.DbTarget(
+                final DbCollector.DbTarget target = new DbCollector.DbTarget(
                     dbId, cfgHost, n.path("port").asInt(5238),
                     n.path("username").asText(""), password, n.path("instanceName").asText(""),
                     cfgConnectParams, freqs);
@@ -311,34 +377,31 @@ public final class AgentMain {
                 if (!enabled) {
                     continue;
                 }
-                enabledDbIds.add(dbId);
+                newEnabledIds.add(dbId);
+                // 每个已启用 DB 的每个族独立调度槽（含新族 db.memory/db.redo/db.trx，全部按 Metrics.DB_FAMILIES 通用处理）；
+                // 周期 0 的族仍建槽（仅 collect.now 手动触发）。
                 for (String family : Metrics.DB_FAMILIES) {
-                    int freqSec = freqs.getOrDefault(family, 60);
-                    String key = dbId + ":" + family;
-                    FamilyState old = familyStates.get(key);
-                    FamilyState fs = new FamilyState(dbId, family, freqSec);
-                    if (old != null) {
-                        fs.lastRunAt = old.lastRunAt;
-                        if (old.freqSec == freqSec) {
-                            fs.nextDueAt = old.nextDueAt;
-                        } else {
-                            fs.nextDueAt = old.lastRunAt >= 0 ? old.lastRunAt + freqSec * 1000L : now;
-                        }
-                    } else {
-                        fs.nextDueAt = now;
+                    String freqKey = Metrics.freqKeyOf(family);
+                    if (freqKey == null) {
+                        continue;
                     }
-                    if (freqSec <= 0) {
-                        fs.nextDueAt = Long.MAX_VALUE;
-                    }
-                    newStates.put(key, fs);
+                    int freqSec = freqs.getOrDefault(family, Metrics.defaultDbFreq(freqKey));
+                    final String ff = family;
+                    slots.add(new CollectionScheduler.SlotSpec(
+                        "DB:" + dbId + ":" + family, "DB:" + dbId, freqSec * 1000L,
+                        () -> dbCollector.collect(ff, target)));
                 }
             }
         }
         databases = newDatabases;
-        familyStates = newStates;
-        dbCollector.retainBaselines(enabledDbIds);
+        enabledDbIds = newEnabledIds;
+        CollectionScheduler sched = scheduler;
+        if (sched != null) {
+            sched.setSlots(slots);
+        }
+        dbCollector.retainBaselines(newEnabledIds);
         StringBuilder sb = new StringBuilder();
-        for (DbCollector.DbTarget t : databases.values()) {
+        for (DbCollector.DbTarget t : newDatabases.values()) {
             if (sb.length() > 0) {
                 sb.append("; ");
             }
@@ -346,7 +409,8 @@ public final class AgentMain {
                 .append(t.port()).append(" freqs=").append(t.frequencies()).append(')');
         }
         Log.info("Config applied: version=" + localConfigVersion + " hostFreqSec=" + hostFreqSec
-            + " databases=" + databases.size() + " enabled=" + enabledDbIds.size() + (sb.length() > 0 ? " -> " + sb : ""));
+            + " databases=" + newDatabases.size() + " enabled=" + newEnabledIds.size()
+            + " slots=" + slots.size() + " at=" + now + (sb.length() > 0 ? " -> " + sb : ""));
     }
 
     // ------------------------------------------------------------------ heartbeat
@@ -369,63 +433,46 @@ public final class AgentMain {
         }
     }
 
-    // ------------------------------------------------------------------ collection & reporting
+    // ------------------------------------------------------------------ collection (scheduler callbacks)
 
-    private void collectDueAndReport() {
-        long now = System.currentTimeMillis();
-        List<AgentSample> samples = new ArrayList<>();
-        int errorSamples = 0;
-        if (hostFreqSec > 0 && now >= nextHostDueAt) {
-            long runAt = now;
-            try {
-                samples.addAll(hostCollector.collect(hostId));
-            } catch (Exception e) {
-                Log.error("Host collection failed", e);
-                samples.addAll(errorSamples("HOST", hostId, Metrics.HOST_FAMILY, e));
-            }
-            lastHostRunAt = runAt;
-            nextHostDueAt = runAt + hostFreqSec * 1000L;
+    private final class SchedulerListener implements CollectionScheduler.Listener {
+        @Override
+        public void onSamples(String slotKey, List<AgentSample> samples) {
+            enqueueReport(samples);
         }
-        for (FamilyState fs : familyStates.values()) {
-            if (fs.freqSec <= 0 || now < fs.nextDueAt) {
-                continue;
-            }
-            DbCollector.DbTarget target = databases.get(fs.dbId);
-            if (target == null) {
-                continue;
-            }
-            long runAt = now;
-            try {
-                samples.addAll(dbCollector.collect(fs.family, target));
-            } catch (Throwable e) {
-                Log.error("DB collection failed dbInstanceId=" + fs.dbId + " family=" + fs.family, e);
-                samples.addAll(errorSamples("DB", fs.dbId, fs.family, e));
-            }
-            fs.lastRunAt = runAt;
-            fs.nextDueAt = runAt + fs.freqSec * 1000L;
+
+        @Override
+        public void onError(String slotKey, Throwable error) {
+            // 保留 W0-B 语义：族内采集失败时该族每个指标写一条 ERROR 样本（value=null），绝不写 0。
+            List<AgentSample> es = errorSamplesForSlot(slotKey, error);
+            enqueueReport(es);
         }
-        for (AgentSample s : samples) {
-            if ("ERROR".equals(s.status())) {
-                errorSamples++;
+
+        @Override
+        public void onSkipped(String slotKey, String reason) {
+            // CollectionScheduler 已写日志并累计 skippedCount；此处保留扩展点。
+        }
+    }
+
+    /** 运行期采集失败：按槽 key 还原资源归属，生成该族全部指标的 ERROR 样本。 */
+    private List<AgentSample> errorSamplesForSlot(String slotKey, Throwable t) {
+        if ("HOST".equals(slotKey)) {
+            return errorSamples("HOST", hostId, Metrics.HOST_FAMILY, t);
+        }
+        if (slotKey != null && slotKey.startsWith("DB:")) {
+            int sep = slotKey.indexOf(':', 3);
+            if (sep > 3) {
+                try {
+                    long dbId = Long.parseLong(slotKey.substring(3, sep));
+                    String family = slotKey.substring(sep + 1);
+                    return errorSamples("DB", dbId, family, t);
+                } catch (NumberFormatException ignored) {
+                    // fallthrough
+                }
             }
         }
-        if (!samples.isEmpty()) {
-            String batchId = UUID.randomUUID().toString();
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("batchId", batchId);
-            body.put("collectedAt", OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
-            body.put("configVersion", Math.max(0, localConfigVersion));
-            List<Map<String, Object>> list = new ArrayList<>(samples.size());
-            for (AgentSample s : samples) {
-                list.add(s.toMap());
-            }
-            body.put("samples", list);
-            PendingReport pr = new PendingReport(batchId, body);
-            pending.put(batchId, pr);
-            Log.info("Report prepared: batchId=" + batchId + " samples=" + samples.size() + " errorSamples="
-                + errorSamples + " configVersion=" + localConfigVersion);
-        }
-        flushPending(System.currentTimeMillis());
+        Log.error("Collection error for unknown slot: " + slotKey, t);
+        return List.of();
     }
 
     private List<AgentSample> errorSamples(String resourceType, long resourceId, String family, Throwable t) {
@@ -437,57 +484,84 @@ public final class AgentMain {
         return out;
     }
 
-    private void flushPending(long now) {
-        Iterator<Map.Entry<String, PendingReport>> it = pending.entrySet().iterator();
-        while (it.hasNext()) {
-            PendingReport p = it.next().getValue();
-            if (p.nextAttemptAt > now) {
-                break;
-            }
-            try {
-                PlatformClient.Resp r = client.report(agentId, config.agentKey, p.body);
-                if (r.ok()) {
-                    it.remove();
-                    JsonNode b = r.body();
-                    updateIntervals(b);
-                    maybeConfigNeeded(b);
-                    Log.info("Report accepted: batchId=" + p.batchId + " status=" + b.path("status").asText("?")
-                        + " samples=" + b.path("sampleCount").asInt() + " errorCount=" + b.path("errorCount").asInt()
-                        + " noDataCount=" + b.path("noDataCount").asInt() + " duplicate=" + b.path("duplicate").asBoolean(false)
-                        + " configVersion=" + b.path("configVersion").asLong(-1));
-                } else if (r.status() >= 500 || r.status() == 429 || r.status() == 408) {
-                    p.attempts++;
-                    p.nextAttemptAt = now + 5000;
-                    Log.warn("Report failed (will retry in 5s): batchId=" + p.batchId + " HTTP=" + r.status()
-                        + " code=" + r.body().path("code").asText("?"));
-                    break;
-                } else {
-                    it.remove();
-                    Log.error("Report rejected (dropped): batchId=" + p.batchId + " HTTP=" + r.status()
-                        + " code=" + r.body().path("code").asText("?") + " message=" + r.body().path("message").asText(""));
-                }
-            } catch (Exception e) {
-                p.attempts++;
-                p.nextAttemptAt = now + 5000;
-                Log.warn("Report failed (platform unreachable, retry in 5s): batchId=" + p.batchId + " :: " + e.getMessage());
-                break;
+    /** 一个槽一次完成 = 一个独立批次（保证同批内指标唯一；幂等重试复用同一 batchId）。 */
+    private void enqueueReport(List<AgentSample> samples) {
+        if (samples == null || samples.isEmpty()) {
+            return;
+        }
+        int errorSamples = 0;
+        for (AgentSample s : samples) {
+            if ("ERROR".equals(s.status())) {
+                errorSamples++;
             }
         }
-        if (pending.isEmpty()) {
-            nextReportRetryAt = 0;
-        } else {
-            long min = Long.MAX_VALUE;
-            for (PendingReport p : pending.values()) {
-                min = Math.min(min, p.nextAttemptAt);
-            }
-            nextReportRetryAt = min;
+        String batchId = UUID.randomUUID().toString();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("batchId", batchId);
+        body.put("collectedAt", OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+        body.put("configVersion", Math.max(0, localConfigVersion));
+        List<Map<String, Object>> list = new ArrayList<>(samples.size());
+        for (AgentSample s : samples) {
+            list.add(s.toMap());
         }
-        if (pending.size() > 100) {
-            Iterator<String> drop = pending.keySet().iterator();
-            while (pending.size() > 100 && drop.hasNext()) {
+        body.put("samples", list);
+        PendingReport pr = new PendingReport(batchId, body);
+        synchronized (pending) {
+            pending.put(batchId, pr);
+            while (pending.size() > 100) {
+                java.util.Iterator<String> drop = pending.keySet().iterator();
                 String id = drop.next();
                 drop.remove();
                 Log.warn("Pending report queue exceeded 100; dropped oldest batchId=" + id);
+            }
+        }
+        Log.info("Report prepared: batchId=" + batchId + " samples=" + samples.size() + " errorSamples="
+            + errorSamples + " configVersion=" + localConfigVersion);
+        // 独立上报线程每 250ms 检查待上报队列并发送；网络发送不持 pending 锁，不阻塞采集线程。
+    }
+
+    private void flushPending(long now) {
+        synchronized (reportLock) {
+            List<PendingReport> snapshot;
+            synchronized (pending) {
+                snapshot = new ArrayList<>(pending.values());
+            }
+            for (PendingReport p : snapshot) {
+                if (p.nextAttemptAt > now) {
+                    break;
+                }
+                try {
+                    PlatformClient.Resp r = client.report(agentId, config.agentKey, p.body);
+                    if (r.ok()) {
+                        synchronized (pending) {
+                            pending.remove(p.batchId);
+                        }
+                        JsonNode b = r.body();
+                        updateIntervals(b);
+                        maybeConfigNeeded(b);
+                        Log.info("Report accepted: batchId=" + p.batchId + " status=" + b.path("status").asText("?")
+                            + " samples=" + b.path("sampleCount").asInt() + " errorCount=" + b.path("errorCount").asInt()
+                            + " noDataCount=" + b.path("noDataCount").asInt() + " duplicate=" + b.path("duplicate").asBoolean(false)
+                            + " configVersion=" + b.path("configVersion").asLong(-1));
+                    } else if (r.status() >= 500 || r.status() == 429 || r.status() == 408) {
+                        p.attempts++;
+                        p.nextAttemptAt = now + 5000;
+                        Log.warn("Report failed (will retry in 5s): batchId=" + p.batchId + " HTTP=" + r.status()
+                            + " code=" + r.body().path("code").asText("?"));
+                        break;
+                    } else {
+                        synchronized (pending) {
+                            pending.remove(p.batchId);
+                        }
+                        Log.error("Report rejected (dropped): batchId=" + p.batchId + " HTTP=" + r.status()
+                            + " code=" + r.body().path("code").asText("?") + " message=" + r.body().path("message").asText(""));
+                    }
+                } catch (Exception e) {
+                    p.attempts++;
+                    p.nextAttemptAt = now + 5000;
+                    Log.warn("Report failed (platform unreachable, retry in 5s): batchId=" + p.batchId + " :: " + e.getMessage());
+                    break;
+                }
             }
         }
     }
@@ -550,6 +624,106 @@ public final class AgentMain {
             Log.warn("Probe poll failed: " + e.getMessage());
         }
     }
+
+    private final Set<String> handledProbes = new HashSet<>();
+    /** 注册时缓存的主机名（ping 命令不再做 InetAddress/反向 DNS 查询，避免阻塞命令超时）。 */
+    private volatile String registeredHostname = "unknown";
+
+    // ------------------------------------------------------------------ remote commands (protocol v1.2)
+
+    /** 内置白名单命令的本地动作；只触发动作/读本机信息，不执行任意脚本或文件操作。 */
+    private final class CommandActions implements AgentCommandHandler.Actions {
+        @Override
+        public Map<String, Object> ping() {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("pong", true);
+            m.put("agentId", agentId);
+            m.put("hostId", hostId);
+            m.put("hostname", registeredHostname);
+            m.put("version", config.version);
+            m.put("protocolVersion", PROTOCOL_VERSION);
+            m.put("configVersion", localConfigVersion);
+            m.put("agentTime", OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+            m.put("collector", collectorSummary());
+            return m;
+        }
+
+        @Override
+        public Map<String, Object> syncConfig() {
+            forceConfigFetch.set(true);
+            configFetchNeeded.set(true);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("refreshRequested", true);
+            m.put("configVersion", localConfigVersion);
+            return m;
+        }
+
+        @Override
+        public Map<String, Object> collectNow(String target) {
+            return triggerCollect(target);
+        }
+    }
+
+    private Map<String, Object> collectorSummary() {
+        CollectionScheduler sched = scheduler;
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (sched == null) {
+            m.put("slots", 0);
+            return m;
+        }
+        Map<String, CollectionScheduler.SlotHealth> health = sched.health();
+        int running = 0;
+        int skipped = 0;
+        int errors = 0;
+        int queueRejected = 0;
+        for (CollectionScheduler.SlotHealth h : health.values()) {
+            if (h.running) {
+                running++;
+            }
+            skipped += h.skippedCount;
+            errors += h.errorCount;
+            queueRejected += h.queueRejectedCount;
+        }
+        m.put("slots", health.size());
+        m.put("running", running);
+        m.put("skipped", skipped);
+        m.put("errors", errors);
+        m.put("queueRejected", queueRejected);
+        return m;
+    }
+
+    /** collect.now：立即触发主机与（ALL 时）全部已启用 DB 的所有族一次采集；不同步等待 JDBC。 */
+    private Map<String, Object> triggerCollect(String target) {
+        CollectionScheduler sched = scheduler;
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("target", target);
+        int requested = 0;
+        int dbGroups = 0;
+        boolean hostTriggered = false;
+        if (sched != null) {
+            if ("ALL".equals(target) || "HOST".equals(target)) {
+                int n = sched.triggerGroup("HOST");
+                requested += n;
+                hostTriggered = n > 0;
+            }
+            if ("ALL".equals(target)) {
+                for (Long dbId : enabledDbIds) {
+                    int n = sched.triggerGroup("DB:" + dbId);
+                    if (n > 0) {
+                        requested += n;
+                        dbGroups++;
+                    }
+                }
+            }
+        }
+        m.put("triggered", requested > 0);
+        m.put("host", hostTriggered);
+        m.put("databases", dbGroups);
+        m.put("requestedSlots", requested);
+        return m;
+    }
+
+    // ------------------------------------------------------------------ utils
 
     private static void sleep(long ms) {
         try {

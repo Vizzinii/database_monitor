@@ -39,4 +39,26 @@ class MetricCatalogTest {
         assertTrue(MetricCatalog.families().contains("host.stat"));
         assertTrue(MetricCatalog.families().contains("db.arch"));
     }
+
+    @Test
+    void w1MetricFamiliesAreRegistered() {
+        assertEquals("host.stat", MetricCatalog.familyOf("host.disk.read_wait_ms_per_op"));
+        assertEquals("host.stat", MetricCatalog.familyOf("host.disk.write_wait_ms_per_op"));
+        for (String fam : Set.of("db.memory", "db.redo", "db.trx")) {
+            assertTrue(MetricCatalog.families().contains(fam), fam);
+            assertTrue(MetricCatalog.metricsOf(fam).size() > 0, fam);
+        }
+        assertEquals("db.memory", MetricCatalog.familyOf("db.memory.buffer_pool_hit_percent"));
+        assertEquals("db.redo", MetricCatalog.familyOf("db.redo.usage_percent"));
+        assertEquals("db.trx", MetricCatalog.familyOf("db.trx.deadlock_count"));
+        assertEquals("db.trx", MetricCatalog.familyOf("db.trx.active_count"));
+        // 新指标都需要展示标签与单位
+        for (var m : MetricCatalog.describeAll()) {
+            if (String.valueOf(m.get("metric")).startsWith("db.memory.") || String.valueOf(m.get("metric")).startsWith("db.redo.")
+                || String.valueOf(m.get("metric")).startsWith("db.trx.") || String.valueOf(m.get("metric")).contains("_wait_ms_per_op")) {
+                assertTrue(m.get("label") != null && !String.valueOf(m.get("label")).isBlank(), String.valueOf(m.get("metric")));
+                assertTrue(m.get("unit") != null && !String.valueOf(m.get("unit")).isBlank(), String.valueOf(m.get("metric")));
+            }
+        }
+    }
 }

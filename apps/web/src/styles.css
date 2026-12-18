@@ -394,3 +394,87 @@ select.input { padding-right: 24px; }
 .host-table .metric-cell-bar { min-width: 86px; }
 .host-table .metric-cell-bar .pbar { width: 54px; flex: 0 0 54px; }
 .host-table .ops-cell > * + * { margin-left: 7px; }
+
+/* ==========================================================================
+   W1：登录改密 / 权限与系统管理 / 趋势查询 / 远程命令
+   ========================================================================== */
+.login-notice { color: #1c6e43; font-size: 12px; margin: -6px 0 12px; padding: 6px 10px; background: var(--ok-soft); border-radius: 4px; }
+.login-policy { color: var(--muted); font-size: 11.5px; line-height: 1.7; margin: -4px 0 12px; }
+.force-change { width: 470px; padding-top: 36px; }
+.force-change-user { text-align: center; font-size: 13px; color: var(--text-2); margin: -18px 0 8px; }
+.force-change-tip { font-size: 12px; line-height: 1.75; color: #8a5a0c; background: #fff6e5; border: 1px solid #ffe2b2; border-radius: 4px; padding: 8px 11px; margin-bottom: 16px; }
+.user-menu { width: 240px; }
+.user-menu-account { font-size: 11px; color: #5e6b82; margin-top: 2px; }
+.user-menu-sub { line-height: 1.55; }
+.inline-filter { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.input-sm { height: 28px; font-size: 12px; padding: 0 6px; width: auto; min-width: 96px; }
+.input:disabled { background: #f5f7fb; color: #7b869a; }
+.host-groups-line { white-space: nowrap; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.host-ops .link-btn { white-space: nowrap; }
+.detail-title-link { font-size: 17px; font-weight: 600; color: #1c2637; }
+.detail-subtab { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.detail-subtab:hover { color: var(--blue); text-decoration: none; }
+
+/* ---- 趋势查询 */
+.trend-section { margin-top: 12px; }
+.trend-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 10px; background: #f8fafd; border: 1px solid #eef1f7; border-radius: 5px; margin-bottom: 10px; }
+.trend-toolbar-title { font-size: 13px; font-weight: 600; color: #2a3548; }
+.trend-control { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); }
+.trend-select { width: auto; height: 28px; font-size: 12px; padding: 0 6px; }
+.trend-source { margin-left: auto; color: var(--muted); font-size: 11px; }
+.trend-step-tag { display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 2px; background: var(--blue-soft); color: var(--blue); font-size: 10.5px; font-family: ui-monospace, Consolas, monospace; }
+.trend-status { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 10.5px; margin-top: 4px; padding-top: 4px; border-top: 1px dashed #eef1f7; }
+.trend-status-err { color: var(--red); font-weight: 600; }
+.trend-warn { margin-top: 4px; color: #a06814; font-size: 10.5px; line-height: 1.5; }
+.trend-empty-note { margin-top: 4px; color: var(--muted); font-size: 10.5px; }
+.trend-loading { padding: 14px 0; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.trend-error { padding: 10px 0; color: var(--red); font-size: 11.5px; line-height: 1.6; word-break: break-all; }
+.trend-actions { padding-top: 2px; }
+
+/* ---- 远程命令 */
+.cmd-agent-row { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; font-size: 12.5px; align-items: center; }
+.cmd-cap-ok { color: #1c6e43; background: var(--ok-soft); border-radius: 3px; padding: 2px 9px; font-size: 12px; }
+.cmd-cap-upgrade { flex-basis: 100%; color: #8a5a0c; background: #fff6e5; border: 1px solid #ffe2b2; border-radius: 4px; padding: 8px 11px; font-size: 12px; line-height: 1.7; }
+.cmd-badge { display: inline-block; padding: 1px 8px; border-radius: 2px; font-size: 11.5px; white-space: nowrap; }
+.cmd-badge-ok { color: #1c6e43; background: var(--ok-soft); }
+.cmd-badge-err { color: #b42328; background: var(--red-soft); }
+.cmd-badge-run { color: #2c56b5; background: var(--blue-soft); }
+.cmd-badge-muted { color: #77839a; background: #f0f2f6; }
+.cmd-result-cell { max-width: 280px; line-height: 1.5; word-break: break-word; }
+.cmd-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pager { display: flex; align-items: center; gap: 7px; padding: 9px 13px; border-top: 1px solid var(--line); font-size: 12px; }
+.json-block { margin: 4px 0 10px; padding: 9px 11px; max-height: 240px; overflow: auto; background: #f7f9fc; border: 1px solid #e6ebf3; border-radius: 4px; font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+
+/* ---- 系统管理：用户/角色/资源组/审计 */
+.check-list { display: flex; flex-direction: column; gap: 7px; padding: 6px 0; }
+.perm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-bottom: 10px; }
+.perm-group { border: 1px solid #edf0f6; border-radius: 5px; padding: 8px 10px; background: #fbfcfe; }
+.perm-group-title { font-size: 12px; font-weight: 600; color: #334057; margin-bottom: 5px; }
+.perm-row { display: flex; align-items: flex-start; padding: 3px 0; line-height: 1.5; }
+.perm-row input { margin-top: 3px; }
+.grant-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+.grant-col { border: 1px solid #edf0f6; border-radius: 5px; padding: 8px 10px; background: #fbfcfe; max-height: 220px; overflow-y: auto; }
+.grant-col-title { font-size: 12px; font-weight: 600; color: #334057; margin-bottom: 5px; }
+.grant-row { display: flex; align-items: flex-start; padding: 3px 0; line-height: 1.5; white-space: normal; }
+.grant-row input { margin-top: 3px; }
+.grant-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.grant-tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 2px; background: #eef4ff; color: #2850a8; font-size: 11px; line-height: 18px; }
+.group-check-list { display: flex; flex-direction: column; gap: 7px; padding: 4px 0 8px; }
+.group-check-row { font-size: 13px; }
+
+.audit-filter-card { padding: 12px 14px 10px; margin-bottom: 10px; }
+.audit-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 12px; align-items: end; }
+.audit-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #41506a; min-width: 0; }
+.audit-field .input { height: 30px; font-size: 12px; }
+.audit-actions { display: flex; gap: 7px; flex-wrap: wrap; align-items: end; }
+.audit-table td { vertical-align: top; }
+.audit-reqid { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audit-detail-row td { background: #fbfcfe; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.audit-detail-meta { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 11.5px; color: #5e6b82; margin-bottom: 5px; }
+.audit-detail-json { max-height: 320px; background: #fff; }
+
+@media (max-width: 1100px) {
+  .grant-grid { grid-template-columns: 1fr; }
+  .perm-grid { grid-template-columns: 1fr; }
+  .audit-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

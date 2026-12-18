@@ -1,16 +1,28 @@
 package com.southgrid.demx.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.config.CryptoService;
 import com.southgrid.demx.config.DemxProperties;
+import com.southgrid.demx.service.AuditService;
+import com.southgrid.demx.service.AuthContext;
 import com.southgrid.demx.service.AuthService;
+import com.southgrid.demx.service.PermissionService;
 import jakarta.servlet.http.Cookie;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.AnnotationUtils;
@@ -18,29 +30,43 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-/** 回归：编码/非规范路径不得绕过登录过滤器（W0-B 返工 2026-12-18）。 */
+/**
+ * W1 回归：原始路径绕过、默认拒绝、会话上下文、CSRF 头/会话绑定/同源校验、首次改密门禁、
+ * 过滤器顺序。AuthService 用 Mockito 替身，不依赖 DM8。
+ */
 class AuthFilterTest {
-    private AuthFilter filter;
+    private static final String TOKEN = "session-token-for-test";
+    private static final String CSRF = "csrf-token-for-test";
 
-    private void setUp() {
-        DemxProperties p = new DemxProperties();
-        p.getAuth().setEnabled(true);
-        p.getAuth().setUsername("admin");
-        p.getAuth().setPassword("test-only-password");
-        AuthService auth = new AuthService(p);
-        filter = new AuthFilter(auth, new ObjectMapper(), new TimeService(p));
+    private DemxProperties props;
+    private AuthService auth;
+    private AuditService audit;
+    private AuthFilter filter;
+    private final PermissionService.CurrentUser admin = new PermissionService.CurrentUser(1L, "admin", "管理员",
+        "ACTIVE", true, false, Set.of("host.view", "host.manage", "user.manage"), List.of("ADMIN"), true);
+
+    @BeforeEach
+    void setUp() {
+        props = new DemxProperties();
+        props.getAuth().setEnabled(true);
+        auth = mock(AuthService.class);
+        audit = mock(AuditService.class);
+        when(auth.enabled()).thenReturn(true);
+        when(auth.validate(TOKEN)).thenReturn(new AuthService.Authenticated(11L, "token-hash",
+            CryptoService.sha256Hex(CSRF), admin));
+        filter = new AuthFilter(auth, new ObjectMapper(), new TimeService(props), audit);
     }
 
-    private MockHttpServletResponse call(String method, String uri, Cookie cookie) throws Exception {
-        setUp();
+    private MockHttpServletResponse call(String method, String uri, boolean withSession) throws Exception {
         MockHttpServletRequest req = new MockHttpServletRequest(method, uri);
-        if (cookie != null) {
-            req.setCookies(cookie);
+        if (withSession) {
+            req.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+            req.addHeader("X-CSRF-Token", CSRF);
+            req.addHeader("Origin", "http://localhost");
         }
         MockHttpServletResponse res = new MockHttpServletResponse();
-        MockFilterChain chain = new MockFilterChain();
-        filter.doFilter(req, res, chain);
-        lastChain = chain;
+        lastChain = new MockFilterChain();
+        filter.doFilter(req, res, lastChain);
         return res;
     }
 
@@ -53,37 +79,47 @@ class AuthFilterTest {
             "/api/../api/hosts", "/api/hosts;x=1", "//api/hosts", "/api\\hosts", "/api/hosts%00"
         };
         for (String uri : bad) {
-            MockHttpServletResponse res = call("GET", uri, null);
+            MockHttpServletResponse res = call("GET", uri, false);
             assertTrue(AuthFilter.isSuspiciousRawPath(uri), uri);
             assertEquals(400, res.getStatus(), uri);
             assertNull(lastChain.getRequest(), "不得进入下游路由: " + uri);
         }
-        assertFalse(AuthFilter.isSuspiciousRawPath("/api/hosts"));
-        assertFalse(AuthFilter.isSuspiciousRawPath("/hosts/1001"));
+        assertEquals(false, AuthFilter.isSuspiciousRawPath("/api/hosts"));
+        assertEquals(false, AuthFilter.isSuspiciousRawPath("/hosts/1001"));
     }
 
     @Test
     void protectedApiIsDefaultDenyExceptExactWhitelist() throws Exception {
-        for (String uri : new String[] {"/api/hosts", "/api", "/api/", "/api/system-config", "/api/health/extra"}) {
-            MockHttpServletResponse res = call("GET", uri, null);
+        for (String uri : new String[] {"/api/hosts", "/api", "/api/", "/api/system-config", "/api/health/extra",
+            "/api/users", "/api/roles", "/api/audit-logs", "/api/resource-groups", "/api/metrics/query"}) {
+            MockHttpServletResponse res = call("GET", uri, false);
             assertEquals(401, res.getStatus(), uri);
             assertNull(lastChain.getRequest(), uri);
         }
-        // 写方法同样没有第二道路由鉴权，未登录必须先被过滤器拒绝
-        MockHttpServletResponse post = call("POST", "/api/alert-rules", null);
+        MockHttpServletResponse post = call("POST", "/api/alert-rules", false);
         assertEquals(401, post.getStatus());
-        MockHttpServletResponse put = call("PUT", "/api/system-config/service_key", null);
+        MockHttpServletResponse put = call("PUT", "/api/system-config/service_key", false);
         assertEquals(401, put.getStatus());
-        // 精确白名单放行
         for (String uri : new String[] {"/api/health", "/api/auth/login", "/api/auth/logout", "/api/auth/me"}) {
-            MockHttpServletResponse res = call("GET", uri, null);
+            MockHttpServletResponse res = call("GET", uri, false);
             assertNotNull(lastChain.getRequest(), uri);
         }
         // 静态页面与 /agent/** 不走管理端会话
-        call("GET", "/hosts", null);
+        call("GET", "/hosts", false);
         assertNotNull(lastChain.getRequest(), "/hosts 是 SPA 静态路由，应放行到后续处理器");
-        call("POST", "/agent/heartbeat", null);
+        call("POST", "/agent/heartbeat", false);
         assertNotNull(lastChain.getRequest(), "/agent/** 由控制器做 Agent 密钥鉴权，认证过滤器不拦截");
+        // /api/v2/** 位于 /api 前缀下，匿名访问同样被会话过滤器拒绝（W3 才实现其自身 token 头）
+        MockHttpServletRequest v2 = new MockHttpServletRequest("POST", "/api/v2/getToken");
+        MockHttpServletResponse v2res = new MockHttpServletResponse();
+        MockFilterChain v2chain = new MockFilterChain();
+        filter.doFilter(v2, v2res, v2chain);
+        assertEquals(401, v2res.getStatus());
+        assertNull(v2chain.getRequest());
+        MockHttpServletRequest claim = new MockHttpServletRequest("POST", "/agent/commands/claim");
+        MockFilterChain claimChain = new MockFilterChain();
+        filter.doFilter(claim, new MockHttpServletResponse(), claimChain);
+        assertNotNull(claimChain.getRequest(), "/agent/commands/claim 由 Agent 密钥鉴权，不走浏览器会话");
     }
 
     @Test
@@ -97,20 +133,143 @@ class AuthFilterTest {
     }
 
     @Test
-    void validSessionStillPasses() throws Exception {
-        setUp();
-        DemxProperties p = new DemxProperties();
-        p.getAuth().setEnabled(true);
-        p.getAuth().setUsername("admin");
-        p.getAuth().setPassword("test-only-password");
-        AuthService auth = new AuthService(p);
-        String token = auth.login("admin", "test-only-password");
-        AuthFilter f = new AuthFilter(auth, new ObjectMapper(), new TimeService(p));
+    void validSessionPassesAndContextIsSetDuringRequestThenCleared() throws Exception {
         MockHttpServletRequest req = new MockHttpServletRequest("GET", "/api/hosts");
-        req.setCookies(new Cookie("DEMX_SESSION", token));
+        req.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        AuthContext.Session[] seen = new AuthContext.Session[1];
+        filter.doFilter(req, res, (rq, rs) -> seen[0] = AuthContext.get());
+        assertEquals(200, res.getStatus());
+        assertNotNull(seen[0], "下游应看到当前用户上下文");
+        assertEquals("admin", seen[0].user().username());
+        assertEquals(11L, seen[0].sessionId());
+        assertNull(AuthContext.get(), "请求结束必须清理 ThreadLocal，避免线程复用串用户");
+    }
+
+    @Test
+    void csrfHeaderRequiredAndMustMatchCookieAndSessionAndOrigin() throws Exception {
+        // 正常：头 == Cookie、哈希 == 会话绑定、同源 → 放行
+        MockHttpServletRequest ok = new MockHttpServletRequest("POST", "/api/hosts/5/commands");
+        ok.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+        ok.addHeader("X-CSRF-Token", CSRF);
+        ok.addHeader("Origin", "http://localhost");
+        MockHttpServletResponse okRes = new MockHttpServletResponse();
+        MockFilterChain okChain = new MockFilterChain();
+        filter.doFilter(ok, okRes, okChain);
+        assertNotNull(okChain.getRequest(), "合法 CSRF 请求应通过");
+
+        // 缺头
+        MockHttpServletRequest noHeader = new MockHttpServletRequest("POST", "/api/hosts/5/commands");
+        noHeader.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+        noHeader.addHeader("Origin", "http://localhost");
+        MockHttpServletResponse r1 = new MockHttpServletResponse();
+        MockFilterChain c1 = new MockFilterChain();
+        filter.doFilter(noHeader, r1, c1);
+        assertEquals(403, r1.getStatus());
+        assertTrue(r1.getContentAsString().contains("CSRF_INVALID"));
+        assertNull(c1.getRequest());
+
+        // 错头（与 Cookie 不同）
+        MockHttpServletRequest wrong = new MockHttpServletRequest("POST", "/api/alert-rules");
+        wrong.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+        wrong.addHeader("X-CSRF-Token", "another-token");
+        wrong.addHeader("Origin", "http://localhost");
+        MockHttpServletResponse r2 = new MockHttpServletResponse();
+        MockFilterChain c2 = new MockFilterChain();
+        filter.doFilter(wrong, r2, c2);
+        assertEquals(403, r2.getStatus());
+        assertNull(c2.getRequest());
+
+        // 错源
+        MockHttpServletRequest cross = new MockHttpServletRequest("DELETE", "/api/hosts/5");
+        cross.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+        cross.addHeader("X-CSRF-Token", CSRF);
+        cross.addHeader("Origin", "http://evil.example");
+        MockHttpServletResponse r3 = new MockHttpServletResponse();
+        MockFilterChain c3 = new MockFilterChain();
+        filter.doFilter(cross, r3, c3);
+        assertEquals(403, r3.getStatus());
+        assertNull(c3.getRequest());
+
+        // 既无 Origin 也无 Referer
+        MockHttpServletRequest noOrigin = new MockHttpServletRequest("PUT", "/api/alert-rules/1");
+        noOrigin.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+        noOrigin.addHeader("X-CSRF-Token", CSRF);
+        MockHttpServletResponse r4 = new MockHttpServletResponse();
+        MockFilterChain c4 = new MockFilterChain();
+        filter.doFilter(noOrigin, r4, c4);
+        assertEquals(403, r4.getStatus());
+        assertNull(c4.getRequest());
+
+        // 同源 Referer 也可接受
+        MockHttpServletRequest ref = new MockHttpServletRequest("POST", "/api/auth/logout");
+        ref.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+        ref.addHeader("X-CSRF-Token", CSRF);
+        ref.addHeader("Referer", "http://localhost/hosts");
+        MockHttpServletResponse r5 = new MockHttpServletResponse();
+        MockFilterChain c5 = new MockFilterChain();
+        filter.doFilter(ref, r5, c5);
+        assertNotNull(c5.getRequest(), "合法 Referer 同源应放行");
+        verify(audit, org.mockito.Mockito.atLeast(4)).denied(anyString(), anyString(), any(), any());
+        // GET 读操作不需要 CSRF 头
+        MockHttpServletRequest get = new MockHttpServletRequest("GET", "/api/hosts");
+        get.setCookies(new Cookie("DEMX_SESSION", TOKEN));
+        MockFilterChain gc = new MockFilterChain();
+        filter.doFilter(get, new MockHttpServletResponse(), gc);
+        assertNotNull(gc.getRequest());
+    }
+
+    @Test
+    void csrfCookieMustMatchSessionBinding() throws Exception {
+        // Cookie 与头一致但会话绑定哈希不同（例如另一个会话的 CSRF 被粘贴）→ 拒绝
+        PermissionService.CurrentUser u = admin;
+        when(auth.validate(TOKEN)).thenReturn(new AuthService.Authenticated(11L, "token-hash",
+            CryptoService.sha256Hex("other-csrf"), u));
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/alert-rules");
+        req.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+        req.addHeader("X-CSRF-Token", CSRF);
+        req.addHeader("Origin", "http://localhost");
         MockHttpServletResponse res = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
-        f.doFilter(req, res, chain);
+        filter.doFilter(req, res, chain);
+        assertEquals(403, res.getStatus());
+        assertNull(chain.getRequest());
+    }
+
+    @Test
+    void mustChangePasswordSessionIsRestrictedToAuthEndpoints() throws Exception {
+        PermissionService.CurrentUser mustChange = new PermissionService.CurrentUser(2L, "alice", "Alice",
+            "ACTIVE", false, true, Set.of("host.view"), List.of("VIEWER"), true);
+        AuthService.Authenticated a = new AuthService.Authenticated(22L, "token-hash", CryptoService.sha256Hex(CSRF),
+            mustChange);
+        when(auth.validate("new-user-token")).thenReturn(a);
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/api/hosts");
+        req.setCookies(new Cookie("DEMX_SESSION", "new-user-token"));
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(req, res, chain);
+        assertEquals(403, res.getStatus());
+        assertTrue(res.getContentAsString().contains("PASSWORD_CHANGE_REQUIRED"));
+        assertNull(chain.getRequest());
+
+        MockHttpServletRequest own = new MockHttpServletRequest("POST", "/api/auth/change-password");
+        own.setCookies(new Cookie("DEMX_SESSION", "new-user-token"), new Cookie("DEMX_CSRF", CSRF));
+        own.addHeader("X-CSRF-Token", CSRF);
+        own.addHeader("Origin", "http://localhost");
+        MockFilterChain okChain = new MockFilterChain();
+        filter.doFilter(own, new MockHttpServletResponse(), okChain);
+        assertNotNull(okChain.getRequest(), "首次改密端点本身必须可访问（需 CSRF）");
+    }
+
+    @Test
+    void authDisabledExplicitlySkipsFilter() throws Exception {
+        when(auth.enabled()).thenReturn(false);
+        MockHttpServletRequest req = new MockHttpServletRequest("GET", "/api/hosts");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(req, res, chain);
+        assertEquals(200, res.getStatus());
         assertNotNull(chain.getRequest());
+        verify(auth, never()).validate(anyString());
     }
 }

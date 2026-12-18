@@ -85,7 +85,8 @@ public class DashboardService {
         dbCard.put("unknown", dUnknown);
 
         Map<String, Object> alertSummary = alerts.activeSummary();
-        List<Map<String, Object>> recent = alerts.listEvents("ACTIVE", null, null, null, 5);
+        List<Map<String, Object>> recent = alerts.canViewAlerts()
+            ? alerts.listEvents("ACTIVE", null, null, null, 5) : new ArrayList<>();
 
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("generatedAt", times.isoNow());
@@ -93,7 +94,9 @@ public class DashboardService {
         resp.put("databases", dbCard);
         resp.put("alerts", alertSummary);
         resp.put("recentAlerts", recent);
-        resp.put("recentAlertTotal", recent.size());
+        // KI-03：旧 recentAlertTotal 取的是最近 5 条的大小，与活动告警总数无关；W1 删除该误导字段，
+        // 活动告警总数统一使用 alerts.activeTotal（真实全部 ACTIVE 事件口径）。
+        resp.put("activeAlertTotal", alertSummary.get("activeTotal"));
         return resp;
     }
 
@@ -117,7 +120,7 @@ public class DashboardService {
         Object agentIdObj = host.get("agentId");
         AgentNode node = agentIdObj == null ? null : agentStore.findAgentByAgentId(String.valueOf(agentIdObj));
         resp.put("agent", node == null ? null : platform.agentMap(node));
-        resp.put("alerts", alerts.listEvents(null, null, "HOST", id, 50));
+        resp.put("alerts", alerts.canViewAlerts() ? alerts.listEvents(null, null, "HOST", id, 50) : new ArrayList<>());
         return resp;
     }
 
@@ -132,7 +135,7 @@ public class DashboardService {
             history.put(metric, platform.history("DB", id, metric, 60));
         }
         resp.put("history", history);
-        resp.put("alerts", alerts.listEvents(null, null, "DB", id, 50));
+        resp.put("alerts", alerts.canViewAlerts() ? alerts.listEvents(null, null, "DB", id, 50) : new ArrayList<>());
         try {
             Object hostId = db.get("hostId");
             resp.put("host", hostId instanceof Number ? platform.getHost(((Number) hostId).longValue()) : null);

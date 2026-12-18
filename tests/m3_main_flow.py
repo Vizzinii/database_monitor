@@ -182,12 +182,18 @@ def main():
         time.sleep(0.5)
         s, dbs = api.get("/api/db-instances")
         newdb = next((d for d in dbs.get("items") or [] if d.get("name") == "EXAMDB"), None)
-        rec.check("保存并关闭：fresh 库 DB_INSTANCE 新增 EXAMDB（hasPassword=true、无明文、DM8、默认频率 60/60/600/60）",
-                  newdb is not None and newdb.get("hasPassword") is True and newdb.get("port") == 5238
-                  and newdb.get("frequencies") == {"gather_db_info_freq": 60, "gather_db_stat_freq": 60,
-                                                   "gather_db_tablespace_freq": 600, "gather_db_arch_freq": 60}
-                  and "password" not in json.dumps(newdb).lower().replace("haspassword", "")
-                  and EXAM_PW not in json.dumps(newdb), {k: newdb.get(k) for k in ("id", "name", "status", "hasPassword", "frequencies")} if newdb else None)
+        # W1.4 语义更新：新建 DB 实例默认频率在旧 4 键（60/60/600/60）基础上增加 W1 新族 3 键
+        # （gather_db_memory_freq/gather_db_redo_freq/gather_db_trx_freq，默认 60）。旧 4 键保持原默认值不变。
+        rec.check("保存并关闭：fresh 库 DB_INSTANCE 新增 EXAMDB（hasPassword=true、无明文、DM8、默认频率 旧4键60/60/600/60 + W1新3键60）",
+            newdb is not None and newdb.get("hasPassword") is True and newdb.get("port") == 5238
+            and all(newdb.get("frequencies", {}).get(k) == v for k, v in {"gather_db_info_freq": 60, "gather_db_stat_freq": 60,
+            "gather_db_tablespace_freq": 600, "gather_db_arch_freq": 60, "gather_db_memory_freq": 60,
+            "gather_db_redo_freq": 60, "gather_db_trx_freq": 60}.items())
+            and set(newdb.get("frequencies", {}).keys()) == {"gather_db_info_freq", "gather_db_stat_freq",
+            "gather_db_tablespace_freq", "gather_db_arch_freq", "gather_db_memory_freq", "gather_db_redo_freq",
+            "gather_db_trx_freq"}
+            and "password" not in json.dumps(newdb).lower().replace("haspassword", "")
+            and EXAM_PW not in json.dumps(newdb), {k: newdb.get(k) for k in ("id", "name", "status", "hasPassword", "frequencies")} if newdb else None)
         if newdb is None:
             rec.save()
             browser.close()
@@ -252,11 +258,12 @@ def main():
         rec.evidence["freshSqlParsed"] = parsed
         enc_len = int(parsed["ENC_LEN"]) if parsed.get("ENC_LEN", "").isdigit() else 0
         db_row = (parsed.get("DB_ROW") or "").split("|")
-        rec.check("SQL 逐项解析：ERROR 带 value 条数=0；DB 样本>0；凭据 1 行且密文长度>20；DB ONLINE/含 DM 版本；schema 最大版本=003；LAST_REPORT_AT 已写",
+        # W1 语义更新：当前源码已包含 V004–V008 迁移，schema 最大版本应为 008；W0-B 其余 SQL 断言保持原样本。
+        rec.check("SQL 逐项解析：ERROR 带 value 条数=0；DB 样本>0；凭据 1 行且密文长度>20；DB ONLINE/含 DM 版本；schema 最大版本=008（W1 V004–V008）；LAST_REPORT_AT 已写",
                   rc == 0 and parsed.get("ERR_WITH_VALUE") == "0" and parsed.get("DB_SAMPLES", "0").isdigit()
                   and int(parsed["DB_SAMPLES"]) > 0 and parsed.get("CRED_ROWS") == "1" and enc_len > 20
                   and len(db_row) == 3 and db_row[0] == "ONLINE" and "DM Database Server" in (db_row[1] or "")
-                  and db_row[2] == "DM8" and parsed.get("SCHEMA_MAX") == "003" and parsed.get("LAST_REPORT_SET") == "1",
+                  and db_row[2] == "DM8" and parsed.get("SCHEMA_MAX") == "008" and parsed.get("LAST_REPORT_SET") == "1",
                   parsed)
         s, sam = api.get("/api/samples?resourceType=DB&resourceId=%d&limit=50" % db_id)
         items = sam.get("items") or []

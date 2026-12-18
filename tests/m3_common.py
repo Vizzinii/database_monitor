@@ -67,6 +67,13 @@ class Api:
         if body is not None:
             data = json.dumps(body).encode("utf-8")
             h["Content-Type"] = "application/json"
+        # W1（2026-12-18）：新平台会话 Cookie 的写操作要求 CSRF 双重提交 + 同源 Origin。
+        # 这里由测试客户端从 CookieJar 读取登录时下发的 DEMX_CSRF 并附加；不改变任何断言。
+        if method not in ("GET", "HEAD", "OPTIONS"):
+            csrf = next((c.value for c in self.cj if c.name == "DEMX_CSRF"), None)
+            if csrf:
+                h.setdefault("X-CSRF-Token", csrf)
+                h.setdefault("Origin", self.base if self.base.startswith("http") else BASE)
         r = urllib.request.Request(self.base + path, data=data, headers=h, method=method)
         try:
             resp = self.opener.open(r, timeout=timeout)

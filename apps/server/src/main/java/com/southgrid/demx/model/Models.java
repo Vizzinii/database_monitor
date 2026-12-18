@@ -67,13 +67,43 @@ public final class Models {
 
     public record AlertRule(long id, String name, String targetType, String metric, String compareOp,
                             double thresholdValue, int consecutiveTimes, int durationSec, String severity,
-                            boolean enabled, String description, LocalDateTime createdAt, LocalDateTime updatedAt) {
+                            boolean enabled, String description, LocalDateTime createdAt, LocalDateTime updatedAt,
+                            LocalDateTime deletedAt, int version) {
+        /** W0-B 兼容构造（未删除、版本 0）。 */
+        public AlertRule(long id, String name, String targetType, String metric, String compareOp,
+                         double thresholdValue, int consecutiveTimes, int durationSec, String severity,
+                         boolean enabled, String description, LocalDateTime createdAt, LocalDateTime updatedAt) {
+            this(id, name, targetType, metric, compareOp, thresholdValue, consecutiveTimes, durationSec, severity,
+                enabled, description, createdAt, updatedAt, null, 0);
+        }
     }
 
+    /**
+     * W1.5：事件自带规则快照（ruleName/targetType/metric/compareOp/thresholdValue/severity/durationSec/
+     * consecutiveTimes）。快照在事件创建时固化，规则后续修改/逻辑删除不回写历史事件。
+     */
     public record AlertEvent(long id, long ruleId, String resourceType, long resourceId, String status,
                              LocalDateTime startedAt, LocalDateTime resolvedAt, Double triggerValue, Double lastValue,
                              int consecutiveCount, LocalDateTime lastEvaluatedAt, String message,
-                             LocalDateTime createdAt, LocalDateTime updatedAt) {
+                             LocalDateTime createdAt, LocalDateTime updatedAt, String ruleName, String targetType,
+                             String metric, String compareOp, Double thresholdValue, String severity,
+                             Integer durationSec, Integer consecutiveTimes) {
+        /** W0-B/内存测试兼容构造（无快照）。 */
+        public AlertEvent(long id, long ruleId, String resourceType, long resourceId, String status,
+                          LocalDateTime startedAt, LocalDateTime resolvedAt, Double triggerValue, Double lastValue,
+                          int consecutiveCount, LocalDateTime lastEvaluatedAt, String message,
+                          LocalDateTime createdAt, LocalDateTime updatedAt) {
+            this(id, ruleId, resourceType, resourceId, status, startedAt, resolvedAt, triggerValue, lastValue,
+                consecutiveCount, lastEvaluatedAt, message, createdAt, updatedAt, null, null, null, null, null,
+                null, null, null);
+        }
+
+        public AlertEvent withSnapshots(AlertRule rule) {
+            return new AlertEvent(id, ruleId, resourceType, resourceId, status, startedAt, resolvedAt, triggerValue,
+                lastValue, consecutiveCount, lastEvaluatedAt, message, createdAt, updatedAt, rule.name(),
+                rule.targetType(), rule.metric(), rule.compareOp(), rule.thresholdValue(), rule.severity(),
+                rule.durationSec(), rule.consecutiveTimes());
+        }
     }
 
     public record AlertState(long id, long ruleId, String resourceType, long resourceId, int consecutiveCount,
@@ -105,6 +135,15 @@ public final class Models {
     // ------------------------------------------------------------------ management API requests
 
     public record NetworkRequest(String innerIp, String outerIp, List<String> ipList) {
+    }
+
+    /** W1.7 主机编辑（不含 IP，IP 走网络配置端点）。字段省略保持原值。 */
+    public record HostUpdateRequest(String name, String os, String osVersion, String arch, Integer cpuCores,
+                                    Long memTotalMb, Long diskTotalMb) {
+    }
+
+    /** W1.7 主机所属资源组替换请求。 */
+    public record HostGroupsRequest(List<Long> groupIds) {
     }
 
     public record DbInstanceRequest(Long hostId, String name, String dbType, Integer port, String instanceName,

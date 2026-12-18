@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { api, errorMessage } from '../api';
 import type { SystemConfigItem } from '../types';
 import { useAsync, ErrorBanner, EmptyState, Modal, Spinner, useToast } from '../ui';
-import { useRefreshOnTick, useShell, PageTabs } from '../Shell';
+import { useRefreshOnTick, useShell } from '../Shell';
 import { fmtTime } from '../format';
-import { IconSearch, IconSettings } from '../Icons';
+import { IconSearch } from '../Icons';
+import { SystemTabs } from './SystemTabs';
 
 /** 系统管理 → 系统配置最小页（对齐 W0-A 03-system-config-servicekey.png 的列：配置项 / 属性值 / 默认值 / 描述）。 */
 export default function SystemConfigPage() {
@@ -47,7 +48,7 @@ export default function SystemConfigPage() {
 
   return (
     <>
-      <PageTabs items={[{ label: '系统配置', to: '/system', icon: <IconSettings size={16} /> }]} />
+      <SystemTabs />
       <div className="content-inner">
         <div className="toolbar" data-testid="sysconfig-toolbar">
           <div className="toolbar-title">配置列表</div>
@@ -60,7 +61,7 @@ export default function SystemConfigPage() {
         <div className="form-hint" style={{ marginBottom: 10 }}>
           W0-B 系统配置最小页：阈值/刷新频率读取自平台 <code>SYSTEM_CONFIG</code>，修改后立即生效并落库；
           <code>service_key</code> 为掩码项（只写不读）——界面与接口只显示 <code>******</code>，修改后不回显旧值或新值。
-          用户管理/角色管理/审计信息/系统状态、导出/导入/加解密引擎/推送测试/高级配置不在 W0-B 范围（用户/角色/审计 W1+）。
+          用户管理、角色权限、资源组、审计日志见上方二级页签（W1）；系统状态/导出导入/加解密引擎/推送测试/高级配置不在 W1 范围。
         </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
