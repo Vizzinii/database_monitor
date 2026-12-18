@@ -4,7 +4,11 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import com.southgrid.demx.common.TrustedProxy;
+import com.southgrid.demx.common.WebRequestContext;
+import com.southgrid.demx.config.DemxProperties;
 import java.io.IOException;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
@@ -21,14 +25,29 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class RequestLogFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger("demx.access");
+    private final DemxProperties props;
+
+    public RequestLogFilter(DemxProperties props) {
+        this.props = props;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
         throws ServletException, IOException {
         long start = System.nanoTime();
+        // W1 审批整改 P0-3：在最早入口建立 requestId/clientIp 审计元数据，使 /api/auth/login 等
+        // 尚未进入 AuthFilter 的请求同样带上 REQUEST_ID/CLIENT_IP；请求结束在这里清理。
+        String requestId = request.getHeader("X-Request-Id");
+        if (requestId == null || requestId.isBlank() || requestId.length() > 64
+            || !requestId.matches("[A-Za-z0-9._-]+")) {
+            requestId = UUID.randomUUID().toString();
+        }
+        String clientIp = TrustedProxy.clientIp(request, props.getAuth().getTrustedProxies());
+        WebRequestContext.set(requestId, clientIp);
         try {
             chain.doFilter(request, response);
         } finally {
+            WebRequestContext.clear();
             long ms = (System.nanoTime() - start) / 1_000_000L;
             String agentId = request.getHeader("X-Agent-Id");
             log.info("http method={} path={} status={} durationMs={} agentId={}",

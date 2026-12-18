@@ -221,7 +221,26 @@ export interface AuditQueryParams {
 }
 
 export const usersApi = {
-  list: async (): Promise<UserAccount[]> => itemsOf<UserAccount>(await api('/api/users')),
+  /**
+   * 拉取用户列表。后端 GET /api/users 默认 page=1,size=20（最多 200）；页面管理需要看到全部用户时
+   * 逐页拉取直到取满 total（审批整改：此前只取首页 20 条，用户超过 20 个后新增用户在管理页/下拉中不可见）。
+   */
+  list: async (): Promise<UserAccount[]> => {
+    const size = 200;
+    const first = await api<any>(`/api/users?page=1&size=${size}`);
+    const firstItems = itemsOf<UserAccount>(first);
+    const total = Number((first as any)?.total ?? firstItems.length);
+    const all = [...firstItems];
+    let page = 2;
+    while (all.length < total && page <= 100 && firstItems.length > 0) {
+      const next = await api<any>(`/api/users?page=${page}&size=${size}`);
+      const items = itemsOf<UserAccount>(next);
+      if (!items.length) break;
+      all.push(...items);
+      page += 1;
+    }
+    return all;
+  },
   get: (id: number) => api<UserAccount>(`/api/users/${id}`),
   create: (body: UserCreateBody) => api<UserAccount>('/api/users', { method: 'POST', body }),
   update: (id: number, body: UserUpdateBody) => api<UserAccount>(`/api/users/${id}`, { method: 'PUT', body }),

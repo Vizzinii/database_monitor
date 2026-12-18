@@ -83,8 +83,13 @@ def main():
     cv0 = before_cc.get("configVersion")
     s, r = admin.put("/api/collect-config", {"scopeType": "DB", "scopeId": did, "configKey": "gather_db_redo_freq", "configValue": 20})
     rec.check("W1.4 修改新族频率键 gather_db_redo_freq 15→20 返回新 configVersion", s == 200 and r.get("configVersion", 0) > (cv0 or 0), (s, r.get("configVersion")))
-    admin.put("/api/collect-config", {"scopeType": "DB", "scopeId": did, "configKey": "gather_db_redo_freq", "configValue": 15})
-    rec.check("W1.4 频率键恢复 15", True)
+    sr, rr = admin.put("/api/collect-config", {"scopeType": "DB", "scopeId": did, "configKey": "gather_db_redo_freq", "configValue": 15})
+    s_back, cc_back = admin.get("/api/collect-config?scopeType=DB&scopeId=%d" % did)
+    mem_cfg = next((c for c in cc_back.get("items", []) if c.get("configKey") == "gather_db_redo_freq"), None) if isinstance(cc_back, dict) else None
+    rec.check("W1.4 频率键恢复 15 并被 GET collect-config 读回（configValue=15，configVersion 继续递增）",
+              sr == 200 and rr.get("configValue") == 15 and s_back == 200 and mem_cfg is not None
+              and int(mem_cfg.get("configValue", -1)) == 15 and int(mem_cfg.get("configVersion", 0)) >= int(rr.get("configVersion", 1)),
+              (sr, rr.get("configValue"), mem_cfg.get("configValue") if mem_cfg else None, mem_cfg.get("configVersion") if mem_cfg else None))
     # 负例：错误口令实例（真实连接失败）→ 整族 ERROR 且 value=null，不写 0
     s, bad = admin.post("/api/db-instances", {"hostId": hid, "name": "W1-BADCRED-" + SUF, "dbType": "DM8", "host": "192.168.17.129", "port": 5238,
         "instanceName": "EXAMDB", "username": "SYSDBA", "password": "Wrong!Password" + SUF, "enabled": True,

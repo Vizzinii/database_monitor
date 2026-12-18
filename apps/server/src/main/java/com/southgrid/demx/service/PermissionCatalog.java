@@ -59,7 +59,7 @@ public final class PermissionCatalog {
         new Item(SYSTEM_CONFIG, "查看与修改系统配置", "系统"),
         new Item(USER_MANAGE, "用户管理", "身份与权限"),
         new Item(ROLE_MANAGE, "角色与授权管理", "身份与权限"),
-        new Item(GROUP_MANAGE, "资源组管理", "身份与权限"),
+        new Item(GROUP_MANAGE, "资源组管理（W1 仅超级管理员可执行管理操作）", "身份与权限"),
         new Item(EXPORT, "导出", "数据")
     );
 
@@ -98,7 +98,7 @@ public final class PermissionCatalog {
         if (ROLE_OPERATOR.equals(roleCode)) {
             return new LinkedHashSet<>(List.of(
                 HOST_VIEW, HOST_MANAGE, DB_VIEW, DB_MANAGE, ALERT_VIEW, ALERT_MANAGE,
-                COMMAND_VIEW, COMMAND_EXECUTE, GROUP_MANAGE, EXPORT));
+                COMMAND_VIEW, COMMAND_EXECUTE, EXPORT));
         }
         if (ROLE_VIEWER.equals(roleCode)) {
             return new LinkedHashSet<>(List.of(HOST_VIEW, DB_VIEW, ALERT_VIEW, COMMAND_VIEW, EXPORT));

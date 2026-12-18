@@ -93,6 +93,15 @@ public class AlertStore {
     }
 
     /**
+     * W1 审批整改 P0-5：评估前先以全局确定顺序（ID 升序）取候选启用规则，再逐行 FOR UPDATE 加锁，
+     * 避免按样本输入顺序交叉加锁导致数据库 AB-BA 死锁（本方法本身不加锁）。
+     */
+    public List<AlertRule> listEnabledRules() {
+        return jdbc.query("SELECT " + RULE_COLS + " FROM ALERT_RULE WHERE ENABLED=1 AND DELETED_AT IS NULL ORDER BY ID",
+            AlertStore::mapRule);
+    }
+
+    /**
      * W1.5：在当前事务内对匹配的启用规则行加数据库行锁并读取最新已提交版本。
      * 与 lockRule/updateRule/softDeleteRule 的同一行锁互斥：规则写与评估无法交错读取半套规则。
      */
@@ -224,6 +233,25 @@ public class AlertStore {
             jdbc.update("UPDATE ALERT_EVENT SET STATUS='RESOLVED', RESOLVED_AT=?, UPDATED_AT=?, MESSAGE=? WHERE ID=?",
                 Rows.ts(now), Rows.ts(now), msg, e.id());
         }
+    }
+
+    /** W1 审批整改 P0-5：资源（主机/数据库）删除或规则适用范围变更时关闭其仍为 ACTIVE 的事件。 */
+    public void resolveActiveEventsForResource(String resourceType, long resourceId, LocalDateTime now, String note) {
+        List<AlertEvent> active = jdbc.query("SELECT " + EVENT_COLS + " FROM ALERT_EVENT WHERE RESOURCE_TYPE=? "
+            + "AND RESOURCE_ID=? AND STATUS='ACTIVE'", AlertStore::mapEvent, resourceType, resourceId);
+        for (AlertEvent e : active) {
+            String msg = e.message() == null ? note : e.message() + "；" + note;
+            if (msg.length() > 1000) {
+                msg = msg.substring(0, 1000);
+            }
+            jdbc.update("UPDATE ALERT_EVENT SET STATUS='RESOLVED', RESOLVED_AT=?, UPDATED_AT=?, MESSAGE=? WHERE ID=?",
+                Rows.ts(now), Rows.ts(now), msg, e.id());
+        }
+    }
+
+    /** 清理某资源在全部规则下的连续命中状态（资源删除 / 规则目标或指标变化时避免孤立状态）。 */
+    public void deleteStatesForResource(String resourceType, long resourceId) {
+        jdbc.update("DELETE FROM ALERT_STATE WHERE RESOURCE_TYPE=? AND RESOURCE_ID=?", resourceType, resourceId);
     }
 
     // ------------------------------------------------------------------ states

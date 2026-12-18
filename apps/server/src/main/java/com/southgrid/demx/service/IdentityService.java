@@ -104,6 +104,7 @@ public class IdentityService {
      */
     @Transactional
     public UserView createUser(UserCreateRequest req) {
+        permissions.requireSuperAdmin(PermissionCatalog.USER_MANAGE);
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
         }
@@ -142,6 +143,7 @@ public class IdentityService {
      */
     @Transactional
     public UserView updateUser(long id, UserUpdateRequest req) {
+        permissions.requireSuperAdmin(PermissionCatalog.USER_MANAGE);
         if (req == null) {
             req = new UserUpdateRequest(null, null, null);
         }
@@ -212,6 +214,7 @@ public class IdentityService {
      */
     @Transactional
     public Map<String, Object> resetPassword(long id, ResetPasswordRequest req) {
+        permissions.requireSuperAdmin(PermissionCatalog.USER_MANAGE);
         UserRow user = store.findUserById(id);
         if (user == null) {
             throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "用户不存在：" + id);
@@ -324,6 +327,7 @@ public class IdentityService {
     /** POST /api/roles：code 唯一（大写规范）；权限点必须属于 PermissionCatalog；授权对象必须存在。 */
     @Transactional
     public RoleView createRole(RoleRequest req) {
+        permissions.requireSuperAdmin(PermissionCatalog.ROLE_MANAGE);
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
         }
@@ -357,6 +361,7 @@ public class IdentityService {
      */
     @Transactional
     public RoleView updateRole(long id, RoleRequest req) {
+        permissions.requireSuperAdmin(PermissionCatalog.ROLE_MANAGE);
         RoleRow role = store.findRoleById(id);
         if (role == null) {
             throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "角色不存在：" + id);
@@ -404,6 +409,7 @@ public class IdentityService {
     /** DELETE /api/roles/{id}：内置角色不可删；被任何用户引用不可删；否则连同权限/授权一起删除。 */
     @Transactional
     public void deleteRole(long id) {
+        permissions.requireSuperAdmin(PermissionCatalog.ROLE_MANAGE);
         RoleRow role = store.findRoleById(id);
         if (role == null) {
             throw new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "角色不存在：" + id);

@@ -1,6 +1,8 @@
 package com.southgrid.demx.web;
 
 import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.TrustedProxy;
+import com.southgrid.demx.config.DemxProperties;
 import com.southgrid.demx.model.IdentityDtos.ChangePasswordRequest;
 import com.southgrid.demx.model.IdentityDtos.LoginRequest;
 import com.southgrid.demx.service.AuditService;
@@ -34,22 +36,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final AuthService auth;
     private final AuditService audit;
+    private final DemxProperties props;
 
-    public AuthController(AuthService auth, AuditService audit) {
+    public AuthController(AuthService auth, AuditService audit, DemxProperties props) {
         this.auth = auth;
         this.audit = audit;
+        this.props = props;
     }
 
     public static String tokenFrom(HttpServletRequest request) {
         return AuthFilter.cookieValue(request, AuthService.COOKIE);
     }
 
-    private static boolean secure(HttpServletRequest request) {
-        if (request.isSecure()) {
-            return true;
-        }
-        String fwd = request.getHeader("X-Forwarded-Proto");
-        return fwd != null && "https".equalsIgnoreCase(fwd.trim());
+    private boolean secure(HttpServletRequest request) {
+        return TrustedProxy.isSecure(request, props.getAuth().getTrustedProxies());
     }
 
     private static ResponseCookie cookie(String name, String value, boolean httpOnly, boolean secure, long maxAgeSec) {
@@ -172,15 +172,7 @@ public class AuthController {
             .header(HttpHeaders.SET_COOKIE, cookie(AuthService.CSRF_COOKIE, "", false, sec, 0).toString()).body(resp);
     }
 
-    private static String clientIp(HttpServletRequest request) {
-        String fwd = request.getHeader("X-Forwarded-For");
-        if (fwd != null && !fwd.isBlank()) {
-            int comma = fwd.indexOf(',');
-            String first = (comma > 0 ? fwd.substring(0, comma) : fwd).trim();
-            if (first.length() <= 64 && first.matches("[0-9A-Fa-f:.]+")) {
-                return first;
-            }
-        }
-        return request.getRemoteAddr();
+    private String clientIp(HttpServletRequest request) {
+        return TrustedProxy.clientIp(request, props.getAuth().getTrustedProxies());
     }
 }

@@ -2,8 +2,10 @@ package com.southgrid.demx.web;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.common.TrustedProxy;
 import com.southgrid.demx.common.WebRequestContext;
 import com.southgrid.demx.config.CryptoService;
+import com.southgrid.demx.config.DemxProperties;
 import com.southgrid.demx.service.AuditService;
 import com.southgrid.demx.service.AuthContext;
 import com.southgrid.demx.service.AuthService;
@@ -54,12 +56,24 @@ public class AuthFilter extends OncePerRequestFilter {
     private final ObjectMapper json;
     private final TimeService times;
     private final AuditService audit;
+    private final DemxProperties props;
 
     public AuthFilter(AuthService auth, ObjectMapper json, TimeService times, AuditService audit) {
+        this(auth, json, times, audit, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AuthFilter(AuthService auth, ObjectMapper json, TimeService times, AuditService audit,
+                      DemxProperties props) {
         this.auth = auth;
         this.json = json;
         this.times = times;
         this.audit = audit;
+        this.props = props;
+    }
+
+    private String trustedCsv() {
+        return props == null ? "" : props.getAuth().getTrustedProxies();
     }
 
     @Override
@@ -125,7 +139,7 @@ public class AuthFilter extends OncePerRequestFilter {
                         && CryptoService.constantTimeEquals(csrf, cookie);
                     boolean boundOk = csrf != null && !csrf.isEmpty() && authed.csrfHash() != null
                         && CryptoService.constantTimeEquals(CryptoService.sha256Hex(csrf), authed.csrfHash());
-                    boolean originOk = sameOrigin(request);
+                    boolean originOk = sameOrigin(request, trustedCsv());
                     if (!headerOk || !boundOk || !originOk) {
                         Map<String, Object> detail = new LinkedHashMap<>();
                         detail.put("reason", !headerOk ? "CSRF_HEADER_COOKIE_MISMATCH"
@@ -156,7 +170,7 @@ public class AuthFilter extends OncePerRequestFilter {
     }
 
     /** 同源校验：Origin 优先，其次 Referer；两者都缺 → 拒绝（写请求必须有同源证据）。 */
-    static boolean sameOrigin(HttpServletRequest request) {
+    static boolean sameOrigin(HttpServletRequest request, String trustedCsv) {
         String origin = request.getHeader("Origin");
         String referer = request.getHeader("Referer");
         String candidate = origin != null && !origin.isBlank() ? origin : referer;
@@ -170,14 +184,10 @@ public class AuthFilter extends OncePerRequestFilter {
             if (scheme == null || host == null) {
                 return false;
             }
-            String expectedScheme = request.getScheme();
-            String expectedHost = request.getServerName();
-            int expectedPort = request.getServerPort();
-            String fwdProto = request.getHeader("X-Forwarded-Proto");
-            if (fwdProto != null && !fwdProto.isBlank()) {
-                // 只有可信反向代理才会设置该头；在无代理的本部署里浏览器不会伪造跨源 Origin 绕过
-                // （Origin 中的 scheme 仍需与请求本机同源；这里不信任 X-Forwarded-Proto 扩展范围）
-            }
+            // W1 审批整改 P0-4：仅当 remoteAddr 属于显式 trusted-proxies 时才采用 X-Forwarded-* 口径。
+            String expectedScheme = TrustedProxy.scheme(request, trustedCsv);
+            String expectedHost = TrustedProxy.hostName(request, trustedCsv);
+            int expectedPort = TrustedProxy.port(request, trustedCsv);
             if (!scheme.equalsIgnoreCase(expectedScheme) || !host.equalsIgnoreCase(expectedHost)) {
                 return false;
             }

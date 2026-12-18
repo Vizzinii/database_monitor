@@ -2,9 +2,10 @@
 
 - 自研产品仓库：平台（Java 17 / Spring Boot 3）+ 自研 Agent（Java 17）+ DM8 存储。
 - **零依赖官方 DEM / dmagent**；官方安装仅留在测试机作对照（已停止，目录与数据保留未动）。
-- **当前进度：W1（监控核心与治理底座）已完成并自验通过（Go for W2，2026-12-19）**：W1.0 基线冻结 → W1.1 账号/RBAC/对象授权/持久会话 → W1.2 审计/CSRF/登录加固/TLS → W1.3 时序汇总 5m/1h/12h + JobLease → W1.4 指标族第一批（+14 项）→ W1.5 告警加固（KI-01–04）→ W1.6 Agent 并发采集 + 最小远程命令（协议 v1.2）→ W1.7 页面与对照 → W1.8 验收文档。**W0-B 归档结论（`352a234` / `w0b-rework-r3`，150/150、JUnit 58/58）保留不变；W1 基线 tag `w1-baseline` → `352a234`。**
+- **当前进度：W1（监控核心与治理底座）已交付（`e218d3c`）；独立审批结论为 Hold（暂不放行 W2，列 6 项 P0）；2026-12-19 补丁已修复全部 6 项 P0 并重跑全部回归，等待复审。未复审放行前不进入 W2。** 详见 [W1 审批整改记录](docs/acceptance/W1-审批整改记录_20261219.md)（含 V009 迁移、P0 修复清单、补丁后结果：JUnit **175/175**、W0-B 回归 **151/151**、W1 E2E auth 102 / e2e 60 / TLS 14 / UI 35 / host_admin 24 / P0 专项 56）。**W0-B 归档结论（`352a234` / `w0b-rework-r3`，150/150、JUnit 58/58）保留不变；W1 基线 tag `w1-baseline` → `352a234`。** 外部未完成阻断项：独立 VM/独立 DM 实例“真·全新环境”复验、DM8 测试许可 2026-12-29 到期续期。
 - 当前进度：**W0-B 已完成并结项（M3 通过，2026-12-18）**：阶段一「数据通道打通」（M1）→ 阶段二「平台能看能报警」（M2）→ 阶段三「验收」（M3，Go）。阶段二经独立复核通过（[复核记录](docs/acceptance/W0B-M2-阶段二复核记录_20261218.md)）；阶段三在隔离 fresh 实例（18081 / `DEMX_M3`）完成 3.1–3.8。
 - 文档入口：
+  - **W1 审批整改（最新）**：[docs/acceptance/W1-审批整改记录_20261219.md](docs/acceptance/W1-审批整改记录_20261219.md)（6 项 P0 阻断缺陷处置、弱/永真断言清理、证据 UTF-8 整改、补丁后全量回归结果）；独立审批意见见本轮用户消息/复审记录
   - **W1 验收记录**：[docs/acceptance/W1-阶段验收记录_20261219.md](docs/acceptance/W1-阶段验收记录_20261219.md)；[W1 已知问题](docs/acceptance/W1-已知问题_20261219.md)；[W1 基线冻结](docs/acceptance/W1-基线冻结_20261218.md)；[W1 页面对照清单](docs/acceptance/W1-页面对照清单_20261218.md)；[W1 证据索引](evidence/W1/README.md)
   - **W1 设计/规格**：[W1 实现契约](docs/design/W1-实现契约_20261218.md)；[指标族第一批规格](docs/metrics/w1-metric-spec.md)；[ADR-003 身份/会话/审计/TLS](docs/adr/ADR-003-identity-sessions-audit-tls.md)；[ADR-004 汇总/租约](docs/adr/ADR-004-metrics-rollup-job-lease.md)；[ADR-005 Agent 命令通道](docs/adr/ADR-005-agent-command-channel.md)；[W1 运维说明](docs/deployment/W1-运维说明.md)
   - **协议 v1.2**（W1.6 定稿）：[docs/protocols/agent-protocol.md](docs/protocols/agent-protocol.md)（§9 并发采集与最小远程命令）；**指标字典**（含 W1 §8 新增 14 项）：[docs/metrics/metric-dictionary.md](docs/metrics/metric-dictionary.md)
@@ -35,13 +36,14 @@
 
 | 套件/项目 | 结果 |
 |---|---|
-| W1 JUnit：server 132 + Agent 29 | **161/161**（`evidence/W1/junit_final_server_agent.txt`） |
+| W1 JUnit：初始交付 server 132 + Agent 29 = 161；**审批补丁后 server 146 + Agent 29 = 175** | **175/175**（`evidence/W1/junit_final_server_agent.txt`） |
 | W0-B 回归 6 套件（升级后 18081）：main_flow / protocol_checks / failure_recovery / liveness / ui_walk / security_scan | **151/151**（27+13+35+20+20+36；`evidence/W1/w0b_regression/`） |
-| W1 身份治理/RBAC/持久会话/CSRF/审计 E2E（18083） | **102/102** |
-| W1.3–W1.6 综合 E2E：24h 汇总+指标+告警加固+命令（18083+EXAMDB） | **60/60** |
-| W1.2 TLS E2E（18084，自签+显式 trustStore；含未信任 Agent 负例） | **15/15**（+ `w1_tls_agent_negative.txt`） |
-| W1.7 页面走查（Playwright 真实实例，24 张截图） | **34/34** |
-| W1.7 主机编辑/分组/删除约束 E2E | **24/24** |
+| W1 身份治理/RBAC/持久会话/CSRF/审计 E2E（18083） | **102/102**（补丁后重跑） |
+| W1.3–W1.6 综合 E2E：24h 汇总+指标+告警加固+命令（18083+EXAMDB） | **60/60**（补丁后重跑） |
+| W1.2 TLS E2E（18084，自签+显式 trustStore；含未信任 Agent 负例） | **14/14**（补丁后重跑；负例从硬编码改为读取归档真实断言；+ `w1_tls_agent_negative.txt`） |
+| W1.7 页面走查（Playwright 真实实例，24 张截图） | **35/35**（补丁后重跑） |
+| W1.7 主机编辑/分组/删除约束 E2E | **24/24**（补丁后重跑） |
+| **W1 审批 P0 专项 E2E（补丁新增）** | **56/56**（`w1_patch_security_result.json`：直连测试鉴权、资源组/身份提权防护、审计独立事务、XFF、告警消警与历史事件、过期命令） |
 | 新隔离实例（新 schema `DEMX_W1` @18083、新目录、新端口、新密钥；TLS 另 18084 `DEMX_W1TLS`） | V001–V008 全新建表 29 张、首次引导/改密/采集/汇总/命令全链路通过（`instance_evidence.txt`、`migration_evidence.txt`） |
 | 旧 W0-B 实例 18081 `DEMX_M3` 原位升级 | V004–V008 应用；升级前后主机1/DB1/样本6843/规则1/事件1/Agent1 完全保留；首次引导 ADMIN + 改密；回滚 jar 在 `/home/demxdev/backup/w1-pre/` |
 

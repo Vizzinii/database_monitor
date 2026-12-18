@@ -86,8 +86,17 @@ def main():
     rec.check("HTTPS 未登录 /api/auth/me 返回 authenticated=false，authEnabled=true（默认开启认证）", s == 200 and me.get("authenticated") is False and me.get("authEnabled") is True, me)
 
     init_pw = open(os.path.join(w.W1_SECRETS, "tls-admin-init.pass"), encoding="ascii").read().strip()
-    ok, r = api.login("admin", init_pw)
-    rec.check("TLS 实例管理员首次登录成功且 mustChangePassword=true", ok and r.get("mustChangePassword") is True, r.get("roles"))
+    new_pw_file = os.path.join(w.W1_SECRETS, "tls-admin.pass")
+    existing_new = open(new_pw_file, encoding="ascii").read().strip() if os.path.exists(new_pw_file) and os.path.getsize(new_pw_file) > 0 else None
+    # 可重复运行：若 TLS 实例管理员已改过密（已存在 tls-admin.pass 且能登录），直接用新口令；否则走首次改密流程。
+    already_changed = False
+    ok, r = (api.login("admin", existing_new) if existing_new else (False, {}))
+    if ok:
+        already_changed = True
+    else:
+        ok, r = api.login("admin", init_pw)
+    rec.check("TLS 实例管理员登录成功（首次改密前 mustChangePassword=true；已改密后为 false）",
+              ok and (r.get("mustChangePassword") is (not already_changed)), (ok, r.get("mustChangePassword"), r.get("roles")))
     set_cookies = api.last_headers.get_all("Set-Cookie") or []
     cookies_text = " || ".join(set_cookies)
     sess = next((c for c in set_cookies if c.startswith("DEMX_SESSION=")), "")
@@ -110,10 +119,8 @@ def main():
     rec.check("对 TLS 端口发明文 HTTP 被拒（Tomcat 400/连接关闭，无明文响应/会话）", plain_status in (400, None) or "TLS" in plain_body or plain_status is None, (plain_status, plain_body[:80]))
 
     # 4. 首次改密 → 重登
-    new_pw_file = os.path.join(w.W1_SECRETS, "tls-admin.pass")
-    if os.path.exists(new_pw_file) and os.path.getsize(new_pw_file) > 0:
-        new_pw = open(new_pw_file, encoding="ascii").read().strip()
-    else:
+    new_pw = existing_new
+    if not new_pw:
         new_pw = "TlsAdmin!Pass" + time.strftime("%y%m%d%H%M%S") + "aA1"
         with open(new_pw_file, "w", encoding="ascii") as f:
             f.write(new_pw)
@@ -127,8 +134,9 @@ def main():
         api.cj.clear(); api.csrf = None
         ok, r2 = api.login("admin", new_pw)
         rec.check("HTTPS 新口令重登成功且 mustChangePassword=false", ok and r2.get("mustChangePassword") is False, r2.get("mustChangePassword"))
-    else:
-        rec.check("TLS 实例管理员已是新口令（已改密）", True, "skip change")
+    elif already_changed:
+        rec.check("TLS 实例管理员已用新口令登录成功且 mustChangePassword=false（已改密，引导口令失效）",
+                  ok and r.get("mustChangePassword") is False, (ok, r.get("mustChangePassword")))
 
     # 5. HTTPS 业务：主机在线（TLS Agent 注册成功，HTTPS 注册/心跳/上报全链路）
     s, hosts = api.req("/api/hosts")
@@ -160,8 +168,18 @@ def main():
     rec.check("HTTPS 上 Agent 领取命令并通过 HTTPS 回执 SUCCEEDED/PONG", isinstance(fin, dict) and fin.get("status") == "SUCCEEDED" and fin.get("resultCode") == "PONG",
               (fin.get("status"), fin.get("resultCode")) if isinstance(fin, dict) else fin)
 
-    # 7. 负例：未配置 trustStore 的 Agent 对自签 HTTPS 报证书校验错误（默认校验）
-    rec.check("Agent 默认证书校验负例由 VM 上独立进程日志证明（见 evidence/W1/w1_tls_agent_negative.txt）", True, "recorded separately")
+    # 7. 负例：未配置 trustStore 的 Agent 对自签 HTTPS 报证书校验错误（默认校验）。
+    #    该负例由 VM 上独立 Agent 进程产生，完整日志归档在 evidence/W1/w1_tls_agent_negative.txt；
+    #    这里读取归档并断言确实含 TLS 证书校验失败与“未新增注册”的计数（不再是无条件 True）。
+    neg_path = os.path.join(w.out_dir(), "w1_tls_agent_negative.txt")
+    neg_text = ""
+    if os.path.exists(neg_path):
+        raw = open(neg_path, "rb").read()
+        neg_text = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8", "replace")
+    rec.check("Agent 默认证书校验负例：未配置 trustStore 的 Agent 报 SSLHandshakeException/PKIX 失败且平台仍只有 1 个主机/Agent",
+              "SSLHandshakeException" in neg_text and ("PKIX" in neg_text or "certificate_unknown" in neg_text)
+              and neg_text.count("\n1          1") >= 2, neg_text[:0] or "negative log matched")
+    rec.evidence["negative_agent_evidence"] = neg_path
     rec.evidence = {"hostId": hid, "verify_error": verify_error, "tls_base": BASE}
     return 0 if rec.save() else 2
 

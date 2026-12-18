@@ -20,7 +20,7 @@ const UNGROUPED = '__UNGROUPED__';
 export default function HostsPage() {
   const navigate = useNavigate();
   const toast = useToast();
-  const { markUpdated, can } = useShell();
+  const { markUpdated, can, me } = useShell();
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState<string>('');
   const [netHost, setNetHost] = useState<Host | null>(null);
@@ -31,6 +31,8 @@ export default function HostsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const canManage = can('host.manage');
+  // 资源组管理（组内成员变更/主机分组）在 W1 审批整改后仅超级管理员可执行；非管理员不显示分组编辑入口
+  const canManageGroups = can('group.manage') && !!me?.superAdmin;
 
   const { data, loading, error, reload } = useAsync<HostsData>(async () => {
     const [h, a, g] = await Promise.all([
@@ -248,7 +250,7 @@ export default function HostsPage() {
                               {canManage && (
                                 <>
                                   <button type="button" className="link-btn" onClick={() => setEditHost(h)} data-testid={`host-edit-${h.id}`}>编辑</button>
-                                  <button type="button" className="link-btn" onClick={() => setGroupHost(h)} data-testid={`host-groups-edit-${h.id}`}>分组</button>
+                    {canManageGroups && <button type="button" className="link-btn" onClick={() => setGroupHost(h)} data-testid={`host-groups-edit-${h.id}`}>分组</button>}
                                   <button type="button" className="link-btn" onClick={() => setNetHost(h)}>配置网络</button>
                                   <button type="button" className="link-btn link-danger" onClick={() => { setDeleteError(null); setDeleteHost(h); }} data-testid={`host-delete-${h.id}`}><IconTrash size={12} /> 删除</button>
                                 </>
@@ -265,7 +267,7 @@ export default function HostsPage() {
             <div className="table-foot-note">
               失联阈值 <code>mf_invalid_time</code>（默认 180s）：超过阈值未收到心跳，连接状态显示“未知”，数值显示“—”（不显示过期缓存）。
               “健康度”W0-B 未采集，显示 <code>--</code>；主机级健康度口径见验收记录（W1 补齐）。
-              主机列表与资源组均按当前账号授权范围由服务端过滤；删除主机时若仍被数据库实例或 Agent 引用，服务端返回 409 并在此显示原因（不静默丢弃数据）。
+          主机列表与资源组均按当前账号授权范围由服务端过滤；主机下仍有数据库实例时删除会被拒绝（409 HOST_HAS_DB，不级联删除数据库）；无数据库实例时会删除主机并一并注销其 Agent 注册与资源组成员关系（历史样本保留）。
             </div>
           </div>
         )}
@@ -287,7 +289,7 @@ export default function HostsPage() {
           </>}>
           <div className="confirm-msg">
             确定删除主机 <strong>{deleteHost.name}</strong> 吗？<br />
-            若该主机下仍有数据库监控实例或 Agent 引用，服务端会拒绝删除（409）并返回原因，不会静默级联删除。
+          若该主机下仍有数据库监控实例，服务端会拒绝删除（409 HOST_HAS_DB），不会静默级联删除数据库；无数据库实例时将删除主机、注销其 Agent 注册（该 Agent 密钥失效）并清理资源组成员关系。
           </div>
           {deleteError && <div className="form-error" role="alert" data-testid="host-delete-error">{deleteError}</div>}
         </Modal>

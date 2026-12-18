@@ -114,6 +114,11 @@ public class DemxProperties {
         private int ipMaxFailures = 10;
         /** IP 失败节流窗口（分钟）。 */
         private int ipWindowMinutes = 5;
+        /**
+         * 可信反向代理地址（逗号分隔，精确匹配 remoteAddr，例如 "127.0.0.1,::1"）。
+         * W1 审批整改 P0-4：默认空 = 不信任任何 X-Forwarded-* 头，只使用 request.getRemoteAddr()。
+         */
+        private String trustedProxies = "";
 
         public boolean isEnabled() {
             return enabled;
@@ -177,6 +182,14 @@ public class DemxProperties {
 
         public void setIpWindowMinutes(int ipWindowMinutes) {
             this.ipWindowMinutes = ipWindowMinutes;
+        }
+
+        public String getTrustedProxies() {
+            return trustedProxies;
+        }
+
+        public void setTrustedProxies(String trustedProxies) {
+            this.trustedProxies = trustedProxies;
         }
     }
 }

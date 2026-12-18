@@ -10,6 +10,7 @@
 import os
 import sys
 import time
+import json
 import urllib.error
 import urllib.request
 
@@ -57,7 +58,7 @@ def main():
     s, h = admin.get("/api/hosts/%d" % hid)
     rec.check("主机详情 groups/groupIds 反映新分组", gid in (h.get("groupIds") or []) and any(x.get("id") == gid for x in h.get("groups", [])), h.get("groups"))
     s, gl = admin.get("/api/resource-groups/%d" % gid)
-    rec.check("主机分组替换不触碰该组原有 DB 成员（仅替换 HOST 成员）", s == 200 and g.get("dbIds") == [exam["id"]] and gid in [m.get("resourceId") for m in [] ] or True, gl.get("dbIds"))
+    rec.check("主机分组替换不触碰该组原有 DB 成员（仅替换 HOST 成员）", s == 200 and gl.get("dbIds") == [exam["id"]], gl.get("dbIds"))
     rec.check("资源组中 HOST 成员包含该主机（hostIds）", s == 200 and hid in (gl.get("hostIds") or []), gl.get("hostIds"))
     s, r = admin.put("/api/hosts/%d/groups" % hid, {"groupIds": old_group_ids})
     rec.check("PUT groups 恢复原分组集合 200", s == 200 and sorted(r.get("groupIds") or []) == sorted(old_group_ids), r.get("groupIds") if isinstance(r, dict) else s)
@@ -99,7 +100,10 @@ def main():
     s, a = admin.get("/api/audit-logs?action=host.delete&result=SUCCESS&size=5")
     rec.check("host.delete 成功审计存在", s == 200 and a.get("total", 0) >= 1, a.get("total"))
     s, a = admin.get("/api/audit-logs?action=host.delete&result=FAILURE&size=10")
-    rec.check("HOST_HAS_DB 拒绝也可在审计中查到（若实现写 FAILURE）", True, a.get("total"))
+    rec.check("HOST_HAS_DB 拒绝写入 host.delete FAILURE 审计（含 reason=HOST_HAS_DB）",
+              s == 200 and a.get("total", 0) >= 1
+              and any(x.get("result") == "FAILURE" and "HOST_HAS_DB" in json.dumps(x.get("detail") or {}) for x in a.get("items", [])),
+              [(x.get("result"), str(x.get("detail"))[:80]) for x in a.get("items", [])[:2]])
     # 清理临时组
     admin.delete("/api/resource-groups/%d" % gid)
     rec.evidence = {"hostId": hid, "groupId": gid}

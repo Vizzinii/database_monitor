@@ -173,9 +173,9 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
             + " WHERE c.AGENT_ID = ? AND c.FINISHED_AT IS NULL AND ("
             + "(c.STATUS = 'PENDING' AND c.EXPIRES_AT > ?) "
             + "OR (c.STATUS IN ('CLAIMED','RUNNING') AND c.LEASE_UNTIL IS NOT NULL AND c.LEASE_UNTIL < ? "
-            + "AND c.ATTEMPTS < ?)) ORDER BY c.CREATED_AT ASC, c.ID ASC";
+            + "AND c.ATTEMPTS < ? AND c.EXPIRES_AT > ?)) ORDER BY c.CREATED_AT ASC, c.ID ASC";
         String sql = "SELECT * FROM (" + inner + ") T WHERE ROWNUM <= " + n;
-        return jdbc.query(sql, this::map, agentId, Rows.ts(now), Rows.ts(now), maxAttempts);
+        return jdbc.query(sql, this::map, agentId, Rows.ts(now), Rows.ts(now), maxAttempts, Rows.ts(now));
     }
 
     @Override
@@ -198,8 +198,9 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
     public int reclaimExpired(long id, LocalDateTime now, LocalDateTime leaseUntil, int maxAttempts) {
         return jdbc.update("UPDATE AGENT_COMMAND SET STATUS='CLAIMED', CLAIMED_AT=?, LEASE_UNTIL=?, "
                 + "ATTEMPTS=ATTEMPTS+1, STARTED_AT=NULL WHERE ID=? AND STATUS IN ('CLAIMED','RUNNING') "
-                + "AND FINISHED_AT IS NULL AND LEASE_UNTIL IS NOT NULL AND LEASE_UNTIL < ? AND ATTEMPTS < ?",
-            Rows.ts(now), Rows.ts(leaseUntil), id, Rows.ts(now), maxAttempts);
+                + "AND FINISHED_AT IS NULL AND LEASE_UNTIL IS NOT NULL AND LEASE_UNTIL < ? AND ATTEMPTS < ? "
+                + "AND EXPIRES_AT > ?",
+            Rows.ts(now), Rows.ts(leaseUntil), id, Rows.ts(now), maxAttempts, Rows.ts(now));
     }
 
     @Override

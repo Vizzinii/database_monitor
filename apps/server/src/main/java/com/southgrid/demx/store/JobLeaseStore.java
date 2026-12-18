@@ -54,8 +54,13 @@ public class JobLeaseStore {
         } catch (DataAccessException race) {
             // 其它实例刚刚插入了同一 JOB_NAME（主键冲突或其方言等价异常）：按条件 UPDATE 再竞争一次；
             // 若确实不是主键冲突（行仍不存在），把原始异常抛回调用方，不静默吞掉。
+            // W1 审批整改 P0-6：若该行已由并发实例插入，只是当前被对方有效租约占用，按正常竞争失败返回 false，
+            // 不再把主键冲突异常抛给调度器。
             if (conditionalUpdate(jobName, owner, now, leaseUntil) > 0) {
                 return true;
+            }
+            if (find(jobName) != null) {
+                return false;
             }
             throw race;
         }

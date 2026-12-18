@@ -54,6 +54,8 @@ class AlertEngineTest {
         final List<AlertEvent> events = new ArrayList<>();
         final List<AlertState> states = new ArrayList<>();
         final List<AlertRule> archived = new ArrayList<>();
+        /** W1 审批整改 P0-5：记录 FOR UPDATE 行锁的获取顺序（用于验证全局 ID 升序，避免 AB-BA 死锁）。 */
+        final List<Long> lockOrder = new ArrayList<>();
 
         InMemoryAlertStore() {
         }
@@ -86,6 +88,7 @@ class AlertEngineTest {
 
         @Override
         public AlertRule lockRule(long id) {
+            lockOrder.add(id);
             return findRule(id);
         }
 
@@ -182,9 +185,10 @@ class AlertEngineTest {
             for (int i = 0; i < events.size(); i++) {
                 AlertEvent e = events.get(i);
                 if (e.ruleId() == ruleId && "ACTIVE".equals(e.status())) {
+                    String msg = e.message() == null ? note : e.message() + "；" + note;
                     events.set(i, new AlertEvent(e.id(), e.ruleId(), e.resourceType(), e.resourceId(), "RESOLVED",
                         e.startedAt(), now, e.triggerValue(), e.lastValue(), e.consecutiveCount(), e.lastEvaluatedAt(),
-                        e.message(), e.createdAt(), now, e.ruleName(), e.targetType(), e.metric(), e.compareOp(),
+                        msg, e.createdAt(), now, e.ruleName(), e.targetType(), e.metric(), e.compareOp(),
                         e.thresholdValue(), e.severity(), e.durationSec(), e.consecutiveTimes()));
                 }
             }
@@ -540,5 +544,48 @@ class AlertEngineTest {
         assertEquals(88.0, after.get("lastValue"));
         assertEquals("主机 CPU 过高", after.get("ruleName"));
         assertEquals(1, store.countEvents());
+    }
+
+    @Test
+    void changingRuleMetricResolvesActiveEventsSoNoOrphanActiveRemains() {
+        eval(hostSample("OK", 85.0), 0);
+        eval(hostSample("OK", 86.0), 1);
+        eval(hostSample("OK", 87.0), 2);
+        assertEquals(1, store.countActive());
+        // P0-5：把启用中的规则 metric 从 CPU 改为内存 → 旧活动事件永远不会再被评估到，必须立即消警
+        engine.updateRule(ruleId, new AlertRuleRequest("主机 CPU 过高", "HOST", "host.memory.usage_percent", ">", 80.0, 3,
+            0, "CRITICAL", true, null));
+        assertEquals(0, store.countActive(), "改指标后旧活动事件必须被 RESOLVED");
+        AlertEvent resolved = store.listEvents(null, null, null, null, 10).get(0);
+        assertEquals("RESOLVED", resolved.status());
+        assertNotNull(resolved.resolvedAt());
+        assertTrue(resolved.message() != null && resolved.message().contains("范围或指标"), resolved.message());
+        // 原 CPU 样本不再命中新规则（新规则只评估 memory）
+        eval(hostSample("OK", 99.0), 3);
+        assertEquals(0, store.countActive(), "旧 CPU 指标不能触发已改为 memory 的规则");
+        // 新的 memory 样本按新规则正常触发（证明规则仍可用）
+        List<SampleInput> mem = List.of(new SampleInput("host.stat", "HOST", 1020L, "host.memory.usage_percent", 95.0,
+            null, "%", "OK", null));
+        eval(mem, 4);
+        eval(mem, 5);
+        eval(mem, 6);
+        assertEquals(1, store.countActive(), "新指标连续 3 次命中后应重新产生一条 ACTIVE");
+        assertEquals(2, store.countEvents(), "历史 RESOLVED 事件保留 + 新 ACTIVE 事件");
+    }
+
+    @Test
+    void evaluateLocksEnabledRulesInAscendingIdOrderRegardlessOfSampleOrder() {
+        long memRuleId = ((Number) engine.createRule(new AlertRuleRequest("主机内存过高", "HOST",
+            "host.memory.usage_percent", ">", 80.0, 1, 0, "WARN", true, null)).get("id")).longValue();
+        assertTrue(memRuleId > ruleId, "第二条规则 ID 更大");
+        store.lockOrder.clear();
+        // 样本顺序故意把高 ID 规则的指标放在前面：旧实现按样本顺序加锁（高→低），会产生 AB-BA 死锁。
+        List<SampleInput> samples = List.of(
+            new SampleInput("host.stat", "HOST", 1020L, "host.memory.usage_percent", 90.0, null, "%", "OK", null),
+            new SampleInput("host.stat", "HOST", 1020L, "host.cpu.usage_percent", 85.0, null, "%", "OK", null));
+        int evaluated = eval(samples, 0);
+        assertEquals(2, evaluated);
+        assertEquals(List.of(ruleId, memRuleId), store.lockOrder, "FOR UPDATE 必须按规则 ID 升序获取（全局固定顺序）");
+        assertEquals(1, store.countActive(), "memory 规则 1 次即触发；cpu 规则需 3 次暂不触发");
     }
 }

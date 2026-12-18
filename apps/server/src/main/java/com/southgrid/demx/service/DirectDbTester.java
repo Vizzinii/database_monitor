@@ -21,6 +21,10 @@ import org.springframework.stereotype.Service;
 /**
  * 直连测试（执行计划 2.3）：由平台进程 JDBC 直接连目标库（用于添加/编辑表单“测试 → 直连测试”）。
  * 口令只用于本次连接，不写日志、不回显到错误消息；成功后立即关闭连接。
+ *
+ * <p>W1 补丁（审批 P0-1）：必须做服务端鉴权与对象范围校验，并写审计。
+ * 带 dbInstanceId 时在读取已存凭据/解密之前先校验 {@code db.manage + DB 对象范围}；
+ * ad-hoc（无 dbInstanceId）也必须具备 {@code db.manage}。成功/失败都写 {@code db.test.direct} 审计。</p>
  */
 @Service
 public class DirectDbTester {
@@ -29,16 +33,34 @@ public class DirectDbTester {
     private final ConfigStore configs;
     private final CryptoService crypto;
     private final TimeService times;
+    private final PermissionService permissions;
+    private final AuditService audit;
 
     public DirectDbTester(ConfigStore configs, CryptoService crypto, TimeService times) {
+        this(configs, crypto, times, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public DirectDbTester(ConfigStore configs, CryptoService crypto, TimeService times,
+                          PermissionService permissions, AuditService audit) {
         this.configs = configs;
         this.crypto = crypto;
         this.times = times;
+        this.permissions = permissions;
+        this.audit = audit;
     }
 
     public Map<String, Object> test(DirectTestRequest req) {
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
+        }
+        // 审批 P0-1：权限与对象范围必须在任何读库/解密/连接之前校验（越权 403 + DENIED 审计）。
+        if (permissions != null) {
+            if (req.dbInstanceId() != null) {
+                permissions.require("db.manage", "DB", req.dbInstanceId());
+            } else {
+                permissions.require("db.manage");
+            }
         }
         DbInstance stored = null;
         Credential cred = null;
@@ -104,6 +126,7 @@ public class DirectDbTester {
                 resp.put("success", valid);
                 resp.put("message", valid ? "连接成功：" + version : "连接失败：连接已建立但校验无效");
                 log.info("Direct db test host={}:{} user={} success={} latencyMs={}", host, port, username, valid, ms);
+                auditTest(valid, req.dbInstanceId(), host, port, username, ms, null);
                 return resp;
             }
         } catch (SQLException | ClassNotFoundException e) {
@@ -114,6 +137,7 @@ public class DirectDbTester {
             resp.put("message", "连接失败：" + msg);
             log.info("Direct db test host={}:{} user={} success=false latencyMs={} reason={}", host, port, username,
                 ms, msg);
+            auditTest(false, req.dbInstanceId(), host, port, username, ms, msg);
             return resp;
         } catch (RuntimeException e) {
             long ms = (System.nanoTime() - start) / 1_000_000L;
@@ -123,7 +147,33 @@ public class DirectDbTester {
             resp.put("message", "连接失败：" + msg);
             log.info("Direct db test host={}:{} user={} success=false latencyMs={} reason={}", host, port, username,
                 ms, msg);
+            auditTest(false, req.dbInstanceId(), host, port, username, ms, msg);
             return resp;
+        }
+    }
+
+    private void auditTest(boolean success, Long dbInstanceId, String host, int port, String username, long ms,
+                           String failureMessage) {
+        if (audit == null) {
+            return;
+        }
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("mode", dbInstanceId == null ? "direct-adhoc" : "direct-stored");
+        detail.put("dbInstanceId", dbInstanceId);
+        detail.put("host", host);
+        detail.put("port", port);
+        detail.put("username", username);
+        detail.put("success", success);
+        detail.put("latencyMs", ms);
+        if (!success) {
+            detail.put("message", failureMessage);
+        }
+        String action = "db.test.direct";
+        Object resourceId = dbInstanceId != null ? dbInstanceId : (host + ":" + port);
+        if (success) {
+            audit.success(action, dbInstanceId != null ? "DB" : "HOST", resourceId, detail);
+        } else {
+            audit.failure(action, dbInstanceId != null ? "DB" : "HOST", resourceId, detail);
         }
     }
 

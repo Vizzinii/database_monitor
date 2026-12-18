@@ -351,13 +351,19 @@ COMMIT;
     rec.check("AUDIT_LOG.DETAIL_JSON 不含任何测试口令明文；所有口令均为 BCrypt 哈希",
               rc == 0 and all(l.strip().split()[-1] == "0" for l in nums if l.strip() and l.strip().split()[-1].isdigit()), nums[-4:])
     s, r = admin.get("/api/auth/me")
-    token_value = None
-    for c in admin.cj:
-        if c.name == "DEMX_SESSION":
-            token_value = c.value
-    rc, out = sql_one("SELECT COUNT(*) CNT FROM AUDIT_LOG WHERE DETAIL_JSON LIKE '%%%s%%';\nSELECT COUNT(*) CNT FROM USER_SESSION WHERE TOKEN_HASH='%s';\n" % (admin.csrf, admin.csrf))
+    # 审批整改：原查询误把 TOKEN_HASH 列当作 CSRF 列。V004 的 USER_SESSION 列为 TOKEN_HASH（会话令牌 SHA-256）
+    # 与 CSRF_HASH（CSRF 令牌 SHA-256）；这里同时校验明文查不到、且当前会话绑定的是 SHA-256(CSRF) 而不是明文。
+    import hashlib
+    csrf_here = r.get("csrfToken") or admin.csrf
+    csrf_sha = hashlib.sha256(csrf_here.encode("utf-8")).hexdigest()
+    rc, out = sql_one("SELECT COUNT(*) CNT FROM AUDIT_LOG WHERE DETAIL_JSON LIKE '%%%s%%';\n"
+                      "SELECT COUNT(*) CNT FROM USER_SESSION WHERE CSRF_HASH='%s' OR TOKEN_HASH='%s';\n"
+                      "SELECT COUNT(*) CNT FROM USER_SESSION WHERE CSRF_HASH='%s';\n"
+                      "SELECT COUNT(*) CNT FROM USER_SESSION WHERE REVOKED_AT IS NULL;\n"
+                      % (csrf_here, csrf_here, csrf_here, csrf_sha))
     nums = [l.strip().split()[-1] for l in w.sql_out_text(out).splitlines() if l.strip() and l.strip().split()[-1].isdigit()]
-    rec.check("审计中没有 CSRF 明文；USER_SESSION 不存明文 CSRF 令牌（按明文查不到）", rc == 0 and nums and all(n == "0" for n in nums), nums)
+    rec.check("审计中无 CSRF 明文；USER_SESSION.CSRF_HASH 存 SHA-256 非明文，且当前会话绑定该哈希（CSRF_HASH 命中 1、明文命中 0）",
+              rc == 0 and len(nums) >= 4 and nums[0] == "0" and nums[1] == "0" and nums[2] == "1" and int(nums[3]) >= 1, nums)
 
     rec.evidence = {"roleId": role_id, "userId": uid, "groupTestId": gid, "hostA": host_a, "hostB": host_b, "dbB": db_b}
     okall = rec.save()

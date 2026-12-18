@@ -57,3 +57,11 @@ W0-B 只有 `DEMX_AUTH_ENABLED` 单管理员 + JVM 内存会话，无多用户/�
 
 - 正面：多用户最小权限、对象隔离、持久会话重启恢复、CSRF/TLS 默认安全、全链路审计、无新增过滤器链/UI 框架；W0-B 回归通过。
 - 代价/限制：单实例内存 IP 节流；`ResourceGroupService.listGroups` 需 `group.manage`（资源组页对 host.manage 用户提示无权限）；仅有 `db.manage` 无 `host.view` 的自定义角色不能从 UI 拉主机下拉（见已知问题 W1-KI-04）；新增 `spring-security-crypto` 需补 SBOM/NOTICE（W1-KI-08）。
+
+## 5. 2026-12-19 审批整改补充（P0）
+
+- **治理类写操作仅超级管理员**：资源组全部读/写（含 PUT /api/hosts/{id}/groups）与用户/角色写操作（create/update/resetPassword/role create/update/delete）在服务端额外要求 superAdmin（PermissionService.requireSuperAdmin），否则 403+DENIED 审计；内置 OPERATOR 默认权限由 V009 移除 group.manage（V004 不改）。ADMIN 仍隐式全权，认证关闭/后台任务不受限。
+- **审计独立事务**：AuditStore.insert 为 REQUIRES_NEW，业务事务回滚不删除 FAILURE/DENIED 审计；RequestLogFilter 最早建立 WebRequestContext（requestId/客户端 IP），/api/auth/login 等白名单请求的审计也带 REQUEST_ID/CLIENT_IP。
+- **转发头默认不信任**：新增 TrustedProxy；仅 remoteAddr 精确命中 DEMX_TRUSTED_PROXIES（默认空）时使用 X-Forwarded-For/Proto/Host/Port，用于登录 clientIp、Cookie Secure 判定、Origin 同源校验与访问日志；LoginRateLimiter 追踪 IP 硬上限 20000（LRU）且每 IP 失败时间戳上限=maxFailures。
+- **脱敏**：AuditService.isSensitiveKey 不再一律屏蔽含 key 的键名（configKey 等可读）；明确秘密词与以 key 结尾的敏感键仍脱敏，内联凭据模式仍清洗。
+- **TLS 脚本**：scripts/tls/gen_self_signed.sh 修正 SAN 生成，不再产生 dns:127.0.0.1（IP 用 ip: 条目）。

@@ -207,4 +207,8 @@ export const DB_FREQ_FIELDS: { key: string; label: string }[] = [
   { key: 'gather_db_stat_freq', label: '数据库状态采集频率 gather_db_stat_freq' },
   { key: 'gather_db_tablespace_freq', label: '表空间采集频率 gather_db_tablespace_freq' },
   { key: 'gather_db_arch_freq', label: '归档采集频率 gather_db_arch_freq' },
+  // W1.4 新增三族（审批整改：编辑数据库时必须回显并提交，否则会把自定义频率静默重置为默认 60）
+  { key: 'gather_db_memory_freq', label: '数据库内存采集频率 gather_db_memory_freq' },
+  { key: 'gather_db_redo_freq', label: '重做日志采集频率 gather_db_redo_freq' },
+  { key: 'gather_db_trx_freq', label: '事务/锁采集频率 gather_db_trx_freq' },
 ];

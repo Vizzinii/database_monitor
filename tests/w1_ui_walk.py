@@ -153,12 +153,28 @@ COMMIT;
         page.click("[data-testid=command-create-btn]")
         page.wait_for_selector("[data-testid=command-create-dialog]", timeout=15000)
         page.select_option("[data-testid=command-type-select]", "agent.ping")
-        page.click("[data-testid=command-create-submit]")
-        time.sleep(6.0)
+        # 捕获页面新建命令的响应，拿到本条命令的数据库 id；随后只等待“这一条”进入终态（不再用 or 弱断言）
+        with page.expect_response(lambda r: "/commands" in r.url and r.request.method == "POST", timeout=GOTO_TIMEOUT) as resp_info:
+            page.click("[data-testid=command-create-submit]")
+        resp_json = resp_info.value.json()
+        created_id = resp_json.get("id") or (resp_json.get("command") or {}).get("id")
+        rec.check("页面新建命令请求返回 201 并带数据库 id", resp_info.value.status == 201 and isinstance(created_id, int), (resp_info.value.status, created_id))
+        row = page.locator("tr[data-command-id='%s']" % created_id)
+        page.wait_for_selector("tr[data-command-id='%s']" % created_id, timeout=GOTO_TIMEOUT)
+        # 等待该行进入明确终态 SUCCEEDED（状态属性 data-command-status 变为 SUCCEEDED 且结果含 PONG）
+        try:
+            page.wait_for_function(
+                "id => { const r = document.querySelector(`tr[data-command-id='${id}']`); return r && r.getAttribute('data-command-status') === 'SUCCEEDED' && /PONG|pong/.test(r.innerText); }",
+                arg=created_id, timeout=45000)
+            wait_ok = True
+        except Exception:
+            wait_ok = False
         cmd_text = page.locator("[data-testid=commands-table]").inner_text()
         shot("w1_10_command_ping_done")
-        rec.check("页面创建 agent.ping 后命令出现在列表并进入终态（成功/失败可见）", "agent.ping" in cmd_text or "连通性" in cmd_text or "成功" in cmd_text or "PONG" in cmd_text or "SUCCEEDED" in cmd_text,
-                  cmd_text[:200].replace("\n", " | "))
+        st = row.get_attribute("data-command-status") if row.count() else None
+        row_txt = row.inner_text() if row.count() else ""
+        rec.check("页面创建的 agent.ping 那一行由真实 Agent 执行后进入终态 SUCCEEDED 且结果为 PONG",
+                  wait_ok and st == "SUCCEEDED" and ("PONG" in row_txt or "pong" in row_txt), (st, row_txt[:160].replace("\n", " | ")))
 
         # 6. 数据库列表/详情
         page.goto(w.BASE + "/databases", wait_until="networkidle", timeout=GOTO_TIMEOUT)

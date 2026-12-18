@@ -1,0 +1,72 @@
+package com.southgrid.demx.common;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+
+/**
+ * W1 审批整改 P0-4 回归：默认不信任 X-Forwarded-*（只用 remoteAddr），仅当 remoteAddr 命中显式
+ * trusted-proxies 时才采用转发头。防止未登录攻击者伪造 XFF 绕过 IP 节流或定向封锁他人 IP。
+ */
+class TrustedProxyTest {
+    @Test
+    void forwardedHeadersAreIgnoredWhenNoTrustedProxiesConfigured() {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.setRemoteAddr("203.0.113.9");
+        req.addHeader("X-Forwarded-For", "198.51.100.1, 10.0.0.1");
+        req.addHeader("X-Forwarded-Proto", "https");
+        req.addHeader("X-Forwarded-Host", "evil.example");
+        req.addHeader("X-Forwarded-Port", "9999");
+        assertEquals("203.0.113.9", TrustedProxy.clientIp(req, ""));
+        assertEquals("203.0.113.9", TrustedProxy.clientIp(req, null));
+        assertFalse(TrustedProxy.isTrusted(req, ""));
+        assertFalse(TrustedProxy.isSecure(req, ""));
+        assertEquals("http", TrustedProxy.scheme(req, ""));
+        assertEquals("localhost", TrustedProxy.hostName(req, ""));
+        assertEquals(80, TrustedProxy.port(req, ""));
+    }
+
+    @Test
+    void forwardedHeadersAreIgnoredWhenRemoteAddrIsNotTheConfiguredProxy() {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.setRemoteAddr("203.0.113.9");
+        req.addHeader("X-Forwarded-For", "198.51.100.1");
+        req.addHeader("X-Forwarded-Proto", "https");
+        // 配置了可信代理 127.0.0.1，但实际 remoteAddr 不是它 → 不信任
+        assertEquals("203.0.113.9", TrustedProxy.clientIp(req, "127.0.0.1,::1"));
+        assertFalse(TrustedProxy.isSecure(req, "127.0.0.1"));
+    }
+
+    @Test
+    void forwardedHeadersAreHonoredOnlyFromTrustedProxy() {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.setRemoteAddr("127.0.0.1");
+        req.addHeader("X-Forwarded-For", "198.51.100.7, 10.0.0.1");
+        req.addHeader("X-Forwarded-Proto", "https");
+        req.addHeader("X-Forwarded-Host", "demx.example.com:8443");
+        req.addHeader("X-Forwarded-Port", "8443");
+        String trusted = "127.0.0.1, ::1";
+        assertTrue(TrustedProxy.isTrusted(req, trusted));
+        assertEquals("198.51.100.7", TrustedProxy.clientIp(req, trusted));
+        assertEquals("https", TrustedProxy.scheme(req, trusted));
+        assertTrue(TrustedProxy.isSecure(req, trusted));
+        assertEquals("demx.example.com", TrustedProxy.hostName(req, trusted));
+        assertEquals(8443, TrustedProxy.port(req, trusted));
+    }
+
+    @Test
+    void malformedForwardedValuesFallBackToRemoteAddrAndLocalScheme() {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.setRemoteAddr("127.0.0.1");
+        req.addHeader("X-Forwarded-For", "<script>alert(1)</script>");
+        req.addHeader("X-Forwarded-Proto", "ftp");
+        req.addHeader("X-Forwarded-Port", "notaport");
+        String trusted = "127.0.0.1";
+        assertEquals("127.0.0.1", TrustedProxy.clientIp(req, trusted));
+        assertEquals("http", TrustedProxy.scheme(req, trusted));
+        assertEquals(80, TrustedProxy.port(req, trusted));
+    }
+}

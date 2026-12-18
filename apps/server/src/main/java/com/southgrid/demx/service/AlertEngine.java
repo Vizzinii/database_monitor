@@ -191,8 +191,14 @@ public class AlertEngine {
             // 规则定义已变：清空连续命中状态（旧计数对应旧阈值/持续次数）；已有活动事件继续保留，
             // 由下一次 OK 样本按新阈值决定继续命中（更新同一事件）或恢复（RESOLVED）。
             alerts.deleteStatesForRule(id);
-            if (!saved.enabled() && existing.enabled()) {
+            // W1 审批整改 P0-5：启用中的规则若更换适用范围/指标（targetType 或 metric），旧活动事件
+            // 将永远无法被新规则评估到（也不会被下一次样本更新/恢复），必须立即消警，避免孤立 ACTIVE。
+            boolean scopeChanged = !existing.targetType().equals(saved.targetType())
+                || !existing.metric().equals(saved.metric());
+            if (existing.enabled() && !saved.enabled()) {
                 alerts.resolveActiveEventsForRule(id, now, "规则已停用，活动事件关闭");
+            } else if (existing.enabled() && saved.enabled() && scopeChanged) {
+                alerts.resolveActiveEventsForRule(id, now, "规则适用范围或指标已变更，活动事件关闭");
             }
         });
         auditSuccess("alert.rule.update", "ALERT_RULE", id, ruleDetail(alerts.findRule(id)));
@@ -329,22 +335,61 @@ public class AlertEngine {
         LocalDateTime evalAt = collectedAt == null ? times.now() : collectedAt;
         int[] evaluated = {0};
         tx.executeWithoutResult(status -> {
+            // W1 审批整改 P0-5：不再按样本输入顺序逐条加锁（不同批次指标顺序交叉会产生 AB-BA 死锁）。
+            // 先按 (resourceType, metric) 取候选启用规则，再严格按规则 ID 升序逐行 FOR UPDATE，
+            // 所有评估事务按同一全局顺序取锁；锁定后以数据库最新版本为准（可能已被并发修改/删除）。
+            java.util.TreeMap<Long, AlertRule> candidates = new java.util.TreeMap<>();
+            java.util.Set<String> keys = new java.util.HashSet<>();
             for (SampleInput s : samples) {
-                if (!"OK".equals(s.status())) {
+                if (!"OK".equals(s.status()) || s.value() == null || s.resourceType() == null
+                    || s.metric() == null) {
                     continue;
                 }
-                List<AlertRule> rules = alerts.lockEnabledRules(s.resourceType(), s.metric());
+                String key = s.resourceType() + "\u0000" + s.metric();
+                if (!keys.add(key)) {
+                    continue;
+                }
+                for (AlertRule candidate : alerts.findEnabledRules(s.resourceType(), s.metric())) {
+                    candidates.putIfAbsent(candidate.id(), candidate);
+                }
+            }
+            java.util.Map<String, List<AlertRule>> lockedByKey = new java.util.LinkedHashMap<>();
+            for (Long ruleId : candidates.keySet()) {
+                AlertRule locked = alerts.lockRule(ruleId);
+                if (locked == null || !locked.enabled()) {
+                    continue;
+                }
+                String key = locked.targetType() + "\u0000" + locked.metric();
+                if (keys.contains(key)) {
+                    lockedByKey.computeIfAbsent(key, k -> new ArrayList<>()).add(locked);
+                }
+            }
+            for (SampleInput s : samples) {
+                if (!"OK".equals(s.status()) || s.value() == null || s.resourceType() == null
+                    || s.metric() == null) {
+                    continue;
+                }
+                List<AlertRule> rules = lockedByKey.get(s.resourceType() + "\u0000" + s.metric());
+                if (rules == null) {
+                    continue;
+                }
                 for (AlertRule rule : rules) {
-                    if (s.value() == null) {
-                        // 纯文本型 OK 指标（如 db.instance.mode）没有数值，无法与数值阈值比较，跳过
-                        continue;
-                    }
                     evaluateOne(rule, s.resourceType(), s.resourceId(), s.value(), evalAt);
                     evaluated[0]++;
                 }
             }
         });
         return evaluated[0];
+    }
+
+    /**
+     * W1 审批整改 P0-5：资源（主机/数据库实例）被删除前，在其删除事务内关闭该资源仍为 ACTIVE 的
+     * 告警事件并清理该资源的全部 ALERT_STATE 行（不参与当前用户权限判定，由调用方已做删除权限校验）。
+     */
+    public void resolveActiveEventsForDeletedResource(String resourceType, long resourceId, String note) {
+        LocalDateTime now = times.now();
+        alerts.resolveActiveEventsForResource(resourceType, resourceId, now, note);
+        alerts.deleteStatesForResource(resourceType, resourceId);
     }
 
     private void evaluateOne(AlertRule rule, String resourceType, long resourceId, double value,
@@ -442,7 +487,16 @@ public class AlertEngine {
                                                 Integer limit) {
         if (permissions != null) {
             if (resourceType != null && resourceId != null) {
-                permissions.require("alert.view", resourceType.trim().toUpperCase(Locale.ROOT), resourceId);
+                String rt = resourceType.trim().toUpperCase(Locale.ROOT);
+                if (resourceExists(rt, resourceId)) {
+                    permissions.require("alert.view", rt, resourceId);
+                } else {
+                    // 已删除资源的历史事件：仅超级管理员可按资源 ID 查询历史（资源存在性不再可用）。
+                    permissions.require("alert.view");
+                    if (!permissions.isSuperAdmin()) {
+                        throw ApiException.forbidden("FORBIDDEN", "资源已不存在，只有管理员可查看其历史告警事件");
+                    }
+                }
             } else {
                 permissions.require("alert.view");
             }
@@ -464,9 +518,28 @@ public class AlertEngine {
             throw ApiException.notFound("告警事件不存在: " + id);
         }
         if (permissions != null) {
-            permissions.require("alert.view", e.resourceType(), e.resourceId());
+            // W1 审批整改 P0-5：资源（主机/DB）删除后其历史事件仍可被管理员读取（不因 hostExists/dbExists
+            // 返回 404）；资源仍存在时保持原有的对象范围校验。
+            if (resourceExists(e.resourceType(), e.resourceId())) {
+                permissions.require("alert.view", e.resourceType(), e.resourceId());
+            } else {
+                permissions.require("alert.view");
+                if (!permissions.isSuperAdmin()) {
+                    throw ApiException.forbidden("FORBIDDEN", "资源已不存在，只有管理员可查看其历史告警事件");
+                }
+            }
         }
         return eventMap(e);
+    }
+
+    private boolean resourceExists(String resourceType, long resourceId) {
+        if ("HOST".equals(resourceType)) {
+            return agents.findHostById(resourceId) != null;
+        }
+        if ("DB".equals(resourceType)) {
+            return configs.findDb(resourceId) != null;
+        }
+        return false;
     }
 
     /**
@@ -525,22 +598,21 @@ public class AlertEngine {
         int host = 0;
         int db = 0;
         int total = 0;
-        for (AlertEvent ev : alerts.listEvents("ACTIVE", null, null, null, 500)) {
+        for (AlertEvent ev : alerts.listActiveEvents()) {
             if (!canViewEvent(ev)) {
                 continue;
             }
-            Map<String, Object> e = permissions == null || permissions.has("alert.view") ? eventMap(ev) : Map.of();
-            if (e.isEmpty()) {
+            if (permissions != null && !permissions.has("alert.view")) {
                 continue;
             }
             total++;
-            String sev = (String) e.get("severity");
+            String sev = ev.severity();
             if (sev != null && bySeverity.containsKey(sev)) {
                 bySeverity.put(sev, bySeverity.get(sev) + 1);
             }
-            if ("HOST".equals(e.get("resourceType"))) {
+            if ("HOST".equals(ev.resourceType())) {
                 host++;
-            } else if ("DB".equals(e.get("resourceType"))) {
+            } else if ("DB".equals(ev.resourceType())) {
                 db++;
             }
         }

@@ -61,7 +61,8 @@ export default function SystemAuditPage() {
   const { data, loading, error, reload } = useAsync<{ items: AuditLogItem[]; total: number; page: number; size: number }>(async () => {
     const userId = applied.userId.trim();
     if (userId && !/^\d+$/.test(userId)) throw new Error('操作人 userId 必须为数字');
-    if (applied.resourceId.trim() && !/^\d+$/.test(applied.resourceId.trim())) throw new Error('资源 ID 必须为数字');
+    // 资源 ID 可为数字，也可为命令/探针的 UUID 等字符串（COMMAND/PROBE 审计按 commandId/probeId 记录）
+    if (applied.resourceId.trim() && !/^[A-Za-z0-9_.:-]{1,128}$/.test(applied.resourceId.trim())) throw new Error('资源 ID 只能包含字母、数字、_ . : -（最长 128）');
     const from = toIso(applied.fromLocal);
     const to = toIso(applied.toLocal);
     if (applied.fromLocal && !from) throw new Error('起始时间格式无效');
@@ -176,7 +177,7 @@ export default function SystemAuditPage() {
             </label>
             <label className="audit-field">
               <span>资源 ID</span>
-              <input className="input" inputMode="numeric" placeholder="对象 ID" value={form.resourceId} onChange={(e) => set('resourceId', e.target.value)} data-testid="audit-resource-id" />
+            <input className="input" placeholder="对象 ID 或命令 UUID" value={form.resourceId} onChange={(e) => set('resourceId', e.target.value)} data-testid="audit-resource-id" />
             </label>
             <div className="audit-actions">
               <button type="submit" className="btn btn-primary" data-testid="audit-query-btn"><IconSearch size={13} /> 查询</button>

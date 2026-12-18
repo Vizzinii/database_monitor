@@ -124,6 +124,18 @@ public class PermissionService {
         deny(permission, "PERMISSION", permission == null ? "unknown" : permission);
     }
 
+    /**
+     * 审批 P0-2 收口：资源组管理、用户/角色管理等“治理类”权限点一旦授予受限自定义角色，会成为
+     * 横向/纵向提权入口。W1 将这些写操作限制为仅超级管理员（ADMIN）可执行：先要求权限点，
+     * 再要求 superAdmin，否则 403 + DENIED 审计。后台任务/认证显式关闭不受此限制（isSuperAdmin=true）。
+     */
+    public void requireSuperAdmin(String permission) {
+        require(permission);
+        if (!isSuperAdmin()) {
+            deny(permission, "PERMISSION", permission + ":admin-only");
+        }
+    }
+
     /** 权限 + 对象范围；无权限/越权 403 FORBIDDEN 并写拒绝审计，对象不存在 404 NOT_FOUND。 */
     public void require(String permission, String resourceType, Long resourceId) {
         if (!has(permission)) {

@@ -21,7 +21,7 @@ import secrets, sys
 open(sys.argv[1], "w").write(secrets.token_urlsafe(24))
 PY
 PASS="$(cat "$PASS_FILE")"
-SAN="dns:localhost,ip:127.0.0.1${SAN_HOST:+,dns:${SAN_HOST}}"
+SAN="dns:localhost,ip:127.0.0.1"
 if [ "$SAN_HOST" != "127.0.0.1" ] && [ "$SAN_HOST" != "localhost" ]; then
   case "$SAN_HOST" in
     *[a-zA-Z]*) SAN="$SAN,dns:${SAN_HOST}" ;;

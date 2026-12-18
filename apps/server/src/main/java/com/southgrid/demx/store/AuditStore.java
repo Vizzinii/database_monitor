@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Objects;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * W1.2 审计日志存储（只追加；本类不提供 update/delete）。
@@ -45,6 +47,11 @@ public class AuditStore {
         return Objects.requireNonNull(id, "SEQ_DEMX.NEXTVAL returned null");
     }
 
+    /**
+     * W1 审批整改 P0-3：审计一律在独立事务（REQUIRES_NEW）中提交，避免业务 @Transactional 回滚
+     * 把同一事务里已写入的 FAILURE/DENIED 审计日志静默抹掉（例如改密失败、资源组越权拒绝）。
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public long insert(NewAudit a) {
         long id = nextId();
         jdbc.update("INSERT INTO AUDIT_LOG (ID, EVENT_TIME, ACTOR_USER_ID, ACTOR_NAME, ACTION, RESULT, "

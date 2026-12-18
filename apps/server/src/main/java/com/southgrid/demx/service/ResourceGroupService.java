@@ -105,6 +105,7 @@ public class ResourceGroupService {
      */
     @Transactional
     public void replaceHostGroups(long hostId, Collection<Long> groupIds, String actorName) {
+        permissions.requireSuperAdmin(PermissionCatalog.GROUP_MANAGE);
         permissions.require(PermissionCatalog.HOST_MANAGE, "HOST", hostId);
         Set<Long> wanted = new LinkedHashSet<>();
         if (groupIds != null) {
@@ -141,7 +142,7 @@ public class ResourceGroupService {
     // ================================================================== 资源组 API
 
     public List<GroupView> listGroups() {
-        permissions.require(PermissionCatalog.GROUP_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.GROUP_MANAGE);
         List<GroupView> out = new ArrayList<>();
         for (GroupRow g : store.listGroups()) {
             out.add(groupView(g));
@@ -150,13 +151,13 @@ public class ResourceGroupService {
     }
 
     public GroupView getGroup(long id) {
-        permissions.require(PermissionCatalog.GROUP_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.GROUP_MANAGE);
         return groupView(requireGroup(id));
     }
 
     @Transactional
     public GroupView createGroup(GroupRequest req) {
-        permissions.require(PermissionCatalog.GROUP_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.GROUP_MANAGE);
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
         }
@@ -182,7 +183,7 @@ public class ResourceGroupService {
      */
     @Transactional
     public GroupView updateGroup(long id, GroupRequest req) {
-        permissions.require(PermissionCatalog.GROUP_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.GROUP_MANAGE);
         if (req == null) {
             req = new GroupRequest(null, null, null);
         }
@@ -218,7 +219,7 @@ public class ResourceGroupService {
     /** DELETE /api/resource-groups/{id}：删除组、成员，并清理角色授权中对该组的引用。 */
     @Transactional
     public void deleteGroup(long id) {
-        permissions.require(PermissionCatalog.GROUP_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.GROUP_MANAGE);
         GroupRow existing = requireGroup(id);
         int membersRemoved = store.deleteMembers(id);
         int grantsRemoved = store.deleteRoleGrantsForGroup(id);
@@ -233,7 +234,7 @@ public class ResourceGroupService {
      */
     @Transactional
     public AddResult addMember(long groupId, Member member) {
-        permissions.require(PermissionCatalog.GROUP_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.GROUP_MANAGE);
         requireGroup(groupId);
         Res res = validateMember(member);
         LocalDateTime now = now();
@@ -251,7 +252,7 @@ public class ResourceGroupService {
      */
     @Transactional
     public GroupView removeMember(long groupId, String resourceType, Long resourceId) {
-        permissions.require(PermissionCatalog.GROUP_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.GROUP_MANAGE);
         requireGroup(groupId);
         String type = normalizeMemberType(resourceType);
         if (resourceId == null || resourceId <= 0) {

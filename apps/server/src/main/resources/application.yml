@@ -61,6 +61,8 @@ demx:
     login-lock-minutes: ${DEMX_AUTH_LOGIN_LOCK_MIN:15}
     ip-max-failures: ${DEMX_AUTH_IP_MAX_FAILURES:10}
     ip-window-minutes: ${DEMX_AUTH_IP_WINDOW_MIN:5}
+    # 默认不信任 X-Forwarded-*（只使用 remoteAddr）；只有显式配置受信反代地址（逗号分隔）才解析转发头
+    trusted-proxies: ${DEMX_TRUSTED_PROXIES:}
 
 logging:
   level:

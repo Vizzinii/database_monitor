@@ -220,8 +220,11 @@ function DbInstanceDialog({ item, hosts, onClose, onSaved }: { item: DbInstance 
   const [description, setDescription] = useState(item?.description || '');
   const [freq, setFreq] = useState<Record<string, string>>(() => {
     const f: Record<string, string> = {};
-    // 新增实例：预填平台默认频率（60/60/600/60，与 PlatformService.DB_DEFAULT_FREQ 一致）；编辑：显示该实例当前值
-    const DEFAULTS: Record<string, string> = { gather_db_info_freq: '60', gather_db_stat_freq: '60', gather_db_tablespace_freq: '600', gather_db_arch_freq: '60' };
+    // 新增实例：预填平台默认频率（旧 4 键 60/60/600/60 + W1.4 新 3 键 60，与 PlatformService.DB_DEFAULT_FREQ 一致）；编辑：显示该实例当前值
+    const DEFAULTS: Record<string, string> = {
+      gather_db_info_freq: '60', gather_db_stat_freq: '60', gather_db_tablespace_freq: '600', gather_db_arch_freq: '60',
+      gather_db_memory_freq: '60', gather_db_redo_freq: '60', gather_db_trx_freq: '60',
+    };
     for (const key of DB_FREQ_FIELDS) f[key.key] = String(item?.frequencies?.[key.key] ?? DEFAULTS[key.key] ?? '');
     return f;
   });

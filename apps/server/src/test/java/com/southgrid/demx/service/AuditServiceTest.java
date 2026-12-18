@@ -65,4 +65,20 @@ class AuditServiceTest {
             assertFalse(AuditService.isSensitiveKey(k), k);
         }
     }
+
+    @Test
+    void nonSecretConfigKeyFieldIsNotMasked() {
+        // 审批整改：配置项键名 configKey 不是秘密，必须可读；此前包含 "key" 被一律脱敏成 ***
+        assertFalse(AuditService.isSensitiveKey("configKey"));
+        assertFalse(AuditService.isSensitiveKey("config_key"));
+        assertTrue(AuditService.isSensitiveKey("key"));
+        assertTrue(AuditService.isSensitiveKey("agentKey"));
+        assertTrue(AuditService.isSensitiveKey("service_key"));
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("configKey", "mf_invalid_time");
+        detail.put("configValue", 180);
+        String json = audit.detailJson(detail);
+        assertTrue(json.contains("mf_invalid_time"), json);
+        assertFalse(json.contains("***"), json);
+    }
 }

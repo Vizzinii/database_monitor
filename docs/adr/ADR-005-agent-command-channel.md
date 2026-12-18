@@ -54,3 +54,10 @@ W0-B 的 Agent 在单一主循环里串行执行心跳、探针、主机采集�
 
 - 正向：慢 JDBC 不阻塞心跳/主机/其他 DB；命令通道最小、白名单、超时/过期/取消/重复回执/旧 Agent 兼容均有自动化与真实闭环证据；CMD 审计可关联 commandId。
 - 限制/已知：`command.claim/result` 审计操作人为 `system`；Agent 待发命令结果仅内存（W4 离线补传范围）；`AgentCommandHandler` 命令执行单线程，长命令会串行且超时由 Future.cancel 尽力中断（JDBC 超时兜底）；DB 条件更新依赖 DM8 唯一索引对 `auto:` 占位的行为（已实机验证创建多条无幂等键命令成功）。
+
+## 5. 2026-12-19 审批整改补充（P0/P1）
+
+- **过期命令不得重领**：indClaimCandidates 的重领分支与 eclaimExpired 均增加 AND EXPIRES_AT > now；过期后保持/转为 EXPIRED，不再重领成功。E2E：停 Agent → 创建 expiresInSec=10 命令 → 等到过期 → 重启 Agent，终态 EXPIRED/attempts=0。
+- **回执状态机校验加严**：postResult 必须带与当前 attempt 一致的 ttempt（缺省/不等 409 STALE_COMMAND_ATTEMPT）；PENDING 回执 409 COMMAND_NOT_CLAIMED；并发未到终态时 409 COMMAND_STATE_CONFLICT（不再误报 duplicate=true）；idempotencyKey 禁止客户端使用服务端保留前缀 uto:（400 IDEMPOTENCY_KEY_RESERVED）；分页 offset 用 long 计算；主机已删除（hostId=NULL）的命令仅超级管理员可读/操作（非 superAdmin 403）。
+- **租约首插竞争**：JobLeaseStore.tryAcquire 在并发 INSERT 主键冲突后若条件 UPDATE 未成功且行已存在（对方有效租约），返回 false（正常竞争失败），不重抛 DataAccessException。
+- **前端**：编辑数据库回显并提交 W1.4 新 3 个频率键（gather_db_memory/redo/trx_freq），不再静默重置；审计资源 ID 接受命令 UUID 等字符串；用户管理逐页取全量（>20 个用户可见）；资源组/分组按钮仅超级管理员显示；删除主机文案与语义一致。

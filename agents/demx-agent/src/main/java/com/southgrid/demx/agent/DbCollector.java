@@ -521,7 +521,14 @@ public class DbCollector {
                     long ps = rs.getLong("PAGE_SIZE");
                     long free = rs.getLong("FREE");
                     long lr = rs.getLong("N_LOGIC_READS");
+                    // 审批整改：NULL 计数不能当作真实的 0 参与命中率计算（否则空/未初始化池被误算）。
+                    if (rs.wasNull()) {
+                        lr = -1;
+                    }
                     long pr = rs.getLong("N_PHY_READS64");
+                    if (rs.wasNull()) {
+                        pr = -1;
+                    }
                     if (pages <= 0 || ps <= 0) {
                         continue;
                     }
@@ -538,10 +545,10 @@ public class DbCollector {
                 bpOk = true;
                 bpMb += v[0] * (double) v[1] / 1024.0 / 1024.0;
                 bpFreeMb += Math.min(v[2], v[0]) * (double) v[1] / 1024.0 / 1024.0;
-                if (v[3] > 0) {
+                if (v[3] > 0 && v[4] >= 0) {
                     hasLogic = true;
                     logic += v[3];
-                    phys += Math.max(0L, v[4]);
+                    phys += v[4];
                 }
             }
             if (!bpOk) {
@@ -555,7 +562,9 @@ public class DbCollector {
                     out.add(AgentSample.noData(fam, "DB", id, "db.memory.buffer_pool_hit_percent", "%",
                         "缓冲池无逻辑读计数，无法计算命中率"));
                 } else {
-                    double hit = (1.0 - (double) phys / logic) * 100.0;
+                    // 审批整改：与 DM8 自带 RAT_HIT 口径一致 = 逻辑读 /(逻辑读 + 物理读)，
+                    // 低命中率下不会出现 (1-phys/logic) 的负值被裁剪成 0 的偏差。
+                    double hit = (double) logic / ((double) logic + (double) phys) * 100.0;
                     out.add(AgentSample.ok(fam, "DB", id, "db.memory.buffer_pool_hit_percent",
                         HostCollector.round2(Math.max(0.0, Math.min(100.0, hit))), "%"));
                 }
@@ -567,8 +576,10 @@ public class DbCollector {
             try (ResultSet rs = st.executeQuery("SELECT TOTAL_SIZE, DATA_SIZE FROM V$MEM_POOL")) {
                 while (rs.next()) {
                     double total = rs.getDouble("TOTAL_SIZE");
+                    boolean totalNull = rs.wasNull();
                     double data = rs.getDouble("DATA_SIZE");
-                    if (total < 0 || data < 0) {
+                    boolean dataNull = rs.wasNull();
+                    if (totalNull || dataNull || total < 0 || data < 0) {
                         continue;
                     }
                     memOk = true;
@@ -611,8 +622,12 @@ public class DbCollector {
             try (ResultSet rs = st.executeQuery("SELECT TOTAL_SPACE, FREE_SPACE FROM V$RLOG")) {
                 if (rs.next()) {
                     double total = rs.getDouble("TOTAL_SPACE");
+                    boolean totalNull = rs.wasNull();
                     double free = rs.getDouble("FREE_SPACE");
-                    if (total > 0) {
+                    boolean freeNull = rs.wasNull();
+                    // 审批整改：FREE_SPACE 为 NULL 时不能按 0 处理（会误报 used=total / 100% 占用），
+                    // 归为无数据（整族 NO_DATA），不造 100% 占用。
+                    if (!totalNull && !freeNull && total > 0) {
                         double freeClamped = Math.max(0.0, Math.min(total, free));
                         double used = Math.max(0.0, Math.min(total, total - freeClamped));
                         totalMb = total / 1048576.0;

@@ -194,6 +194,10 @@ public class AgentCommandService {
                 if (idempotencyKey.length() > 128 || !idempotencyKey.matches("[A-Za-z0-9_.:-]+")) {
                     throw ApiException.badRequest("idempotencyKey 仅允许字母、数字、_ . : -，长度 1-128");
                 }
+                // 审批整改：auto: 前缀是服务端为“未提供幂等键”的命令生成的占位键，客户端不得占用。
+                if (idempotencyKey.startsWith("auto:")) {
+                    throw ApiException.badRequest("IDEMPOTENCY_KEY_RESERVED", "idempotencyKey 不能以保留前缀 auto: 开头");
+                }
             }
         } catch (ApiException e) {
             audit(false, Actions.CREATE, "HOST", hostId, detail("reason", e.code(), "message", e.getMessage(),
@@ -301,9 +305,9 @@ public class AgentCommandService {
         Set<Long> visible = permissions.visibleHostIds();
         long total = store.count(null, hostId, statusFilter, typeFilter, visible);
         List<Map<String, Object>> items = new ArrayList<>();
-        int offset = (p - 1) * s;
-        if (total > 0 && offset < total) {
-            for (AgentCommandRow row : store.list(null, hostId, statusFilter, typeFilter, visible, s, offset)) {
+        long offsetLong = (long) (p - 1) * (long) s;
+        if (total > 0 && offsetLong < total && offsetLong <= Integer.MAX_VALUE) {
+            for (AgentCommandRow row : store.list(null, hostId, statusFilter, typeFilter, visible, s, (int) offsetLong)) {
                 items.add(commandView(row));
             }
         }
@@ -375,8 +379,12 @@ public class AgentCommandService {
     private void requireHostScoped(String permission, AgentCommandRow row) {
         if (row.hostId() != null) {
             permissions.require(permission, "HOST", row.hostId());
-        } else {
+        } else if (permissions.isSuperAdmin()) {
             permissions.require(permission);
+        } else {
+            // W1 审批整改（P1）：主机删除后命令的 hostId 为 NULL，不能再对任意 command.view/execute 放行（IDOR）。
+            permissions.require(permission);
+            throw ApiException.forbidden("FORBIDDEN", "主机已删除的历史命令仅管理员可查看/操作");
         }
     }
 
@@ -493,7 +501,12 @@ public class AgentCommandService {
         if (TERMINAL_STATUSES.contains(row.status())) {
             return resultResponse(row, true, now);
         }
-        if (req.attempt() != null && req.attempt() != row.attempts()) {
+        // 审批整改：未领取（PENDING）的命令不能被“回执”直接推进终态（避免未领取/并发重领时误报 duplicate=true）。
+        if (PENDING.equals(row.status())) {
+            throw ApiException.conflict("COMMAND_NOT_CLAIMED", "命令尚未被领取，不能回执");
+        }
+        // 审批整改：回执必须携带与当前 attempt 一致的 attempt，缺省不再绕过旧尝试拦截。
+        if (req.attempt() == null || req.attempt() != row.attempts()) {
             throw ApiException.conflict("STALE_COMMAND_ATTEMPT",
                 "回执 attempt=" + req.attempt() + " 已过期（当前 attempt=" + row.attempts() + "），结果未生效");
         }
@@ -548,8 +561,12 @@ public class AgentCommandService {
             audit(SUCCEEDED.equals(targetStatus), Actions.RESULT, "COMMAND", row.commandId(), detail);
             return resultResponse(after == null ? row : after, false, now);
         }
-        // 并发竞争失败或已被取消/超时/过期：返回当前（终态）状态，不覆盖、不重复审计。
-        return resultResponse(after == null ? row : after, true, now);
+        // 并发竞争失败或已被取消/超时/过期：若是终态则返回当前终态（幂等），否则报状态冲突（不吞掉未完成状态）。
+        AgentCommandRow latest = after == null ? row : after;
+        if (TERMINAL_STATUSES.contains(latest.status())) {
+            return resultResponse(latest, true, now);
+        }
+        throw ApiException.conflict("COMMAND_STATE_CONFLICT", "命令当前状态不可回执: " + latest.status());
     }
 
     private Map<String, Object> resultResponse(AgentCommandRow row, boolean duplicate, LocalDateTime now) {

@@ -283,8 +283,10 @@ public class AuditService {
             return false;
         }
         String k = key.toLowerCase(Locale.ROOT).replace("_", "").replace("-", "").replace(" ", "");
+        // 审批整改：不再对包含 "key" 子串的所有键名一律脱敏（configKey 等非秘密字段必须保留可读）。
+        // 明确的秘密词仍然整体替换；"key" 仅在键名本身是 key 或以 key 结尾且不是已知非秘密键时视为敏感。
         String[] sensitive = {
-            "password", "passwd", "pwd", "token", "secret", "key", "authorization", "cookie",
+            "password", "passwd", "pwd", "token", "secret", "authorization", "cookie",
             "credential", "privatekey", "signature", "hash"
         };
         for (String s : sensitive) {
@@ -292,8 +294,16 @@ public class AuditService {
                 return true;
             }
         }
-        return false;
+        if (!(k.equals("key") || k.endsWith("key"))) {
+            return false;
+        }
+        return !NON_SECRET_KEY_NAMES.contains(k);
     }
+
+    /** 含 "key" 但并非凭据的字段名（规范化后：小写且去掉 _ - 空格）。 */
+    private static final Set<String> NON_SECRET_KEY_NAMES = Set.of(
+        "configkey", "sysconfigkey", "keyid", "keyname", "keytype", "keycount", "keyindex",
+        "primarykey", "foreignkey", "tabkey", "hotkey", "publickey", "monkey", "sortkey", "groupkey");
 
     // ------------------------------------------------------------------ 查询
 

@@ -445,12 +445,18 @@ public class PlatformService {
         }
         List<DbInstance> dbs = configs.listDbsByHost(id);
         if (dbs != null && !dbs.isEmpty()) {
+            if (audit != null) {
+                audit.failure("host.delete", "HOST", id,
+                    detail("reason", "HOST_HAS_DB", "dbCount", dbs.size(), "name", host.name()));
+            }
             throw ApiException.conflict("HOST_HAS_DB", "主机下仍有 " + dbs.size() + " 个数据库监控实例，不能删除；请先删除数据库实例");
         }
         AgentNode agent = agents.findAgentByHostId(id);
         String agentId = agent == null ? host.agentId() : agent.agentId();
         LocalDateTime now = times.now();
         tx.executeWithoutResult(status -> {
+            // W1 审批整改 P0-5：删除资源前先关闭其仍为 ACTIVE 的告警事件并清连续命中状态，避免孤立告警。
+            alerts.resolveActiveEventsForDeletedResource("HOST", id, "主机已删除，活动事件关闭");
             if (resourceGroups != null) {
                 resourceGroups.removeHostMembershipsOnDelete(id);
             }
@@ -725,6 +731,7 @@ public class PlatformService {
         }
         LocalDateTime now = times.now();
         tx.executeWithoutResult(status -> {
+            alerts.resolveActiveEventsForDeletedResource("DB", id, "数据库监控对象已删除，活动事件关闭");
             configs.deleteCredential(id);
             configs.deleteConfigByScope("DB", id);
             configs.deleteDb(id);
@@ -1019,8 +1026,17 @@ public class PlatformService {
         if (permissions != null) {
             if (p.dbInstanceId() != null) {
                 requireViewOrManage("db.view", "db.manage", "DB", p.dbInstanceId());
-            } else if (!permissions.has("host.manage") && !permissions.has("db.manage")) {
-                permissions.require("host.manage");
+            } else {
+                // W1 审批整改（P1）：ad-hoc 探针不属于任何 DB 实例，必须按目标 Agent 所属主机做对象范围校验，
+                // 不能再仅凭“有 host.manage/db.manage 权限点”就允许读取任意 ad-hoc 探针（IDOR）。
+                permissions.require("db.manage");
+                AgentNode probeAgent = agents.findAgentByAgentId(p.agentId());
+                Host probeHost = probeAgent == null ? null : agents.findHostByAgentId(probeAgent.agentId());
+                if (probeHost != null) {
+                    permissions.require("db.manage", "HOST", probeHost.id());
+                } else if (!permissions.isSuperAdmin()) {
+                    throw ApiException.forbidden("FORBIDDEN", "无法确认 ad-hoc 探针所属主机范围");
+                }
             }
         }
         Map<String, Object> m = new LinkedHashMap<>();

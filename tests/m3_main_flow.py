@@ -15,7 +15,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from m3_common import Api, Recorder, BASE, admin_pw, fresh_sql, ids, out_dir, reset_ids  # noqa: E402
+from m3_common import Api, Recorder, BASE, admin_pw, fresh_sql, ids, out_dir, poll, reset_ids  # noqa: E402
 
 OUT_DIR = out_dir()
 SHOTS = os.path.join(OUT_DIR, "screens")
@@ -97,6 +97,12 @@ def main():
         rec.check("空库首页：主机总览总数 1 / 正常运行 1",
                   page.locator("[data-testid=home-host-normal] .stat-box-value").inner_text().strip() == "1"
                   and "主机总数：1" in page.locator("[data-testid=home-host-overview]").inner_text())
+        # W1 补丁回归稳定性：平台重启后主机先注册（行出现、status=ONLINE）→ 首个 host.stat 样本才到达。
+        # 原脚本在行出现的瞬间断言 CPU/内存为真实数值，存在时序竞争；这里在打开主机列表前先等首份主机样本入库
+        # （不放松任何断言：仍然要求真实 CPU/内存数值，非假 0）。
+        w = poll(lambda: (lambda hh: hh if hh.get("latest", {}).get("host.cpu.usage_percent", {}).get("status") == "OK" else None)(
+            api.get("/api/hosts/%d" % host_id)[1]), 120, 2, "first host.stat sample")
+        rec.evidence["hostFirstSampleReady"] = bool(w)
         page.click("a[href='/hosts']")
         page.wait_for_selector("[data-testid=hosts-table] tbody tr[data-host-id='%d']" % host_id, timeout=40000)
         time.sleep(0.8)
@@ -258,12 +264,12 @@ def main():
         rec.evidence["freshSqlParsed"] = parsed
         enc_len = int(parsed["ENC_LEN"]) if parsed.get("ENC_LEN", "").isdigit() else 0
         db_row = (parsed.get("DB_ROW") or "").split("|")
-        # W1 语义更新：当前源码已包含 V004–V008 迁移，schema 最大版本应为 008；W0-B 其余 SQL 断言保持原样本。
-        rec.check("SQL 逐项解析：ERROR 带 value 条数=0；DB 样本>0；凭据 1 行且密文长度>20；DB ONLINE/含 DM 版本；schema 最大版本=008（W1 V004–V008）；LAST_REPORT_AT 已写",
+        # W1 语义更新：当前源码已包含 V004–V009 迁移（V009 为审批补丁），schema 最大版本应为 009；W0-B 其余 SQL 断言保持原样本。
+        rec.check("SQL 逐项解析：ERROR 带 value 条数=0；DB 样本>0；凭据 1 行且密文长度>20；DB ONLINE/含 DM 版本；schema 最大版本=009（W1 V004–V009）；LAST_REPORT_AT 已写",
                   rc == 0 and parsed.get("ERR_WITH_VALUE") == "0" and parsed.get("DB_SAMPLES", "0").isdigit()
                   and int(parsed["DB_SAMPLES"]) > 0 and parsed.get("CRED_ROWS") == "1" and enc_len > 20
                   and len(db_row) == 3 and db_row[0] == "ONLINE" and "DM Database Server" in (db_row[1] or "")
-                  and db_row[2] == "DM8" and parsed.get("SCHEMA_MAX") == "008" and parsed.get("LAST_REPORT_SET") == "1",
+                  and db_row[2] == "DM8" and parsed.get("SCHEMA_MAX") == "009" and parsed.get("LAST_REPORT_SET") == "1",
                   parsed)
         s, sam = api.get("/api/samples?resourceType=DB&resourceId=%d&limit=50" % db_id)
         items = sam.get("items") or []
