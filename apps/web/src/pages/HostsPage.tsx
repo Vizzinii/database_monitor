@@ -195,8 +195,9 @@ function NetworkDialog({ host, onClose, onSaved }: { host: Host; onClose: () => 
         <input className="input" name="ipList" value={ipList} onChange={(e) => setIpList(e.target.value)} placeholder="多个 IP 用英文逗号分隔，缺省为内/外网 IP" data-testid="network-ip-list" />
       </div>
       <div className="form-hint">
-        保存后：同步该主机下数据库实例的连接地址（<code>DB_INSTANCE.host</code>）、配置版本 +1，Agent 下个周期拉取新配置。
-        内网 IP 为空的主机不能用于添加数据库监控。
+        保存后：主机网络信息与配置版本 +1。修改内网 IP 时，系统<b>不会</b>自动改写数据库实例的连接地址；
+        若仍有启用中的实例正在使用原内网 IP，保存会被拒绝（409），需先在“监控 → 数据库”逐个编辑这些实例并重新输入口令，或先停用它们。
+        内网 IP 为空的主机不能用于添加数据库监控。指向其他地址的实例与已禁用实例不受此次变更影响。
       </div>
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>

@@ -1,4 +1,4 @@
-﻿server tests start 2026-12-18 14:36:27
+server tests start 2026-12-18 14:36:27
 server_test_rc=0
 Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.061 s -- in com.southgrid.demx.common.CommonUtilitiesTest
 Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.026 s -- in com.southgrid.demx.common.JdbcParamsTest

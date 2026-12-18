@@ -1,0 +1,26 @@
+=== round-3 post-deploy runtime probe ===
+2026-12-18 20:31:47 CST
+--- fresh (/home/demxdev/m3-fresh/opt) ---
+1          DB_CRED 1                    1
+1          AGENT_NODE 1                    1
+1          PROBE_TASK 7                    7
+1          SYSTEM_CONFIG 87          enc:v2:
+--- main (/opt/demx) ---
+1          DB_CRED 1                    1
+1          AGENT_NODE 1                    1
+1          PROBE_TASK 15                   15
+1          SYSTEM_CONFIG 83          enc:v2:
+--- logs: access entries for rejected requests after restart ---
+http method=POST path=/api/db-instances/test-connection status=400 durationMs=1 agentId=-
+http method=POST path=/agent/heartbeat status=401 durationMs=1 agentId=9a827344-6562-4ebc-9ffc-e3b71de714d9
+--- static asset in running jars ---
+BOOT-INF/classes/static/assets/
+BOOT-INF/classes/static/assets/index-C5uNyg2h.js
+BOOT-INF/classes/static/assets/index-g1vx89rD.css
+BOOT-INF/classes/com/southgrid/demx/bootstrap/CryptoDomainMigrator.class
+BOOT-INF/classes/com/southgrid/demx/common/HostValidator.class
+--- agent jar hash + listening sockets ---
+/home/demxdev/demx-agent/run/agent.pid pid=599125 sockets=0
+/home/demxdev/m3-fresh/agent/run/agent.pid pid=605014 sockets=0
+{"status":"UP","version":"0.1.0","time":"2026-12-18T20:31:47.567355275+08:00","database":"UP"}
+{"status":"UP","version":"0.1.0","time":"2026-12-18T20:31:47.57417172+08:00","database":"UP"}

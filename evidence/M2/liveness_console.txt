@@ -1,4 +1,4 @@
-﻿TOTAL 0/0
+TOTAL 0/0
 PASS 登录成功
 PASS 初始：主机/数据库/Agent 均正常 ONLINE :: {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostHeartbeatAgeSec': 12, 'agentHeartbeatAgeSec': 2, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dashDbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unk
 PASS 阈值来自系统配置：mf_invalid_time=180s、db_invalid_time=300s :: {'mf_invalid_time': '180', 'db_invalid_time': '300', 'dem_page_refresh_freq': '60'}

@@ -271,18 +271,19 @@ public class PlatformService {
         if (changed) {
             // W0-B 返工（2026-12-18 复审）：不能再“顺手”把该主机下所有 DB_INSTANCE.HOST 改写为新 inner IP ——
             // 那会在不重新输入数据库口令的情况下，把已存凭据发往另一个地址。
-            // 如果仍有实例指向其他地址，要求先逐个编辑数据库实例（并重新输入口令）后再改主机网络。
+            // 2026-12-18 复审二轮：只拦截“启用中、且连接地址正是旧 inner IP”的实例（它们会受此次变更影响）；
+            // 指向第三台远程地址的实例、已禁用实例不受此次主机内网 IP 变更影响，不应被连带拦截。
             if (!Objects.equals(host.innerIp(), inner)) {
                 List<String> bound = new ArrayList<>();
                 for (DbInstance d : configs.listDbsByHost(id)) {
-                    if (!Objects.equals(d.host(), inner)) {
+                    if (d.enabled() && host.innerIp() != null && Objects.equals(d.host(), host.innerIp())) {
                         bound.add(d.name());
                     }
                 }
                 if (!bound.isEmpty()) {
                     throw ApiException.conflict("HOST_IN_USE_BY_DB",
-                        "主机下仍有数据库监控实例指向原地址 " + host.innerIp() + "（" + String.join(", ", bound)
-                            + "）；修改内网 IP 会改变已保存凭据的连接目标，请先在“监控 → 数据库”逐个修改这些实例的地址并重新输入口令");
+                        "主机下仍有启用的数据库监控实例使用原内网 IP " + host.innerIp() + "（" + String.join(", ", bound)
+                            + "）；请先在“监控 → 数据库”逐个修改这些实例的地址并重新输入口令，或先停用它们，再修改主机内网 IP");
                 }
             }
             LocalDateTime now = times.now();
@@ -363,7 +364,7 @@ public class PlatformService {
                 now, now);
             configs.insertDb(db);
             configs.insertCredential(new Credential(agents.nextId(), dbId, username,
-                crypto.encryptMaster(req.password()), "master-v1", now, now));
+                crypto.encryptPurpose(CryptoService.PURPOSE_DB_CREDENTIAL, req.password()), "master-v1", now, now));
             long version = configs.bumpConfigVersion(now);
             for (Map.Entry<String, Integer> e : frequencies.entrySet()) {
                 configs.insertConfig(host.agentId(), "DB", dbId, e.getKey(), e.getValue(), version, now);
@@ -423,7 +424,7 @@ public class PlatformService {
             credChanged = true;
         }
         if (passwordProvided) {
-            newPasswordEnc = crypto.encryptMaster(req.password());
+            newPasswordEnc = crypto.encryptPurpose(CryptoService.PURPOSE_DB_CREDENTIAL, req.password());
             credChanged = true;
         }
         if (cred == null && (newUsername == null || newPasswordEnc == null)) {

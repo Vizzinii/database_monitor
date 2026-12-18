@@ -281,6 +281,18 @@ public final class AgentMain {
                     freqs.put(family, freq);
                 }
                 String password;
+                String cfgHost = n.path("host").asText("");
+                String cfgConnectParams = n.path("connectParams").asText("");
+                // 2026-12-18 复审二轮：Agent 侧先做 host/connectParams 白名单校验，非法目标直接跳过，不进入 JDBC URL
+                try {
+                    DbCollector.normalizeParams(cfgConnectParams);
+                    if (!DbCollector.validHost(cfgHost)) {
+                        throw new IllegalArgumentException("invalid host");
+                    }
+                } catch (IllegalArgumentException e) {
+                    Log.error("Config: skip DB target with invalid host/connectParams dbInstanceId=" + dbId + " : " + e.getMessage());
+                    continue;
+                }
                 try {
                     String alg = n.path("passwordAlg").asText("");
                     if (!alg.startsWith("AES-256-GCM")) {
@@ -292,9 +304,9 @@ public final class AgentMain {
                     password = "";
                 }
                 DbCollector.DbTarget target = new DbCollector.DbTarget(
-                    dbId, n.path("host").asText(""), n.path("port").asInt(5238),
+                    dbId, cfgHost, n.path("port").asInt(5238),
                     n.path("username").asText(""), password, n.path("instanceName").asText(""),
-                    n.path("connectParams").asText(""), freqs);
+                    cfgConnectParams, freqs);
                 newDatabases.put(dbId, target);
                 if (!enabled) {
                     continue;

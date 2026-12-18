@@ -7,211 +7,211 @@
       "name": "登录 fresh 实例（18081）管理员会话",
       "ok": true,
       "detail": "{'authenticated': True, 'authEnabled': True, 'username': 'admin'}",
-      "at": "2026-12-18 16:17:29"
+      "at": "2026-12-18 20:04:03"
     },
     {
       "name": "前置：fresh host ONLINE、DB EXAMDB ONLINE、Agent ONLINE",
       "ok": true,
       "detail": "{'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE'}",
-      "at": "2026-12-18 16:17:36"
+      "at": "2026-12-18 20:04:14"
     },
     {
       "name": "fresh 平台 stop → start（health UP，RESTART_DONE_PLATFORM）",
       "ok": true,
-      "detail": "['DEMX platform stopped (pid 566233)', 'DEMX platform started (pid 570264) at http://127.0.0.1:18081/', '{\"status\":\"UP\",\"version\":\"0.1.0\",\"time\":\"2026-12-18T16:17:57.278982617+08:00\",\"database\":\"UP\"}']",
-      "at": "2026-12-18 16:17:58"
+      "detail": "['DEMX platform stopped (pid 600214)', 'DEMX platform started (pid 601595) at http://127.0.0.1:18081/', '{\"status\":\"UP\",\"version\":\"0.1.0\",\"time\":\"2026-12-18T20:04:47.959128557+08:00\",\"database\":\"UP\"}']",
+      "at": "2026-12-18 20:04:48"
     },
     {
       "name": "平台重启后旧会话失效（旧 Cookie 访问 /api/hosts → 401 UNAUTHENTICATED），需重新登录",
       "ok": true,
       "detail": "{'status': 401, 'code': 'UNAUTHENTICATED'}",
-      "at": "2026-12-18 16:17:59"
+      "at": "2026-12-18 20:04:50"
     },
     {
       "name": "重启后重新登录成功",
       "ok": true,
       "detail": "{'authenticated': True, 'authEnabled': True, 'username': 'admin'}",
-      "at": "2026-12-18 16:18:01"
+      "at": "2026-12-18 20:04:51"
     },
     {
       "name": "SQL：重启后样本/批次/Agent/DB 数量未减少、AGENT_NODE 仍 1（无重复注册）、CONFIG_VERSION 未回退",
       "ok": true,
-      "detail": "{'before': {'SAMPLES': '96', 'BATCHES': '7', 'AGENTS': '1', 'DBS': '1', 'CV': '2', 'AGENTS_ONLINE': '1', 'EVENTS': '0', 'RULES': '0'}, 'after': {'SAMPLES': '96', 'BATCHES': '7', 'AGENTS': '1', 'DBS': '1', 'CV': '2', 'AGENTS_ONLINE': '1', 'EVENTS': '0', 'RULES': '0'}}",
-      "at": "2026-12-18 16:18:09"
+      "detail": "{'before': {'SAMPLES': '96', 'BATCHES': '7', 'AGENTS': '1', 'DBS': '1', 'CV': '2', 'AGENTS_ONLINE': '1', 'EVENTS': '0', 'RULES': '0'}, 'after': {'SAMPLES': '122', 'BATCHES': '9', 'AGENTS': '1', 'DBS': '1', 'CV': '2', 'AGENTS_ONLINE': '1', 'EVENTS': '0', 'RULES': '0'}}",
+      "at": "2026-12-18 20:05:05"
     },
     {
       "name": "重启后配置仍在：EXAMDB 实例、默认频率 60/60/600/60、hasPassword=true（凭据未丢）",
       "ok": true,
       "detail": "['EXAMDB']",
-      "at": "2026-12-18 16:18:12"
+      "at": "2026-12-18 20:05:09"
     },
     {
       "name": "平台重启后 Agent 继续上报：出现 collectedAt 晚于重启时刻的新样本",
       "ok": true,
-      "detail": "{'since': '2026-12-18T16:18:12+08:00', 'latest': '2026-12-18T16:18:39.728103+08:00'}",
-      "at": "2026-12-18 16:18:41"
+      "detail": "{'since': '2026-12-18T20:05:09+08:00', 'latest': '2026-12-18T20:05:33.416891+08:00'}",
+      "at": "2026-12-18 20:05:35"
     },
     {
       "name": "fresh Agent stop → start 成功（RESTART_DONE_AGENT）",
       "ok": true,
-      "detail": "['DEMX agent stopped (pid 569317)', 'DEMX agent started (pid 570643); log: /home/demxdev/m3-fresh/agent/logs/agent.log', 'RESTART_DONE_AGENT']",
-      "at": "2026-12-18 16:19:00"
+      "detail": "['DEMX agent stopped (pid 600535)', 'DEMX agent started (pid 601981); log: /home/demxdev/m3-fresh/agent/logs/agent.log', 'RESTART_DONE_AGENT']",
+      "at": "2026-12-18 20:06:04"
     },
     {
       "name": "Agent 重启后：AGENT_NODE 仍 1 条、同一 agentId（state.properties 未变）、状态回到 ONLINE",
       "ok": true,
       "detail": "{'before': 'agent.id=40b0eba6-b58d-47ab-a20b-e4acb860be27', 'after': 'agent.id=40b0eba6-b58d-47ab-a20b-e4acb860be27'}",
-      "at": "2026-12-18 16:19:12"
+      "at": "2026-12-18 20:06:19"
     },
     {
       "name": "Agent 重启后 SQL：AGENTS=1、DBS=1、样本数继续增长（不重复注册/不丢配置）",
       "ok": true,
-      "detail": "{'before': '96', 'after': '154', 'agents': '1'}",
-      "at": "2026-12-18 16:19:21"
+      "detail": "{'before': '122', 'after': '180', 'agents': '1'}",
+      "at": "2026-12-18 20:06:32"
     },
     {
       "name": "PUT /api/collect-config：gather_db_stat_freq 60→10s，返回新 configVersion（递增）",
       "ok": true,
-      "detail": "{'before': 2, 'resp': {'configVersion': 3, 'scopeType': 'DB', 'scopeId': 10336, 'configKey': 'gather_db_stat_freq', 'configValue': 10, 'serverTime': '2026-12-18T16:19:23.292667599+08:00'}}",
-      "at": "2026-12-18 16:19:24"
+      "detail": "{'before': 2, 'resp': {'configVersion': 3, 'scopeType': 'DB', 'scopeId': 16399, 'configKey': 'gather_db_stat_freq', 'configValue': 10, 'serverTime': '2026-12-18T20:06:35.442695305+08:00'}}",
+      "at": "2026-12-18 20:06:36"
     },
     {
       "name": "Agent 采纳新频率：变更后 db.stat 样本出现且相邻采集间隔 ≤15s（原 60s，证明下次上报按新 configVersion 采集）",
       "ok": true,
-      "detail": "{'samplesAfterChange': 4, 'gapsSec': [10.1, 10.12, 10.1], 'collectedAt': ['2026-12-18T16:19:29.584315+08:00', '2026-12-18T16:19:39.680437+08:00', '2026-12-18T16:19:49.796152+08:00', '2026-12-18T16:19:59.89479+08:00']}",
-      "at": "2026-12-18 16:20:04"
+      "detail": "{'samplesAfterChange': 4, 'gapsSec': [10.11, 10.13, 11.14], 'collectedAt': ['2026-12-18T20:06:49.114406+08:00', '2026-12-18T20:06:59.224355+08:00', '2026-12-18T20:07:09.350162+08:00', '2026-12-18T20:07:20.4907+08:00']}",
+      "at": "2026-12-18 20:07:25"
     },
     {
       "name": "collect-config 读回 gather_db_stat_freq=10",
       "ok": true,
-      "detail": "{'items': [{'id': 10341, 'agentId': '40b0eba6-b58d-47ab-a20b-e4acb860be27', 'scopeType': 'DB', 'scopeId': 10336, 'configKey': 'gather_db_arch_freq', 'configValu",
-      "at": "2026-12-18 16:20:06"
+      "detail": "{'items': [{'id': 16404, 'agentId': '40b0eba6-b58d-47ab-a20b-e4acb860be27', 'scopeType': 'DB', 'scopeId': 16399, 'configKey': 'gather_db_arch_freq', 'configValu",
+      "at": "2026-12-18 20:07:28"
     },
     {
       "name": "创建告警规则 201（db.sessions.total >= 1，连续 2 次，WARN，enabled）",
       "ok": true,
-      "detail": "{'id': 10532, 'name': 'M3验收-会话数告警', 'targetType': 'DB', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 1.0, 'consecutiveTimes': 2, 'durationSec': 0, 'severity': 'WARN', 'enabled': True, 'description': 'M3 阶段三验收：fresh 实例触发/去重/失败不消警/恢复自动 RESOLVED', 'createdAt': '2026-12-18T16:20:10.571498+08:00', 'updatedAt': '2026-12-18T16:20:10.571498+08:00'}",
-      "at": "2026-12-18 16:20:11"
+      "detail": "{'id': 16631, 'name': 'M3验收-会话数告警', 'targetType': 'DB', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 1.0, 'consecutiveTimes': 2, 'durationSec': 0, 'severity': 'WARN', 'enabled': True, 'description': 'M3 阶段三验收：fresh 实例触发/去重/失败不消警/恢复自动 RESOLVED', 'createdAt': '2026-12-18T20:07:31.971779+08:00', 'updatedAt': '2026-12-18T20:07:31.971779+08:00'}",
+      "at": "2026-12-18 20:07:33"
     },
     {
       "name": "连续命中第 2 次才创建 1 条 ACTIVE（事件出现时 consecutiveCount=2 且事件总数=1；首次不报警）",
       "ok": true,
-      "detail": "{'id': 10569, 'count': 2, 'startedAt': '2026-12-18T16:20:30.250117+08:00'}",
-      "at": "2026-12-18 16:20:32"
+      "detail": "{'id': 16647, 'count': 2, 'startedAt': '2026-12-18T20:07:50.759993+08:00'}",
+      "at": "2026-12-18 20:07:52"
     },
     {
       "name": "重复命中合并：同一事件 id、连续计数递增、事件总数仍 1（不新建/不刷屏）",
       "ok": true,
-      "detail": "{'id': 10569, 'count': 3}",
-      "at": "2026-12-18 16:20:43"
+      "detail": "{'id': 16647, 'count': 3}",
+      "at": "2026-12-18 20:08:01"
     },
     {
       "name": "ACTIVE 告警存在时重启 fresh 平台（health UP）",
       "ok": true,
-      "detail": "['{\"status\":\"UP\",\"version\":\"0.1.0\",\"time\":\"2026-12-18T16:21:21.848407988+08:00\",\"database\":\"UP\"}']",
-      "at": "2026-12-18 16:21:22"
+      "detail": "['{\"status\":\"UP\",\"version\":\"0.1.0\",\"time\":\"2026-12-18T20:08:21.92608137+08:00\",\"database\":\"UP\"}']",
+      "at": "2026-12-18 20:08:22"
     },
     {
       "name": "平台重启后：同一 ACTIVE 事件仍在（id 不变、计数不丢、仍 1 条）",
       "ok": true,
-      "detail": "{'id': 10569, 'count': 6}",
-      "at": "2026-12-18 16:21:25"
+      "detail": "{'id': 16647, 'count': 5}",
+      "at": "2026-12-18 20:08:26"
     },
     {
       "name": "临时改错 EXAMDB 监控口令（PUT 200，响应无明文 password）",
       "ok": true,
       "detail": "{'status': 200, 'hasPassword': True}",
-      "at": "2026-12-18 16:21:27"
+      "at": "2026-12-18 20:08:28"
     },
     {
       "name": "错口令后采集失败：db.sessions.total 样本 status=ERROR、value=null、有 error 文本（不写 0）",
       "ok": true,
       "detail": "{'error': 'DMException: 用户名或密码错误'}",
-      "at": "2026-12-18 16:21:36"
+      "at": "2026-12-18 20:08:37"
     },
     {
       "name": "采集失败后 DB_INSTANCE.status=ERROR、lastError 有文本",
       "ok": true,
       "detail": "{'status': 'ERROR'}",
-      "at": "2026-12-18 16:21:38"
+      "at": "2026-12-18 20:08:39"
     },
     {
       "name": "ERROR 期间连续出现多轮失败样本（value=null，有 error 文本）",
       "ok": true,
-      "detail": "{'errorSamples': 3, 'first': '2026-12-18T16:21:52.144861+08:00'}",
-      "at": "2026-12-18 16:22:02"
+      "detail": "{'errorSamples': 3, 'first': '2026-12-18T20:08:56.692467+08:00'}",
+      "at": "2026-12-18 20:09:05"
     },
     {
       "name": "采集失败（连续 ERROR 样本）期间：事件仍 ACTIVE、id 不变、计数未推进、事件总数仍 1（不消警、不误报）",
       "ok": true,
-      "detail": "{'status': 'ACTIVE', 'count': 7, 'beforeError': 7}",
-      "at": "2026-12-18 16:22:04"
+      "detail": "{'status': 'ACTIVE', 'count': 5, 'beforeError': 5}",
+      "at": "2026-12-18 20:09:06"
     },
     {
       "name": "恢复 EXAMDB 正确口令（PUT 200）",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-18 16:22:07"
+      "at": "2026-12-18 20:09:10"
     },
     {
       "name": "恢复口令后样本回到 OK（value 非空）",
       "ok": true,
-      "detail": "{'value': 1.0, 'collectedAt': '2026-12-18T16:22:21.467796+08:00'}",
-      "at": "2026-12-18 16:22:22"
+      "detail": "{'value': 2.0, 'collectedAt': '2026-12-18T20:09:25.982221+08:00'}",
+      "at": "2026-12-18 20:09:29"
     },
     {
       "name": "恢复后 DB_INSTANCE.status=ONLINE、lastError 清空",
       "ok": true,
       "detail": "{'status': 'ONLINE'}",
-      "at": "2026-12-18 16:22:24"
+      "at": "2026-12-18 20:09:32"
     },
     {
       "name": "恢复后仍命中：仍是同一 ACTIVE 事件 id（未重复新建）",
       "ok": true,
-      "detail": "[10569]",
-      "at": "2026-12-18 16:22:25"
+      "detail": "[16647]",
+      "at": "2026-12-18 20:09:34"
     },
     {
       "name": "修改规则阈值 1 → 999（PUT 200）",
       "ok": true,
       "detail": "999.0",
-      "at": "2026-12-18 16:22:27"
+      "at": "2026-12-18 20:09:36"
     },
     {
       "name": "正常样本（会话数 < 999）自动恢复：事件 RESOLVED、resolvedAt 有值、lastValue<999、consecutiveCount=0",
       "ok": true,
-      "detail": "{'status': 'RESOLVED', 'resolvedAt': '2026-12-18T16:22:31.551295+08:00', 'lastValue': 1.0}",
-      "at": "2026-12-18 16:22:32"
+      "detail": "{'status': 'RESOLVED', 'resolvedAt': '2026-12-18T20:09:36.078258+08:00', 'lastValue': 2.0}",
+      "at": "2026-12-18 20:09:37"
     },
     {
       "name": "RESOLVED 后无 ACTIVE 事件、历史事件保留 1 条",
       "ok": true,
       "detail": "1",
-      "at": "2026-12-18 16:22:34"
+      "at": "2026-12-18 20:09:40"
     },
     {
       "name": "停用 M3 验收规则（enabled=false，历史事件保留）",
       "ok": true,
       "detail": "False",
-      "at": "2026-12-18 16:22:36"
+      "at": "2026-12-18 20:09:41"
     },
     {
       "name": "还原 gather_db_stat_freq=60（PUT 200，configVersion 递增）",
       "ok": true,
-      "detail": "{'configVersion': 6, 'scopeType': 'DB', 'scopeId': 10336, 'configKey': 'gather_db_stat_freq', 'configValue': 60, 'serverTime': '2026-12-18T16:22:36.641764359+08:00'}",
-      "at": "2026-12-18 16:22:37"
+      "detail": "{'configVersion': 6, 'scopeType': 'DB', 'scopeId': 16399, 'configKey': 'gather_db_stat_freq', 'configValue': 60, 'serverTime': '2026-12-18T20:09:44.616174612+08:00'}",
+      "at": "2026-12-18 20:09:45"
     },
     {
       "name": "最终：fresh 主机/数据库均 ONLINE、数据库无活动告警",
       "ok": true,
       "detail": "{'host': 'ONLINE', 'db': 'ONLINE', 'dbActiveAlerts': 0}",
-      "at": "2026-12-18 16:22:40"
+      "at": "2026-12-18 20:09:53"
     }
   ],
   "evidence": {
     "ids": {
       "hostId": 1001,
-      "dbId": 10336,
+      "dbId": 16399,
       "agentId": "40b0eba6-b58d-47ab-a20b-e4acb860be27"
     },
     "beforePlatformRestart": {
@@ -225,8 +225,8 @@
       "RULES": "0"
     },
     "afterPlatformRestart": {
-      "SAMPLES": "96",
-      "BATCHES": "7",
+      "SAMPLES": "122",
+      "BATCHES": "9",
       "AGENTS": "1",
       "DBS": "1",
       "CV": "2",
@@ -236,30 +236,30 @@
     },
     "newSampleAfterPlatformRestart": {
       "metric": "host.uptime_seconds",
-      "value": 213242.57,
+      "value": 226856.26,
       "status": "OK",
-      "collectedAt": "2026-12-18T16:18:39.728103+08:00"
+      "collectedAt": "2026-12-18T20:05:33.416891+08:00"
     },
     "freqChange": {
       "before": 2,
       "resp": {
         "configVersion": 3,
         "scopeType": "DB",
-        "scopeId": 10336,
+        "scopeId": 16399,
         "configKey": "gather_db_stat_freq",
         "configValue": 10,
-        "serverTime": "2026-12-18T16:19:23.292667599+08:00"
+        "serverTime": "2026-12-18T20:06:35.442695305+08:00"
       },
-      "at": 1797581962.5401318,
+      "at": 1797595594.416353,
       "gapsSec": [
-        10.1,
-        10.12,
-        10.1
+        10.11,
+        10.13,
+        11.14
       ],
       "samplesAfterChange": 4
     },
     "rule": {
-      "id": 10532,
+      "id": 16631,
       "name": "M3验收-会话数告警",
       "targetType": "DB",
       "metric": "db.sessions.total",
@@ -270,157 +270,157 @@
       "severity": "WARN",
       "enabled": true,
       "description": "M3 阶段三验收：fresh 实例触发/去重/失败不消警/恢复自动 RESOLVED",
-      "createdAt": "2026-12-18T16:20:10.571498+08:00",
-      "updatedAt": "2026-12-18T16:20:10.571498+08:00"
+      "createdAt": "2026-12-18T20:07:31.971779+08:00",
+      "updatedAt": "2026-12-18T20:07:31.971779+08:00"
     },
     "eventAtTrigger": {
-      "id": 10569,
-      "ruleId": 10532,
+      "id": 16647,
+      "ruleId": 16631,
       "ruleName": "M3验收-会话数告警",
       "severity": "WARN",
       "metric": "db.sessions.total",
       "compareOp": ">=",
       "thresholdValue": 1.0,
       "resourceType": "DB",
-      "resourceId": 10336,
+      "resourceId": 16399,
       "resourceName": "EXAMDB",
       "status": "ACTIVE",
-      "startedAt": "2026-12-18T16:20:30.250117+08:00",
+      "startedAt": "2026-12-18T20:07:50.759993+08:00",
       "resolvedAt": null,
       "triggerValue": 1.0,
       "lastValue": 1.0,
       "consecutiveCount": 2,
-      "lastEvaluatedAt": "2026-12-18T16:20:30.250117+08:00",
+      "lastEvaluatedAt": "2026-12-18T20:07:50.759993+08:00",
       "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
     },
     "eventAfterDedupe": {
-      "id": 10569,
-      "ruleId": 10532,
+      "id": 16647,
+      "ruleId": 16631,
       "ruleName": "M3验收-会话数告警",
       "severity": "WARN",
       "metric": "db.sessions.total",
       "compareOp": ">=",
       "thresholdValue": 1.0,
       "resourceType": "DB",
-      "resourceId": 10336,
+      "resourceId": 16399,
       "resourceName": "EXAMDB",
       "status": "ACTIVE",
-      "startedAt": "2026-12-18T16:20:30.250117+08:00",
-      "resolvedAt": null,
-      "triggerValue": 1.0,
-      "lastValue": 1.0,
-      "consecutiveCount": 3,
-      "lastEvaluatedAt": "2026-12-18T16:20:40.377205+08:00",
-      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
-    },
-    "eventAfterRestart": {
-      "id": 10569,
-      "ruleId": 10532,
-      "ruleName": "M3验收-会话数告警",
-      "severity": "WARN",
-      "metric": "db.sessions.total",
-      "compareOp": ">=",
-      "thresholdValue": 1.0,
-      "resourceType": "DB",
-      "resourceId": 10336,
-      "resourceName": "EXAMDB",
-      "status": "ACTIVE",
-      "startedAt": "2026-12-18T16:20:30.250117+08:00",
+      "startedAt": "2026-12-18T20:07:50.759993+08:00",
       "resolvedAt": null,
       "triggerValue": 1.0,
       "lastValue": 2.0,
-      "consecutiveCount": 6,
-      "lastEvaluatedAt": "2026-12-18T16:21:10.661394+08:00",
+      "consecutiveCount": 3,
+      "lastEvaluatedAt": "2026-12-18T20:08:00.920665+08:00",
+      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
+    },
+    "eventAfterRestart": {
+      "id": 16647,
+      "ruleId": 16631,
+      "ruleName": "M3验收-会话数告警",
+      "severity": "WARN",
+      "metric": "db.sessions.total",
+      "compareOp": ">=",
+      "thresholdValue": 1.0,
+      "resourceType": "DB",
+      "resourceId": 16399,
+      "resourceName": "EXAMDB",
+      "status": "ACTIVE",
+      "startedAt": "2026-12-18T20:07:50.759993+08:00",
+      "resolvedAt": null,
+      "triggerValue": 1.0,
+      "lastValue": 2.0,
+      "consecutiveCount": 5,
+      "lastEvaluatedAt": "2026-12-18T20:08:25.279654+08:00",
       "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
     },
     "errorSample": {
       "status": "ERROR",
       "value": null,
       "error": "DMException: 用户名或密码错误",
-      "collectedAt": "2026-12-18T16:21:31.965133+08:00"
+      "collectedAt": "2026-12-18T20:08:36.514759+08:00"
     },
     "eventAtFirstError": {
-      "id": 10569,
-      "ruleId": 10532,
+      "id": 16647,
+      "ruleId": 16631,
       "ruleName": "M3验收-会话数告警",
       "severity": "WARN",
       "metric": "db.sessions.total",
       "compareOp": ">=",
       "thresholdValue": 1.0,
       "resourceType": "DB",
-      "resourceId": 10336,
+      "resourceId": 16399,
       "resourceName": "EXAMDB",
       "status": "ACTIVE",
-      "startedAt": "2026-12-18T16:20:30.250117+08:00",
+      "startedAt": "2026-12-18T20:07:50.759993+08:00",
       "resolvedAt": null,
       "triggerValue": 1.0,
-      "lastValue": 1.0,
-      "consecutiveCount": 7,
-      "lastEvaluatedAt": "2026-12-18T16:21:20.795844+08:00",
+      "lastValue": 2.0,
+      "consecutiveCount": 5,
+      "lastEvaluatedAt": "2026-12-18T20:08:25.279654+08:00",
       "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
     },
     "eventDuringError": {
-      "id": 10569,
-      "ruleId": 10532,
+      "id": 16647,
+      "ruleId": 16631,
       "ruleName": "M3验收-会话数告警",
       "severity": "WARN",
       "metric": "db.sessions.total",
       "compareOp": ">=",
       "thresholdValue": 1.0,
       "resourceType": "DB",
-      "resourceId": 10336,
+      "resourceId": 16399,
       "resourceName": "EXAMDB",
       "status": "ACTIVE",
-      "startedAt": "2026-12-18T16:20:30.250117+08:00",
+      "startedAt": "2026-12-18T20:07:50.759993+08:00",
       "resolvedAt": null,
       "triggerValue": 1.0,
-      "lastValue": 1.0,
-      "consecutiveCount": 7,
-      "lastEvaluatedAt": "2026-12-18T16:21:20.795844+08:00",
+      "lastValue": 2.0,
+      "consecutiveCount": 5,
+      "lastEvaluatedAt": "2026-12-18T20:08:25.279654+08:00",
       "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
     },
     "eventAfterRecover": {
-      "id": 10569,
-      "ruleId": 10532,
+      "id": 16647,
+      "ruleId": 16631,
       "ruleName": "M3验收-会话数告警",
       "severity": "WARN",
       "metric": "db.sessions.total",
       "compareOp": ">=",
       "thresholdValue": 1.0,
       "resourceType": "DB",
-      "resourceId": 10336,
+      "resourceId": 16399,
       "resourceName": "EXAMDB",
       "status": "ACTIVE",
-      "startedAt": "2026-12-18T16:20:30.250117+08:00",
+      "startedAt": "2026-12-18T20:07:50.759993+08:00",
       "resolvedAt": null,
       "triggerValue": 1.0,
-      "lastValue": 1.0,
-      "consecutiveCount": 8,
-      "lastEvaluatedAt": "2026-12-18T16:22:21.467796+08:00",
+      "lastValue": 2.0,
+      "consecutiveCount": 6,
+      "lastEvaluatedAt": "2026-12-18T20:09:25.982221+08:00",
       "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）"
     },
     "eventResolved": {
-      "id": 10569,
-      "ruleId": 10532,
+      "id": 16647,
+      "ruleId": 16631,
       "ruleName": "M3验收-会话数告警",
       "severity": "WARN",
       "metric": "db.sessions.total",
       "compareOp": ">=",
       "thresholdValue": 999.0,
       "resourceType": "DB",
-      "resourceId": 10336,
+      "resourceId": 16399,
       "resourceName": "EXAMDB",
       "status": "RESOLVED",
-      "startedAt": "2026-12-18T16:20:30.250117+08:00",
-      "resolvedAt": "2026-12-18T16:22:31.551295+08:00",
+      "startedAt": "2026-12-18T20:07:50.759993+08:00",
+      "resolvedAt": "2026-12-18T20:09:36.078258+08:00",
       "triggerValue": 1.0,
-      "lastValue": 1.0,
+      "lastValue": 2.0,
       "consecutiveCount": 0,
-      "lastEvaluatedAt": "2026-12-18T16:22:31.551295+08:00",
-      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）；已恢复正常：当前值 1 不满足 >= 999"
+      "lastEvaluatedAt": "2026-12-18T20:09:36.078258+08:00",
+      "message": "对象 EXAMDB 指标 db.sessions.total 连续 2 次满足 >= 1（首次触发值 1）；已恢复正常：当前值 2 不满足 >= 999"
     },
     "ruleFinal": {
-      "id": 10532,
+      "id": 16631,
       "name": "M3验收-会话数告警",
       "targetType": "DB",
       "metric": "db.sessions.total",
@@ -431,9 +431,9 @@
       "severity": "WARN",
       "enabled": false,
       "description": "M3 阶段三验收：fresh 实例触发/去重/失败不消警/恢复自动 RESOLVED",
-      "createdAt": "2026-12-18T16:20:10.571498+08:00",
-      "updatedAt": "2026-12-18T16:22:35.090657+08:00"
+      "createdAt": "2026-12-18T20:07:31.971779+08:00",
+      "updatedAt": "2026-12-18T20:09:41.402005+08:00"
     }
   },
-  "savedAt": "2026-12-18 16:22:40"
+  "savedAt": "2026-12-18 20:09:53"
 }

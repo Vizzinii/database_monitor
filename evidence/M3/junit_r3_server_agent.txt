@@ -1,0 +1,44 @@
+===== round-3 JUnit/build evidence (2026-12-18 19:34 / 19:55, VM kylin10; server 49 + Agent 9 = 58) =====
+--- server (mvn -B -o -f apps/server/pom.xml test) ---
+server tests start 2026-12-18 19:34:27
+server_test_rc=0
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.052 s -- in com.southgrid.demx.common.CommonUtilitiesTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.southgrid.demx.common.HostValidatorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.southgrid.demx.common.JdbcParamsTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.061 s -- in com.southgrid.demx.config.CryptoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.084 s -- in com.southgrid.demx.config.PurposeCryptoAndMigratorTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.southgrid.demx.model.MetricCatalogTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.881 s -- in com.southgrid.demx.service.AlertEngineTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.048 s -- in com.southgrid.demx.service.DirectDbTesterTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.121 s -- in com.southgrid.demx.service.PlatformServiceHostNetworkTest
+19:34:31.848 [main] ERROR com.southgrid.demx.service.SystemConfigService -- service_key bootstrap failed: db down
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.040 s -- in com.southgrid.demx.service.SystemConfigServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.260 s -- in com.southgrid.demx.web.AuthFilterTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.southgrid.demx.web.RequestLogFilterTest
+[INFO] Tests run: 49, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+--- agent tests + package (mvn -B -o -f agents/demx-agent/pom.xml test; scripts/build_agent_package.sh) ---
+agent_test_rc=0
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.115 s -- in com.southgrid.demx.agent.AgentUnitTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.371 s -- in com.southgrid.demx.agent.HostCollectorTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+agent_package_rc=0
+[INFO] BUILD SUCCESS
+package: /tmp/w0b-r3-agent-build/demx-agent-0.1.0.tar.gz
+2021cdb66e604ee860f7dd5c223f3eb357c38cb996535951b32655d55ac4ddf0  /tmp/w0b-r3-agent-build/demx-agent-0.1.0.tar.gz
+cd8674a4da89ef22598817f2937f095bc91c94a3458e4b4400528e1e113f7cee  /tmp/w0b-r3-agent-build/agent-pkg/demx-agent.jar
+/tmp/w0b-r3-agent-build/agent-pkg:
+bin
+conf
+demx-agent.jar
+install.sh
+lib
+THIRD_PARTY_NOTICES.txt
+
+/tmp/w0b-r3-agent-build/agent-pkg/bin:
+install.sh
+start.sh
+status.sh
+stop.sh

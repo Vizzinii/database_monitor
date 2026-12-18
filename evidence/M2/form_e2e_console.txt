@@ -1,4 +1,4 @@
-﻿TOTAL 0/0
+TOTAL 0/0
 PASS 管理员登录
 PASS 前置：EXAMDB 存在且 ONLINE，主机 ONLINE 且 innerIp=192.168.17.129 :: {'db': 'ONLINE', 'host': 'ONLINE', 'innerIp': '192.168.17.129'}
 PASS 系统配置：service_key 属性值/默认值显示 ******、data-config-value 为掩码 :: service_key	******	******	远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）	—	修改

@@ -16,6 +16,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from m3_common import Api, Recorder, BASE, admin_pw, ids, out_dir  # noqa: E402
 
 OUT_DIR = out_dir()
+# 2026-12-18 复审三轮：经 Pinggy 免费隧道的实测带宽会波动（单次 268KB 前端 JS 约 20s），
+# 默认 30s 的 goto 超时不足以完成 networkidle；按环境变量放大页面导航超时，不改任何断言。
+GOTO_TIMEOUT = int(os.environ.get("DEMX_UI_GOTO_TIMEOUT_MS", "120000"))
 SHOTS = os.path.join(OUT_DIR, "screens")
 os.makedirs(SHOTS, exist_ok=True)
 rec = Recorder(os.path.join(OUT_DIR, "ui_walk_result.json"), "W0-B M3 页面走查（fresh 18081）")
@@ -40,7 +43,7 @@ def main():
         def shot(name, full=False):
             page.screenshot(path=os.path.join(SHOTS, name + ".png"), full_page=full)
 
-        page.goto(BASE + "/", wait_until="networkidle")
+        page.goto(BASE + "/", wait_until="networkidle", timeout=GOTO_TIMEOUT)
         time.sleep(0.8)
         rec.check("未登录访问根路径跳转登录页", "/login" in page.url, page.url)
         shot("m3_01_login")
@@ -55,7 +58,7 @@ def main():
         page.fill("input[name=username]", "admin")
         page.fill("input[name=password]", admin_pw())
         page.click(".login-submit")
-        page.wait_for_selector("[data-testid=home-alerts]", timeout=40000)
+        page.wait_for_selector("[data-testid=home-alerts]", timeout=GOTO_TIMEOUT)
         time.sleep(1.0)
         shot("m3_03_home")
         labels = page.locator(".rail-item .rail-label").all_inner_texts()
@@ -68,14 +71,14 @@ def main():
                   "暂无告警" in page.locator("[data-testid=home-latest-alerts]").inner_text())
 
         page.click("a[href='/hosts']")
-        page.wait_for_selector("[data-testid=hosts-table] tbody tr[data-host-id='%d']" % host_id, timeout=40000)
+        page.wait_for_selector("[data-testid=hosts-table] tbody tr[data-host-id='%d']" % host_id, timeout=GOTO_TIMEOUT)
         time.sleep(0.8)
         shot("m3_04_hosts")
         hrow = page.locator("tr[data-host-id='%d']" % host_id).inner_text()
         rec.check("主机列表：kylin10 正常、CPU/内存/交换区/文件系统/磁盘/网络真实数值、健康度 --",
                   "kylin10" in hrow and "正常" in hrow and "%" in hrow and "--" in hrow, hrow.replace("\n", " | ")[:260])
         page.locator("tr[data-host-id='%d'] .res-name a" % host_id).click()
-        page.wait_for_selector("[data-testid=host-detail]", timeout=40000)
+        page.wait_for_selector("[data-testid=host-detail]", timeout=GOTO_TIMEOUT)
         time.sleep(1.0)
         shot("m3_05_host_detail", full=True)
         rec.check("主机详情：12 项已采指标、基础信息/代理信息、Agent 密钥掩码",
@@ -85,14 +88,14 @@ def main():
                   page.locator("[data-testid=host-metric-table] tbody tr").count())
 
         page.click("a[href='/databases']")
-        page.wait_for_selector("[data-testid=db-table] tbody tr[data-db-id='%d']" % db_id, timeout=40000)
+        page.wait_for_selector("[data-testid=db-table] tbody tr[data-db-id='%d']" % db_id, timeout=GOTO_TIMEOUT)
         time.sleep(0.8)
         shot("m3_06_databases")
         drow = page.locator("tr[data-db-id='%d']" % db_id).inner_text()
         rec.check("数据库列表：EXAMDB 正常、运行时长、许可证天数、OPEN/NORMAL、会话/TPS/QPS、健康度 --",
                   "EXAMDB" in drow and "正常" in drow and "OPEN" in drow and "NORMAL" in drow and "/s" in drow, drow.replace("\n", " | ")[:260])
         page.locator("tr[data-db-id='%d'] .res-name a" % db_id).click()
-        page.wait_for_selector("[data-testid=db-detail]", timeout=40000)
+        page.wait_for_selector("[data-testid=db-detail]", timeout=GOTO_TIMEOUT)
         time.sleep(1.0)
         shot("m3_07_db_detail", full=True)
         rec.check("数据库详情：20 项指标行、用户名可见、密码“已加密保存”不回显",
@@ -101,7 +104,7 @@ def main():
                   and "已加密保存" in page.locator("[data-testid=db-basic-info]").inner_text())
 
         page.click("a[href='/alerts']")
-        page.wait_for_selector("[data-testid=alert-events-table]", timeout=40000)
+        page.wait_for_selector("[data-testid=alert-events-table]", timeout=GOTO_TIMEOUT)
         time.sleep(0.8)
         shot("m3_08_alerts")
         rec.check("告警事件页：状态筛选（ACTIVE/已恢复）存在，历史 RESOLVED 事件可见（M3 验收会话数告警）",
@@ -109,7 +112,7 @@ def main():
                   and "M3验收" in page.locator("[data-testid=alert-events-table]").inner_text(),
                   page.locator("[data-testid=alert-events-table]").inner_text().replace("\n", " | ")[:200])
         page.click("[data-testid=goto-rules-btn]")
-        page.wait_for_selector("[data-testid=alert-rules-table]", timeout=40000)
+        page.wait_for_selector("[data-testid=alert-rules-table]", timeout=GOTO_TIMEOUT)
         time.sleep(0.8)
         shot("m3_09_alert_rules")
         rec.check("告警规则页：规则表存在 M3 验收规则（已停用）",
@@ -117,7 +120,7 @@ def main():
                   page.locator("[data-testid=alert-rules-table]").inner_text().replace("\n", " | ")[:200])
 
         page.click("a[href='/system']")
-        page.wait_for_selector("[data-testid=sysconfig-table]", timeout=40000)
+        page.wait_for_selector("[data-testid=sysconfig-table]", timeout=GOTO_TIMEOUT)
         time.sleep(0.8)
         shot("m3_10_system_config")
         svc = page.locator("tr[data-config-key='service_key']")
@@ -127,7 +130,7 @@ def main():
                   and "300" in page.locator("tr[data-config-key='db_invalid_time']").inner_text())
 
         page.click("a[href='/hosts']")
-        page.wait_for_selector("[data-testid=hosts-table] tbody tr[data-host-id='%d']" % host_id, timeout=40000)
+        page.wait_for_selector("[data-testid=hosts-table] tbody tr[data-host-id='%d']" % host_id, timeout=GOTO_TIMEOUT)
         time.sleep(0.5)
         page.click("[data-testid=config-network-btn]")
         page.wait_for_selector("[data-testid=network-dialog]", timeout=8000)
@@ -146,7 +149,7 @@ def main():
                 page.locator("[data-testid=network-dialog] .modal-close, [data-testid=network-dialog] button[aria-label]").first.click()
 
         page.goto(BASE + "/databases", wait_until="networkidle", timeout=60000)
-        page.wait_for_selector("[data-testid=db-table]", timeout=40000)
+        page.wait_for_selector("[data-testid=db-table]", timeout=GOTO_TIMEOUT)
         page.click("[data-testid=db-add-btn]")
         page.wait_for_selector("[data-testid=db-instance-dialog]", timeout=10000)
         time.sleep(0.4)
@@ -174,7 +177,7 @@ def main():
         page.click(".user-logout")
         page.wait_for_url("**/login", timeout=20000)
         rec.check("退出登录回到登录页", "/login" in page.url)
-        page.goto(BASE + "/hosts", wait_until="networkidle")
+        page.goto(BASE + "/hosts", wait_until="networkidle", timeout=GOTO_TIMEOUT)
         time.sleep(0.5)
         rec.check("退出后直接访问 /hosts 被重定向登录", "/login" in page.url, page.url)
         browser.close()

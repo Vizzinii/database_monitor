@@ -1,4 +1,4 @@
-﻿===== M3 全新安装冒烟（隔离实例） =====
+===== M3 全新安装冒烟（隔离实例） =====
 start_at=2026-12-18 10:26:15 CST host=kylin10 root=/home/demxdev/m3-fresh port=18081
 release_server_jar_sha256=6baa0b3c9415598ba4a1e5749a516cb14d5ee51055c99c19c6377e2076d72e92
 agent_tgz_sha256=999461431ad64d3ca104cdd707bc7b4038173eaed3b782e10976f987cac8582d

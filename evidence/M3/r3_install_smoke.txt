@@ -1,0 +1,32 @@
+===== round-3 installer smoke (2026-12-18) =====
+2026-12-18 20:32:08 CST
+-rw-rw-r-- 1 demxdev demxdev 3769261 Dec 18 19:55 /tmp/w0b-r3-agent-build/demx-agent-0.1.0.tar.gz
+--- normal: staging dir then separate install dir ---
+rc=0
+Installed DEMX agent to /tmp/r3-inst
+Start with: /tmp/r3-inst/bin/start.sh
+--- normal: in-place install ---
+rc=0
+Installed DEMX agent to /tmp/r3-ip
+Start with: /tmp/r3-ip/bin/start.sh
+--- properties content check (redact key value) ---
+server.url=http://127.0.0.1:18081
+agent.enroll.key=Dummy_Enroll-Key123456
+agent.key=<redacted-len-32>
+600 /tmp/r3-inst/conf/agent.properties
+755 /tmp/r3-inst/bin/start.sh
+664 /tmp/r3-inst/THIRD_PARTY_NOTICES.txt
+--- malicious: enroll-key with newline + valid line (grep -q bypass attempt) ---
+rc=2
+enroll-key 只能是 8-128 位字母、数字、下划线或连字符
+--- malicious: server-url with newline ---
+rc=2
+server-url 形态不合法（仅支持 http(s)://host[:port][/path]，不含空格、引号、& | \ 或换行）
+--- malicious: sed metachar & | in enroll-key ---
+rc=2
+enroll-key 只能是 8-128 位字母、数字、下划线或连字符
+--- malicious: url with ?a=1&b=2 ---
+rc=2
+server-url 形态不合法（仅支持 http(s)://host[:port][/path]，不含空格、引号、& | \ 或换行）
+bad_dir_has_conf=no
+--- no test agents started ---

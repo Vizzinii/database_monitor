@@ -52,6 +52,15 @@ public final class ProbeExecutor {
     private ProbeResult run(String agentId, String agentKey, ProbeTaskSpec task) {
         long start = System.currentTimeMillis();
         String password;
+        // 2026-12-18 复审二轮：先校验 host/connectParams（白名单），再做口令解密/连接
+        try {
+            DbCollector.normalizeParams(task.connectParams());
+            if (!DbCollector.validHost(task.host()) || task.port() < 1 || task.port() > 65535) {
+                throw new IllegalArgumentException("invalid host or port");
+            }
+        } catch (IllegalArgumentException e) {
+            return new ProbeResult(false, "探针失败：连接参数或主机不合法", 0);
+        }
         try {
             if (task.passwordAlg() == null || !task.passwordAlg().startsWith("AES-256-GCM")) {
                 return new ProbeResult(false, "探针失败：不支持的探针口令算法", 0);

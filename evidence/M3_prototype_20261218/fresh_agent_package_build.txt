@@ -1,4 +1,4 @@
-﻿=== NOTE (2026-12-18 10:25) ===
+=== NOTE (2026-12-18 10:25) ===
 本文件为 10:03 首次构建输出（tgz cb6393ae…）。10:25 在清空 m3-fresh 后由同一脚本重建（输出覆盖到本文件）；重建产物 demx-agent.jar sha256 仍为 57e4aeeb…43e04，tgz sha256 为 999461431ad64d3ca104cdd707bc7b4038173eaed3b782e10976f987cac8582d（仅 tar 内文件时间戳不同，内容相同）。fresh_install.txt 中安装使用的是 10:25 重建的 999461… 包。
 
 == build agent jar ==

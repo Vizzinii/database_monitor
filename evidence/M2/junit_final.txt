@@ -1,4 +1,4 @@
-﻿2026-12-18 01:20:48 CST
+2026-12-18 01:20:48 CST
 openjdk version "17.0.21.1" 2026-11-17
 [INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in com.southgrid.demx.common.CommonUtilitiesTest
 [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.069 s -- in com.southgrid.demx.config.CryptoServiceTest

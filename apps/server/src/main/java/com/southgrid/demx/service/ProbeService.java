@@ -80,12 +80,16 @@ public class ProbeService {
                 throw ApiException.badRequest("数据库监控对象没有凭据");
             }
             agentId = h.agentId();
-            host = db.host();
+            // 2026-12-18 复审二轮：host/port/connectParams 全部校验通过后才用主密钥解密已存口令
+            host = HostValidator.require(db.host(), "host");
             port = db.port();
+            if (port < 1 || port > 65535) {
+                throw ApiException.badRequest("port 必须在 1-65535 之间");
+            }
             username = cred.username();
-            password = crypto.decryptMaster(cred.passwordEnc());
             instanceName = db.instanceName();
             connectParams = JdbcParams.normalize(db.connectParams());
+            password = crypto.decryptPurpose(CryptoService.PURPOSE_DB_CREDENTIAL, cred.passwordEnc());
         } else {
             if (req.agentId() == null || req.agentId().isBlank()) {
                 throw ApiException.badRequest("需要 dbInstanceId，或 ad-hoc 方式的 agentId/host/port/username/password");
@@ -103,7 +107,7 @@ public class ProbeService {
                 throw ApiException.notFound("Agent 不存在: " + req.agentId());
             }
             agentId = node.agentId();
-            host = req.host().trim();
+            host = HostValidator.require(req.host(), "host");
             port = req.port();
             username = req.username().trim();
             password = req.password();
@@ -111,14 +115,13 @@ public class ProbeService {
             connectParams = JdbcParams.normalize(req.connectParams());
         }
 
-        host = HostValidator.require(host, "host");
         LocalDateTime now = times.now();
         AgentNode node = agents.findAgentByAgentId(agentId);
         String probeId = UUID.randomUUID().toString();
         String offlineReason = offlineReason(node, now);
 
         ProbeTask task = new ProbeTask(probeId, agentId, dbInstanceId, host, port, username,
-            crypto.encryptMaster(password), instanceName, connectParams, timeoutMs,
+            crypto.encryptPurpose(CryptoService.PURPOSE_PROBE_TASK, password), instanceName, connectParams, timeoutMs,
             offlineReason == null ? "PENDING" : "AGENT_OFFLINE", now,
             now.plusNanos((waitMs + timeoutMs + 2000L) * 1_000_000L), null,
             offlineReason == null ? null : now, offlineReason == null ? null : false,

@@ -63,7 +63,8 @@ class DirectDbTesterTest {
     @Test
     void matchingStoredTargetReachesCredentialDecryptOnly() {
         // connectParams 语义等价（大小写不同）不应被误拒；随后故意让解密抛错以停在连接前，绝不发起网络连接。
-        when(crypto.decryptMaster("ciphertext")).thenThrow(new IllegalStateException("TEST_STOP_BEFORE_CONNECT"));
+        when(crypto.decryptPurpose(CryptoService.PURPOSE_DB_CREDENTIAL, "ciphertext"))
+            .thenThrow(new IllegalStateException("TEST_STOP_BEFORE_CONNECT"));
         DirectTestRequest req = new DirectTestRequest(1L, "192.168.17.129", 5238, "SYSDBA",
             null, "", null);
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> tester.test(req));
@@ -94,8 +95,17 @@ class DirectDbTesterTest {
         ApiException e = assertThrows(ApiException.class, () -> tester.test(req));
         assertEquals("STORED_CREDENTIAL_BOUND", e.code());
         verify(crypto, never()).decryptMaster(anyString());
+        verify(crypto, never()).decryptPurpose(anyString(), anyString());
         // 显式口令 + 非白名单参数：INVALID_CONNECT_PARAMS，且不尝试连接
         DirectTestRequest req2 = new DirectTestRequest(null, "127.0.0.1", 5238, "u", "p", "logDir=/tmp/x", null);
         assertEquals("INVALID_CONNECT_PARAMS", assertThrows(ApiException.class, () -> tester.test(req2)).code());
+    }
+
+    @Test
+    void jdbcUrlInjectsDefaultSocketTimeoutWhenAbsent() {
+        assertEquals("jdbc:dm://127.0.0.1:5238?socketTimeout=30000", DirectDbTester.jdbcUrl("127.0.0.1", 5238, null));
+        assertEquals("jdbc:dm://127.0.0.1:5238?socketTimeout=5000", DirectDbTester.jdbcUrl("127.0.0.1", 5238, "socketTimeout=5000"));
+        assertEquals("jdbc:dm://127.0.0.1:5238?loginMode=1&socketTimeout=30000",
+            DirectDbTester.jdbcUrl("127.0.0.1", 5238, "loginMode=1"));
     }
 }

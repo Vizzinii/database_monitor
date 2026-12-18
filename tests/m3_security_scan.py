@@ -111,6 +111,18 @@ def main():
     rec.evidence["serviceKeyAtRest"] = probe
     rec.check("SQL：service_key MASKED=1 且库内为 enc:v2:（AAD 绑定）密文（长度≠明文长度 %d，只查长度/前缀不查值）" % len(new_svc),
               enc_ok, probe)
+    # 2026-12-18 复审三轮追加：主密钥加密的三张表都已迁移为带用途 AAD 的 enc:p1: 密文（不同表/字段不可互换）
+    rc, pout, _ = fresh_sql(
+        "select 'DB_CRED='||COUNT(*)||'/'||SUM(CASE WHEN PASSWORD_ENC LIKE 'enc:p1:%' THEN 1 ELSE 0 END) from DB_CREDENTIAL;\n"
+        "select 'AGENT_KEY='||COUNT(*)||'/'||SUM(CASE WHEN AGENT_KEY_ENC LIKE 'enc:p1:%' THEN 1 ELSE 0 END) from AGENT_NODE;\n"
+        "select 'PROBE_PW='||COUNT(*)||'/'||SUM(CASE WHEN PASSWORD_ENC LIKE 'enc:p1:%' THEN 1 ELSE 0 END) from PROBE_TASK;\n")
+    purpose = {}
+    for key in ("DB_CRED", "AGENT_KEY", "PROBE_PW"):
+        m = re.search(key + r"=(\d+)/(\d+)", pout)
+        purpose[key] = {"total": int(m.group(1)) if m else None, "p1": int(m.group(2)) if m else None}
+    rec.evidence["purposeCiphertexts"] = purpose
+    rec.check("SQL：DB_CREDENTIAL/AGENT_NODE/PROBE_TASK 的密文全部为 enc:p1: 用途 AAD 格式（总数=前缀数，至少各 1 行）",
+              all(v["total"] and v["total"] >= 1 and v["total"] == v["p1"] for v in purpose.values()), purpose)
     # 2026-12-18 复审：不把新 service_key 拼进远端命令/脚本（避免出现在远端进程表、shell history、临时文件）。
     # 由 SSH 把日志尾部取回本地内存，再在本地 Python 内存里比对；不回写、不打印日志内容。
     # 只取最近 400KB 的 server.log + 全部 server.out（约 180KB）——旋转发生在本次扫描前几秒，新值只可能出现于这段；

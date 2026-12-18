@@ -78,10 +78,47 @@ class AgentUnitTest {
     void jdbcUrlBuildsWithConnectParams() {
         DbCollector.DbTarget a = new DbCollector.DbTarget(1, "192.168.17.129", 5238, "SYSDBA", "x", "EXAMSVR", "",
             Map.of());
-        assertEquals("jdbc:dm://192.168.17.129:5238", a.jdbcUrl());
+        // 2026-12-18 复审二轮：未显式给 socketTimeout 时注入默认 30s
+        assertEquals("jdbc:dm://192.168.17.129:5238?socketTimeout=30000", a.jdbcUrl());
         DbCollector.DbTarget b = new DbCollector.DbTarget(1, "127.0.0.1", 5238, "SYSDBA", "x", "EXAMSVR",
             "loginEncrypt=false&foo=bar", Map.of());
-        assertEquals("jdbc:dm://127.0.0.1:5238?loginEncrypt=false&foo=bar", b.jdbcUrl());
+        // 非白名单 foo=bar 被 Agent 侧拒绝，不拼进 URL
+        assertThrows(IllegalArgumentException.class, b::jdbcUrl);
+        DbCollector.DbTarget c = new DbCollector.DbTarget(1, "127.0.0.1", 5238, "SYSDBA", "x", "EXAMSVR",
+            "loginEncrypt=false&loginMode=1", Map.of());
+        assertEquals("jdbc:dm://127.0.0.1:5238?loginEncrypt=false&loginMode=1&socketTimeout=30000", c.jdbcUrl());
+        DbCollector.DbTarget d = new DbCollector.DbTarget(1, "127.0.0.1", 5238, "SYSDBA", "x", "EXAMSVR",
+            "socketTimeout=5000", Map.of());
+        assertEquals("jdbc:dm://127.0.0.1:5238?socketTimeout=5000", d.jdbcUrl());
+    }
+
+    @Test
+    void agentSideConnectParamsWhitelistAndValidation() {
+        String[] bad = {
+            "logDir=/tmp/x", "cipherPath=/etc/x", "logindencrypt=1", "connectTimeout=0", "connectTimeout=99999999",
+            "loginEncrypt=2", "compatibleMode=9", "schema=SYSDBA;DROP", "loginMode=1&&schema=X", "loginMode",
+            "schema=a%2Fb", "loginMode=1&loginMode=0"
+        };
+        for (String raw : bad) {
+            assertThrows(IllegalArgumentException.class, () -> DbCollector.normalizeParams(raw), raw);
+        }
+        assertEquals("loginEncrypt=1&connectTimeout=3000&socketTimeout=3000",
+            DbCollector.normalizeParams(" ?loginEncrypt=1&connectTimeout=3000&socketTimeout=3000 "));
+        // openTestConnection 对所有非法 host/connectParams 统一抛 SQLException（不进入 JDBC URL 拼接）
+        assertThrows(java.sql.SQLException.class, () -> DbCollector.openTestConnection("127.0.0.1?logDir=/tmp/x", 5238, "u", "p", ""));
+        assertThrows(java.sql.SQLException.class, () -> DbCollector.openTestConnection("127.0.0.1", 5238, "u", "p", "logDir=/tmp/x"));
+    }
+
+    @Test
+    void agentSideHostValidationRejectsUrlMetacharactersAndInvalidIpv4() {
+        String[] badHosts = {"127.0.0.1?logDir=/tmp/x", "127.0.0.1&a=1", "host:5238", "host/path", "host;x=1",
+            "[::1]", "::1", "host name", "user@host", "999.999.999.999", "0177.0.0.1", "2130706433", "host\\x", ""};
+        for (String h : badHosts) {
+            assertTrue(!DbCollector.validHost(h), h);
+        }
+        assertTrue(DbCollector.validHost("192.168.17.129"));
+        assertTrue(DbCollector.validHost("kylin10"));
+        assertTrue(DbCollector.validHost("db-01.example.com"));
     }
 
     @Test

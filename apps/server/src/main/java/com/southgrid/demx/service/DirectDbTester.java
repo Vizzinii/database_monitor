@@ -86,7 +86,7 @@ public class DirectDbTester {
         if (explicitPassword) {
             password = req.password();
         } else {
-            password = crypto.decryptMaster(cred.passwordEnc());
+            password = crypto.decryptPurpose(CryptoService.PURPOSE_DB_CREDENTIAL, cred.passwordEnc());
         }
         if (password == null || password.isEmpty()) {
             throw ApiException.badRequest("username/password 必填");
@@ -163,10 +163,23 @@ public class DirectDbTester {
     public static String jdbcUrl(String host, int port, String connectParams) {
         String base = "jdbc:dm://" + host + ":" + port;
         String p = JdbcParams.normalize(connectParams);
+        // 2026-12-18 复审二轮：未显式给 socketTimeout 时注入默认 30s，避免读操作无限期挂住线程
         if (p.isEmpty()) {
-            return base;
+            p = "socketTimeout=30000";
+        } else if (!hasKey(p, "socketTimeout")) {
+            p = p + "&socketTimeout=30000";
         }
         return base + "?" + p;
+    }
+
+    private static boolean hasKey(String params, String key) {
+        for (String pair : params.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0 && pair.substring(0, eq).equalsIgnoreCase(key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ApiException storedCredentialBound(String field) {

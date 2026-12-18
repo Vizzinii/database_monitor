@@ -22,18 +22,145 @@ import java.util.concurrent.ConcurrentHashMap;
  * 失败时由调用方为指标族内每个指标生成 ERROR（value=null），绝不写 0；TPS/QPS 无基线或计数器回退时为 NO_DATA。
  */
 public class DbCollector {
+    // 2026-12-18 复审二轮：Agent 侧也执行与平台相同的 connectParams 白名单（纵深防御，旧数据/篡改配置不进入 JDBC URL）。
+    private static final Set<String> ALLOWED_PARAM_KEYS = Set.of(
+        "connecttimeout", "sockettimeout", "loginmode", "loginencrypt", "compatiblemode",
+        "schema", "appname", "autocommit", "columnnameuppercase", "timezone", "time_zone");
+    private static final java.util.regex.Pattern PARAM_KEY = java.util.regex.Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,39}");
+    private static final java.util.regex.Pattern PARAM_VALUE = java.util.regex.Pattern.compile("[A-Za-z0-9_.:+\\-/]{1,128}");
+    static final int DEFAULT_SOCKET_TIMEOUT_MS = 30000;
+
     public record DbTarget(long dbInstanceId, String host, int port, String username, String password,
                            String instanceName, String connectParams, Map<String, Integer> frequencies) {
         public String jdbcUrl() {
             if (!validHost(host)) {
                 throw new IllegalArgumentException("invalid database host");
             }
-            String params = connectParams == null ? "" : connectParams.trim();
-            if (!params.isEmpty() && !params.startsWith("?")) {
-                params = "?" + params;
+            if (port < 1 || port > 65535) {
+                throw new IllegalArgumentException("invalid database port");
             }
-            return "jdbc:dm://" + host + ":" + port + params;
+            String params = withTimeoutDefaults(normalizeParams(connectParams));
+            return "jdbc:dm://" + host + ":" + port + (params.isEmpty() ? "" : "?" + params);
         }
+    }
+
+    /** 平台下发的 connectParams 白名单校验与规范化；非法抛 IllegalArgumentException（不拼进 URL）。 */
+    static String normalizeParams(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String p = raw.trim();
+        if (p.startsWith("?") || p.startsWith("&")) {
+            p = p.substring(1).trim();
+        }
+        if (p.isEmpty()) {
+            return "";
+        }
+        if (p.length() > 500) {
+            throw new IllegalArgumentException("connectParams too long");
+        }
+        String[] pairs = p.split("&", -1);
+        if (pairs.length > 16) {
+            throw new IllegalArgumentException("too many connectParams");
+        }
+        Map<String, String> seen = new LinkedHashMap<>();
+        StringBuilder out = new StringBuilder();
+        for (String pair : pairs) {
+            int eq = pair.indexOf('=');
+            if (eq <= 0 || eq != pair.lastIndexOf('=')) {
+                throw new IllegalArgumentException("connectParams must be key=value pairs");
+            }
+            String key = pair.substring(0, eq).trim();
+            String value = pair.substring(eq + 1).trim();
+            if (!PARAM_KEY.matcher(key).matches()) {
+                throw new IllegalArgumentException("invalid connectParams key");
+            }
+            String lower = key.toLowerCase(java.util.Locale.ROOT);
+            if (!ALLOWED_PARAM_KEYS.contains(lower)) {
+                throw new IllegalArgumentException("connectParams key not allowed: " + key);
+            }
+            if (!PARAM_VALUE.matcher(value).matches()) {
+                throw new IllegalArgumentException("invalid connectParams value for " + key);
+            }
+            validateParamValue(lower, key, value);
+            if (seen.put(lower, value) != null) {
+                throw new IllegalArgumentException("duplicate connectParams key: " + key);
+            }
+            if (out.length() > 0) {
+                out.append('&');
+            }
+            out.append(key).append('=').append(value);
+        }
+        return out.toString();
+    }
+
+    private static void validateParamValue(String lowerKey, String key, String value) {
+        switch (lowerKey) {
+            case "connecttimeout":
+            case "sockettimeout": {
+                long n;
+                try {
+                    n = Long.parseLong(value);
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException(key + " must be integer milliseconds");
+                }
+                if (n < 1 || n > 3_600_000L) {
+                    throw new IllegalArgumentException(key + " must be 1-3600000 ms");
+                }
+                break;
+            }
+            case "loginmode":
+            case "loginencrypt":
+            case "autocommit":
+            case "columnnameuppercase":
+                if (!value.matches("(?i)0|1|true|false")) {
+                    throw new IllegalArgumentException(key + " must be 0/1/true/false");
+                }
+                break;
+            case "compatiblemode":
+                if (!value.matches("[0-4]")) {
+                    throw new IllegalArgumentException(key + " must be 0-4");
+                }
+                break;
+            case "schema":
+                if (!value.matches("[A-Za-z_][A-Za-z0-9_$#]{0,127}")) {
+                    throw new IllegalArgumentException("invalid schema name");
+                }
+                break;
+            case "appname":
+                if (!value.matches("[A-Za-z0-9_.-]{1,128}")) {
+                    throw new IllegalArgumentException("invalid appName");
+                }
+                break;
+            case "timezone":
+            case "time_zone":
+                if (!value.matches("[A-Za-z0-9_+/-]{1,64}")) {
+                    throw new IllegalArgumentException("invalid timezone");
+                }
+                break;
+            default:
+                throw new IllegalArgumentException("connectParams key not allowed: " + key);
+        }
+    }
+
+    private static boolean hasKey(String params, String key) {
+        for (String pair : params.split("&")) {
+            int eq = pair.indexOf('=');
+            if (eq > 0 && pair.substring(0, eq).equalsIgnoreCase(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 未显式设置 socketTimeout 时注入默认 30s，避免慢/挂死连接无限占用采集线程。 */
+    static String withTimeoutDefaults(String normalized) {
+        String p = normalized == null ? "" : normalized;
+        if (!hasKey(p, "socketTimeout")) {
+            p = p.isEmpty() ? ("socketTimeout=" + DEFAULT_SOCKET_TIMEOUT_MS)
+                : (p + "&socketTimeout=" + DEFAULT_SOCKET_TIMEOUT_MS);
+        }
+        return p;
     }
 
     private static final class Baseline {
@@ -389,16 +516,22 @@ public class DbCollector {
         if (!validHost(host)) {
             throw new SQLException("invalid database host");
         }
+        if (port < 1 || port > 65535) {
+            throw new SQLException("invalid database port");
+        }
+        String params;
+        try {
+            params = withTimeoutDefaults(normalizeParams(connectParams));
+        } catch (IllegalArgumentException e) {
+            throw new SQLException("invalid connectParams: " + e.getMessage());
+        }
         try {
             Class.forName("dm.jdbc.driver.DmDriver");
         } catch (ClassNotFoundException e) {
             throw new IllegalStateException("缺少 DM8 JDBC 驱动");
         }
-        String params = connectParams == null ? "" : connectParams.trim();
-        if (!params.isEmpty() && !params.startsWith("?")) {
-            params = "?" + params;
-        }
-        return DriverManager.getConnection("jdbc:dm://" + host + ":" + port + params, username, password);
+        return DriverManager.getConnection("jdbc:dm://" + host + ":" + port + (params.isEmpty() ? "" : "?" + params),
+            username, password);
     }
 
     /**
@@ -421,6 +554,33 @@ public class DbCollector {
         }
         for (String label : v.split("\\.", -1)) {
             if (label.isEmpty() || label.length() > 63 || label.startsWith("-") || label.endsWith("-")) {
+                return false;
+            }
+        }
+        boolean allNumeric = true;
+        for (String label : v.split("\\.", -1)) {
+            if (!label.matches("[0-9]+")) {
+                allNumeric = false;
+                break;
+            }
+        }
+        if (allNumeric || v.split("\\.", -1)[v.split("\\.", -1).length - 1].matches("[0-9]+")) {
+            // 全数字/数字顶级标签不是合法主机名（挡住 999.999.999.999、0177.0.0.1 等；合法 IPv4 走数值校验）
+            return validIpv4(v);
+        }
+        return true;
+    }
+
+    private static boolean validIpv4(String v) {
+        String[] parts = v.split("\\.", -1);
+        if (parts.length != 4) {
+            return false;
+        }
+        for (String part : parts) {
+            if (!part.matches("0|[1-9][0-9]{0,2}")) {
+                return false;
+            }
+            if (Integer.parseInt(part) > 255) {
                 return false;
             }
         }

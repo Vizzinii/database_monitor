@@ -1,4 +1,4 @@
-﻿DmJdbcDriver8-8.1.4.jar | META-INF/license.txt
+DmJdbcDriver8-8.1.4.jar | META-INF/license.txt
 HikariCP-5.1.0.jar | -
 classmate-1.7.0.jar | META-INF/LICENSE,META-INF/NOTICE
 hibernate-validator-8.0.1.Final.jar | -

@@ -1,4 +1,4 @@
-﻿2026-12-18 14:39:13 CST
+2026-12-18 14:39:13 CST
 --- built artifacts ---
 -rw-rw-r-- 1 demxdev demxdev  2360727 Dec 18 13:45 agents/demx-agent/target/demx-agent.jar
 -rw-rw-r-- 1 demxdev demxdev 24440399 Dec 18 13:18 apps/server/target/southgrid-dem-server.jar

@@ -16,7 +16,7 @@
   - **阶段三验收（M3 · W0-B 结项）**：[docs/acceptance/W0B-M3-阶段三验收记录_20261218.md](docs/acceptance/W0B-M3-阶段三验收记录_20261218.md)；执行结果：[../W0B_阶段三执行结果_20261218.md](../W0B_阶段三执行结果_20261218.md)
   - 验收用例表：[docs/acceptance/W0B-acceptance.md](docs/acceptance/W0B-acceptance.md)；页面/字段对照（M3 第二轮）：[W0B-M3-页面对照清单_20261218.md](docs/acceptance/W0B-M3-页面对照清单_20261218.md)；SBOM：[W0B-M3-SBOM_20261218.md](docs/acceptance/W0B-M3-SBOM_20261218.md)；已知问题与 W1 待办：[W0B-M3-已知问题与W1待办_20261218.md](docs/acceptance/W0B-M3-已知问题与W1待办_20261218.md)
   - 部署/安装说明（最小版）：[docs/deployment/W0B-安装说明.md](docs/deployment/W0B-安装说明.md)
-  - 证据目录：[evidence/M1/](evidence/M1/)、[evidence/M2/](evidence/M2/)、[evidence/M3/](evidence/M3/)（已同步）'
+  - 证据目录：[evidence/M1/](evidence/M1/)、[evidence/M2/](evidence/M2/)、[evidence/M3/](evidence/M3/)（已同步）
 
 ## 目录
 
@@ -145,3 +145,11 @@ python tests/m3_security_scan.py      # 17：API 安全/凭据/交叉鉴权/本�
 - 复审发现第一轮仍有缺口，已修复并重跑，见 [W0B_复审第二轮收口_20261218.md](../W0B_复审第二轮收口_20261218.md)。
 - 追加修复：PUT /api/db-instances/{id} 改 host/port/username/connectParams 不带新口令 → 400 STORED_CREDENTIAL_BOUND；修改主机 innerIp 而仍有 DB 实例指向旧地址 → 409 HOST_IN_USE_BY_DB（不再静默改 DB 目标）；新增 HostValidator（IPv4/RFC-1123 主机名，拒绝 `? & / : ;` 等）用于直连/探针/创建/更新，Agent DbCollector 再次校验；JdbcParams 修 loginEncrypt 拼写并校验 timeout 范围与枚举值；service_key 密文升级为带用途 AAD 的 `enc:v2:`（启动时 v1/明文自动重封，迁移失败拒绝启动）；RequestLogFilter 加 @Order 先于认证过滤器（被拒请求也进访问日志）；DatabaseDetailPage 改用 lastReportAt；install.sh 校验 enroll-key/server-url 字符集并 0600 临时文件原子写；server.env.example 注释 DEMX_HOME、status.sh 读 server.env；安装说明补 V003/v2 与安全回归；m3_common.Api GET 对隧道瞬断重试；m3_liveness 异常退出可靠拉起 Agent。
 - 第二轮结果：server `128405acd6e6da4d8e83cdaa854e4ccf9c56ab9d455076d86880f1bfcdd83540`（251 entries、38 lib）、Agent jar `d52b3605…`、离线包 `e657b93f…`；6 套件 **149/149**（main_flow 27、protocol 13、failure_recovery 34、liveness 20、ui_walk 20、security 35）、JUnit **48/48**（server 41 + Agent 7）；证据 `evidence/M3/`（新增 junit_r2_server_agent.txt、r2_runtime_probe.txt 等）。
+
+
+## 第三轮复审收尾（2026-12-18 20:35，当前有效）
+
+- 评审指出第二轮后的残余问题，已全部修复并重跑，见 [W0B_复审第三轮收口_20261218.md](../W0B_复审第三轮收口_20261218.md)。
+- 修复：`install.sh` 改用 bash 内置 `case` 整串校验（拒绝含换行/任意非允许字符的 enroll-key、server-url；不再用按行匹配的 `grep -q`，不再用 sed，配置用逐行 bash 替换写出）；`HostValidator`/Agent `DbCollector.validHost` 拒绝非法 IPv4 写法（999.999.999.999、0177.0.0.1、纯整数、数字顶级标签）；Agent 侧也执行 `connectParams` 白名单/范围校验并默认 `socketTimeout=30000`；`HostsPage` 文案与 409 规则一致；主机网络 409 只拦截启用中且指向旧 inner IP 的实例；`DB_CREDENTIAL`/`AGENT_NODE`/`PROBE_TASK` 三类密文加用途 AAD 前缀 `enc:p1:`，`CryptoDomainMigrator` 启动迁移（失败拒绝启动），`service_key` 继续保持 `enc:v2:`；`RequestLogFilter` 清洗控制字符/Unicode 分隔符并截断；`server.env.example` 注释 DEMX_LOG_DIR、`start.sh/status.sh` 健康检查跟随 `DEMX_BIND_ADDRESS`、`start.sh` 预检 JDK；UI 走查导航/等待超时可经 `DEMX_UI_GOTO_TIMEOUT_MS` 放大。全部测试证据为 UTF-8；README/SBOM/验收文档数字更新到第三轮。
+- 第三轮产物：server jar sha `567b96b754996afc88d13137dce213ff4d2d5a3fee7dba6e301f960375e9b680`（252 entries、38 lib、前端 `index-C5uNyg2h.js`）、Agent jar `cd8674a4da89ef22598817f2937f095bc91c94a3458e4b4400528e1e113f7cee`、离线包 `2021cdb66e604ee860f7dd5c223f3eb357c38cb996535951b32655d55ac4ddf0`。
+- 第三轮结果：6 套件 **150/150**（main_flow 27、protocol 13、failure_recovery 34、liveness 20（186s/310s/27.4s）、ui_walk 20、security **36**）、JUnit **58/58**（server 49 + Agent 9）。

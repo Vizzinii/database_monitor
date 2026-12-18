@@ -18,7 +18,8 @@ class HostValidatorTest {
         String[] bad = {
             "127.0.0.1?logDir=/tmp/x", "127.0.0.1&loginMode=1", "host:5238", "host/path", "host;x=1",
             "[::1]", "::1", "host name", "user@host", "host?", "host#frag", "-bad.example", "bad-.example",
-            "a..b", ".example.com", "example.com.", "host\\x", ""
+            "a..b", ".example.com", "example.com.", "host\\x", "",
+            "999.999.999.999", "0177.0.0.1", "2130706433", "01.02.03.04", "127.0.0.1.1", "host.123"
         };
         for (String b : bad) {
             assertFalse(HostValidator.isValid(b), b);

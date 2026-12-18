@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Set;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -28,6 +29,12 @@ public class CryptoService {
     private static final int TAG_BITS = 128;
     private static final byte[] SYSTEM_CONFIG_AAD =
         "demx-system-config|service_key|v1".getBytes(StandardCharsets.UTF_8);
+    /** 2026-12-18 复审二轮：主密钥加密按用途分域，AAD 绑定用途，防止不同表/字段的密文被互换。 */
+    public static final String PURPOSE_DB_CREDENTIAL = "db-credential";
+    public static final String PURPOSE_AGENT_KEY = "agent-key";
+    public static final String PURPOSE_PROBE_TASK = "probe-task";
+    public static final String PURPOSE_PREFIX = "enc:p1:";
+    private static final Set<String> PURPOSES = Set.of(PURPOSE_DB_CREDENTIAL, PURPOSE_AGENT_KEY, PURPOSE_PROBE_TASK);
 
     private final SecretKeySpec masterKey;
     private final SecureRandom random = new SecureRandom();
@@ -64,6 +71,32 @@ public class CryptoService {
 
     public String decryptSystemConfig(String cipherText) {
         return decrypt(masterKey, cipherText, SYSTEM_CONFIG_AAD);
+    }
+
+    /**
+     * 主密钥 + 用途 AAD 加密（数据库口令、Agent 密钥、探针口令三张表各用不同 purpose）。
+     * 输出以 {@code enc:p1:} 开头，旧版无前缀密文不能当新格式使用；启动时由 CryptoDomainMigrator 迁移。
+     */
+    public String encryptPurpose(String purpose, String plaintext) {
+        return PURPOSE_PREFIX + encrypt(masterKey, plaintext, purposeAad(purpose));
+    }
+
+    public String decryptPurpose(String purpose, String cipherText) {
+        if (cipherText == null || !cipherText.startsWith(PURPOSE_PREFIX)) {
+            throw new IllegalStateException("密文缺少用途格式前缀，未迁移或格式不符");
+        }
+        return decrypt(masterKey, cipherText.substring(PURPOSE_PREFIX.length()), purposeAad(purpose));
+    }
+
+    public static boolean hasPurposeFormat(String stored) {
+        return stored != null && stored.startsWith(PURPOSE_PREFIX);
+    }
+
+    private static byte[] purposeAad(String purpose) {
+        if (purpose == null || !PURPOSES.contains(purpose)) {
+            throw new IllegalArgumentException("未知的加密用途: " + purpose);
+        }
+        return ("demx-purpose|" + purpose + "|v1").getBytes(StandardCharsets.UTF_8);
     }
 
     public String encryptForAgent(String agentId, String agentKey, String plaintext) {

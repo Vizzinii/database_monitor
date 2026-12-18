@@ -10,10 +10,19 @@ if [ -f "$ENV_FILE" ]; then
   set +a
 fi
 PORT="${DEMX_PORT:-18080}"
+# 与 start.sh 相同的健康检查地址推导（DEMX_BIND_ADDRESS 改非回环地址时不能硬连 127.0.0.1）
+BIND="${DEMX_BIND_ADDRESS:-127.0.0.1}"
+case "$BIND" in
+  0.0.0.0|127.0.0.1|localhost) HEALTH_HOST="127.0.0.1" ;;
+  ::|::0) HEALTH_HOST="[::1]" ;;
+  *:*) HEALTH_HOST="[$BIND]" ;;
+  *) HEALTH_HOST="$BIND" ;;
+esac
+HEALTH_URL="http://${HEALTH_HOST}:${PORT}/api/health"
 PID_FILE="$APP_HOME/run/server.pid"
 if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
   echo "DEMX platform RUNNING (pid $(cat "$PID_FILE"))"
-  curl -fsS --max-time 3 "http://127.0.0.1:${PORT}/api/health" || true
+  curl -fsS --max-time 3 "$HEALTH_URL" || true
   echo
 else
   echo "DEMX platform NOT RUNNING"

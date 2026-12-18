@@ -1,4 +1,4 @@
-﻿TOTAL 0/0
+TOTAL 0/0
 PASS 登录成功（管理员会话） :: {'authenticated': True, 'authEnabled': True, 'username': 'admin'}
 PASS 准备：无同名自动化规则残留
 PASS 创建告警规则 201（id=7267） :: {'id': 7267, 'name': 'M2自动化-数据库会话数告警', 'targetType': 'DB', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 1.0, 'consecutiveTimes': 2, 'durationSec': 0, 'severity': 'WARN', 'enabled': True, 'description': 'M2 自动化：EXAMDB 会话总数 >= 1 连续 2 次；用于触

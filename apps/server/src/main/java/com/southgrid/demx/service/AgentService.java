@@ -136,7 +136,7 @@ public class AgentService {
         String firstIp = firstIp(req.ipList());
         String caps = joinCapabilities(req.capabilities());
         AgentNode node = new AgentNode(
-            agents.nextId(), agentId, keyHash, crypto.encryptMaster(agentKey), CryptoService.mask(agentKey),
+            agents.nextId(), agentId, keyHash, crypto.encryptPurpose(CryptoService.PURPOSE_AGENT_KEY, agentKey), CryptoService.mask(agentKey),
             trim(req.hostname()), trimOrNull(req.os()), trimOrNull(req.osVersion()), trimOrNull(req.arch()), ipList,
             req.cpuCores(), req.memTotalMb(), req.diskTotalMb(), trimOrNull(req.version()), caps, "ONLINE",
             now, now, now, now);
@@ -240,7 +240,7 @@ public class AgentService {
         if (host == null) {
             throw ApiException.notFound("Agent 没有对应主机记录");
         }
-        String agentKey = crypto.decryptMaster(agent.agentKeyEnc());
+        String agentKey = crypto.decryptPurpose(CryptoService.PURPOSE_AGENT_KEY, agent.agentKeyEnc());
         Map<String, Object> hostMap = new LinkedHashMap<>();
         hostMap.put("hostId", host.id());
         hostMap.put("name", host.name());
@@ -266,7 +266,8 @@ public class AgentService {
             m.put("username", cred == null ? null : cred.username());
             m.put("passwordAlg", CryptoService.AGENT_PASSWORD_ALG);
             m.put("passwordCipher", cred == null ? null
-                : crypto.encryptForAgent(agent.agentId(), agentKey, crypto.decryptMaster(cred.passwordEnc())));
+                : crypto.encryptForAgent(agent.agentId(), agentKey,
+                    crypto.decryptPurpose(CryptoService.PURPOSE_DB_CREDENTIAL, cred.passwordEnc())));
             m.put("frequencies", frequencyMap(configs.listConfig("DB", db.id())));
             databases.add(m);
         }
@@ -618,7 +619,7 @@ public class AgentService {
     public Map<String, Object> claimProbes(AgentNode agent) {
         LocalDateTime now = times.now();
         List<ProbeTask> pending = probes.findPendingForAgent(agent.agentId(), now);
-        String agentKey = crypto.decryptMaster(agent.agentKeyEnc());
+        String agentKey = crypto.decryptPurpose(CryptoService.PURPOSE_AGENT_KEY, agent.agentKeyEnc());
         List<Map<String, Object>> out = new ArrayList<>();
         for (ProbeTask p : pending) {
             if (!probes.claim(p.probeId(), now)) {
@@ -632,7 +633,7 @@ public class AgentService {
             m.put("username", p.username());
             m.put("passwordAlg", CryptoService.AGENT_PASSWORD_ALG);
             m.put("passwordCipher", crypto.encryptForAgent(agent.agentId(), agentKey,
-                crypto.decryptMaster(p.passwordEnc())));
+                crypto.decryptPurpose(CryptoService.PURPOSE_PROBE_TASK, p.passwordEnc())));
             m.put("instanceName", p.instanceName());
             m.put("connectParams", p.connectParams());
             m.put("timeoutMs", p.timeoutMs());
