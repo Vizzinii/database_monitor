@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component;
  *      derive = SHA-256("demx-db-cred-v1|" + agentId + "|" + agentKey)
  *      cipher = Base64(nonce[12] || AES-256-GCM(derive, UTF-8(password)))
  *  - 任何接口都不返回明文。
+ *  - 2026-12-18 复审：系统配置类密文（service_key）使用独立 AAD 绑定用途，避免与数据库口令密文
+ *    在“同一主密钥、无 AAD”下可相互替换（域隔离）。
  */
 @Component
 public class CryptoService {
@@ -24,6 +26,8 @@ public class CryptoService {
     private static final String VERSION_PREFIX = "demx-db-cred-v1|";
     private static final int NONCE_LEN = 12;
     private static final int TAG_BITS = 128;
+    private static final byte[] SYSTEM_CONFIG_AAD =
+        "demx-system-config|service_key|v1".getBytes(StandardCharsets.UTF_8);
 
     private final SecretKeySpec masterKey;
     private final SecureRandom random = new SecureRandom();
@@ -53,6 +57,15 @@ public class CryptoService {
         return decrypt(masterKey, cipherText);
     }
 
+    /** 系统配置项（service_key）专用：AES-256-GCM + 固定用途 AAD，密文不能当数据库口令密文使用（反之亦然）。 */
+    public String encryptSystemConfig(String plaintext) {
+        return encrypt(masterKey, plaintext, SYSTEM_CONFIG_AAD);
+    }
+
+    public String decryptSystemConfig(String cipherText) {
+        return decrypt(masterKey, cipherText, SYSTEM_CONFIG_AAD);
+    }
+
     public String encryptForAgent(String agentId, String agentKey, String plaintext) {
         return encrypt(agentKeySpec(agentId, agentKey), plaintext);
     }
@@ -72,11 +85,18 @@ public class CryptoService {
     }
 
     private String encrypt(SecretKeySpec key, String plaintext) {
+        return encrypt(key, plaintext, null);
+    }
+
+    private String encrypt(SecretKeySpec key, String plaintext, byte[] aad) {
         try {
             byte[] nonce = new byte[NONCE_LEN];
             random.nextBytes(nonce);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, nonce));
+            if (aad != null) {
+                cipher.updateAAD(aad);
+            }
             byte[] body = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
             byte[] out = new byte[NONCE_LEN + body.length];
             System.arraycopy(nonce, 0, out, 0, NONCE_LEN);
@@ -88,6 +108,10 @@ public class CryptoService {
     }
 
     private static String decrypt(SecretKeySpec key, String encoded) {
+        return decrypt(key, encoded, null);
+    }
+
+    private static String decrypt(SecretKeySpec key, String encoded, byte[] aad) {
         try {
             byte[] all = Base64.getDecoder().decode(encoded);
             if (all.length <= NONCE_LEN) {
@@ -97,6 +121,9 @@ public class CryptoService {
             System.arraycopy(all, 0, nonce, 0, NONCE_LEN);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, nonce));
+            if (aad != null) {
+                cipher.updateAAD(aad);
+            }
             byte[] plain = cipher.doFinal(all, NONCE_LEN, all.length - NONCE_LEN);
             return new String(plain, StandardCharsets.UTF_8);
         } catch (Exception e) {

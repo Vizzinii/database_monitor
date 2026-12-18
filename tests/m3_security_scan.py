@@ -5,11 +5,16 @@
   - 认证过滤器编码/非规范路径绕过回归：/%61pi/hosts 等必须 400/401，绝不能 200；写接口同样不得 2xx
   - 直连测试使用已保存凭据时禁止修改 host/port/username/connectParams（400 STORED_CREDENTIAL_BOUND）；
     connectParams 非白名单须 400 INVALID_CONNECT_PARAMS；同目标仍可成功
-  - service_key 落库必须是 enc:v1: 密文且不是明文长度；不得把明文写进日志
+  - service_key 落库必须是 enc:v2:（带用途 AAD）密文且不是明文长度；不得把明文写进日志
+  2026-12-18 下午复审追加（对抗性回归）：
+  - PUT /api/db-instances/{id} 改 host/port/username/connectParams 但不带 password → 400 STORED_CREDENTIAL_BOUND
+  - PUT /api/hosts/{id}/network 改内网 IP 而该主机下仍有 DB 实例 → 409 HOST_IN_USE_BY_DB（不再静默改 DB 目标）
+  - host 含 URL 元字符（?logDir=...、:port/path）→ 400 INVALID_HOST（直连/ad-hoc 探针/PUT）
+  - connectParams：loginEncrypt 拼写可用且值被范围校验；logindencrypt/connectTimeout=0 等 → 400 INVALID_CONNECT_PARAMS
 
   - 未登录访问受保护 /api/** → 401；错误口令登录 → 401；伪造 Cookie → 401
   - /api/system-config 的 service_key 只返回 ******；PUT 后响应无值、GET 仍 ******
-  - 旋转 service_key 后：库内 MASKED=1 且 enc:v1: 密文（不等于明文长度）；fresh 平台日志/server.out 中新值命中 0
+  - 旋转 service_key 后：库内 MASKED=1 且 enc:v2: 密文（不等于明文长度）；fresh 平台日志/server.out 中回传本地内存比对，新值命中 0
   - 各 API 响应无 passwordEnc/agentKeyEnc/masterKey 等敏感字段
   - 跨实例交叉鉴权：fresh Agent 的身份到 main 平台 / main Agent 身份到 fresh 平台 → 401（互不通用），
     各自匹配 → 200；两个实例 agentKeyMasked 不同
@@ -98,18 +103,23 @@ def main():
     rec.check("PUT 后 GET：service_key 仍为 ******，响应不含新值", svc2["configValue"] == "******" and new_svc not in json.dumps(sc2), svc2["configValue"])
     rc, out, err = fresh_sql(
         "select 'MASKED='||MASKED||' LEN='||LENGTH(CONFIG_VALUE)||' ENC='||"
-        "CASE WHEN CONFIG_VALUE LIKE 'enc:v1:%' THEN 1 ELSE 0 END from SYSTEM_CONFIG where CONFIG_KEY='service_key';")
+        "CASE WHEN CONFIG_VALUE LIKE 'enc:v2:%' THEN 1 ELSE 0 END from SYSTEM_CONFIG where CONFIG_KEY='service_key';")
     probe = [l.strip() for l in out.splitlines() if "MASKED=" in l]
     import re as _re
     mm = _re.search(r"MASKED=(\d+) LEN=(\d+) ENC=(\d+)", out)
     enc_ok = bool(mm) and mm.group(1) == "1" and mm.group(3) == "1" and 0 < int(mm.group(2)) != len(new_svc)
     rec.evidence["serviceKeyAtRest"] = probe
-    rec.check("SQL：service_key MASKED=1 且库内为 enc:v1: 密文（长度≠明文长度 %d，只查长度/前缀不查值）" % len(new_svc),
+    rec.check("SQL：service_key MASKED=1 且库内为 enc:v2:（AAD 绑定）密文（长度≠明文长度 %d，只查长度/前缀不查值）" % len(new_svc),
               enc_ok, probe)
-    rc, out, err = ssh("grep -c -F '%s' /home/demxdev/m3-fresh/opt/logs/server.log /home/demxdev/m3-fresh/opt/logs/server.out 2>/dev/null || true\n" % new_svc)
-    counts = [l.strip() for l in out.splitlines() if ":" in l]
-    rec.check("旋转后查 fresh 平台 server.log/server.out：新 service_key 值命中 0", len(counts) >= 1 and all(l.endswith(":0") for l in counts), counts)
-    rec.evidence["serviceKeyLogScan"] = counts
+    # 2026-12-18 复审：不把新 service_key 拼进远端命令/脚本（避免出现在远端进程表、shell history、临时文件）。
+    # 由 SSH 把日志尾部取回本地内存，再在本地 Python 内存里比对；不回写、不打印日志内容。
+    # 只取最近 400KB 的 server.log + 全部 server.out（约 180KB）——旋转发生在本次扫描前几秒，新值只可能出现于这段；
+    # 全量 5MB+ 经公网隧道回传会超过 SSH 超时。取回后在本地内存比对，不回写/不打印日志。
+    rc, logtext, err = ssh("tail -c 400000 /home/demxdev/m3-fresh/opt/logs/server.log 2>/dev/null; echo; cat /home/demxdev/m3-fresh/opt/logs/server.out 2>/dev/null\n", timeout=90)
+    hits = logtext.count(new_svc)
+    rec.check("旋转后 fresh 平台 server.log/server.out（取回本地内存扫描，远端命令不含密钥）：新 service_key 值命中 0 且日志非空",
+              rc == 0 and len(logtext) > 1000 and hits == 0, {"logBytesScanned": len(logtext), "hits": hits})
+    rec.evidence["serviceKeyLogScan"] = {"logBytesScanned": len(logtext), "hits": hits, "method": "ssh cat logs -> local in-memory substring check"}
 
     # ---- 2b. 返工回归：直连测试不得把已存凭据转发到其他目标；connectParams 白名单 ----
     cid = fid["db_id"]
@@ -134,6 +144,63 @@ def main():
     s, r = fresh.post("/api/db-instances/test-connection", {"dbInstanceId": cid})
     rec.check("直连测试：同目标同参数复用已保存凭据仍连接成功（不破坏原功能）",
               s == 200 and isinstance(r, dict) and r.get("success") is True, {"status": s, "success": (r or {}).get("success") if isinstance(r, dict) else None})
+
+    # ---- 2c. 复审追加：PUT 改连接目标但不带新口令；host 元字符；connectParams 拼写/范围；主机网络改 IP ----
+    s, db0 = fresh.get("/api/db-instances/%d" % cid)
+    orig_host, orig_port, orig_name = db0.get("host"), db0.get("port"), db0.get("name")
+    put_cases = [
+        ("changed_port", {"port": 5239}),
+        ("changed_host", {"host": "10.255.255.1"}),
+        ("changed_username", {"username": "OTHER"}),
+        ("changed_connectParams", {"connectParams": "loginMode=1"}),
+    ]
+    put_gate = {}
+    for label, extra in put_cases:
+        s, r = fresh.put("/api/db-instances/%d" % cid, extra)
+        put_gate[label] = {"status": s, "code": (r or {}).get("code") if isinstance(r, dict) else r}
+    rec.evidence["putCredentialBinding"] = put_gate
+    rec.check("PUT /api/db-instances/{id}：不带新 password 修改 host/port/username/connectParams 均 400 STORED_CREDENTIAL_BOUND（4/4）",
+              all(v["status"] == 400 and v["code"] == "STORED_CREDENTIAL_BOUND" for v in put_gate.values()), put_gate)
+    s, db1 = fresh.get("/api/db-instances/%d" % cid)
+    rec.check("PUT 被拒后 DB_INSTANCE 连接目标未被改写（host/port 不变）",
+              db1.get("host") == orig_host and db1.get("port") == orig_port, {"host": db1.get("host"), "port": db1.get("port")})
+    s, r = fresh.put("/api/db-instances/%d" % cid, {"name": orig_name, "description": db1.get("description") or ""})
+    rec.check("PUT 仅改回同名/同描述（不改目标、不带 password）仍 200（不误伤正常编辑）", s == 200, {"status": s})
+
+    s, r = fresh.put("/api/db-instances/%d" % cid, {"host": "127.0.0.1?logDir=/tmp/x", "password": "x"})
+    rec.check("PUT DB 实例：host 含 ?logDir 元字符（即使带本次口令）→ 400 INVALID_HOST",
+              s == 400 and isinstance(r, dict) and r.get("code") == "INVALID_HOST", {"status": s, "code": (r or {}).get("code") if isinstance(r, dict) else r})
+
+    s, r = fresh.post("/api/db-instances/test-connection", {"host": "127.0.0.1?logDir=/tmp/x", "port": 5238, "username": "x", "password": "x"})
+    rec.check("直连测试：host 含 ?logDir 元字符（显式口令）→ 400 INVALID_HOST（不发起连接）",
+              s == 400 and isinstance(r, dict) and r.get("code") == "INVALID_HOST", {"status": s, "code": (r or {}).get("code") if isinstance(r, dict) else r})
+    s, r = fresh.post("/api/probes", {"agentId": fid["agent_id"], "host": "127.0.0.1?logDir=/tmp/x", "port": 5238,
+                                      "username": "x", "password": "x", "waitMs": 1000, "timeoutMs": 1000})
+    rec.check("ad-hoc 代理测试：host 含元字符 → 400 INVALID_HOST",
+              s == 400 and isinstance(r, dict) and r.get("code") == "INVALID_HOST", {"status": s, "code": (r or {}).get("code") if isinstance(r, dict) else r})
+
+    s, r = fresh.post("/api/db-instances/test-connection", {"host": orig_host, "port": orig_port, "username": "x",
+                                                           "password": "wrong-password-not-used", "connectParams": "logindencrypt=1"})
+    rec.check("connectParams 拼写统一为 loginEncrypt：旧拼写 logindencrypt 被拒 400 INVALID_CONNECT_PARAMS",
+              s == 400 and isinstance(r, dict) and r.get("code") == "INVALID_CONNECT_PARAMS", {"status": s, "code": (r or {}).get("code") if isinstance(r, dict) else r})
+    s, r = fresh.post("/api/db-instances/test-connection", {"host": orig_host, "port": orig_port, "username": "x",
+                                                           "password": "wrong-password-not-used", "connectParams": "connectTimeout=0"})
+    rec.check("connectParams 范围：connectTimeout=0 被拒 400 INVALID_CONNECT_PARAMS",
+              s == 400 and isinstance(r, dict) and r.get("code") == "INVALID_CONNECT_PARAMS", {"status": s, "code": (r or {}).get("code") if isinstance(r, dict) else r})
+    s, r = fresh.post("/api/db-instances/test-connection", {"host": orig_host, "port": orig_port, "username": "x",
+                                                           "password": "wrong-password-not-used", "connectParams": "loginEncrypt=1&connectTimeout=3000&socketTimeout=3000"})
+    rec.check("connectParams：loginEncrypt=1&connectTimeout=3000&socketTimeout=3000 通过白名单校验（不再 400 INVALID_CONNECT_PARAMS）",
+              s == 200 and isinstance(r, dict) and r.get("success") is False and (r.get("code") != "INVALID_CONNECT_PARAMS"),
+              {"status": s, "success": (r or {}).get("success") if isinstance(r, dict) else r, "message": str((r or {}).get("message"))[:120] if isinstance(r, dict) else ""})
+
+    s, r = fresh.put("/api/hosts/%d/network" % fid["host_id"], {"innerIp": "10.255.255.1"})
+    rec.check("主机配置网络：改 innerIp 而该主机下仍有 DB 实例 → 409 HOST_IN_USE_BY_DB（不再静默改 DB 连接目标）",
+              s == 409 and isinstance(r, dict) and r.get("code") == "HOST_IN_USE_BY_DB", {"status": s, "code": (r or {}).get("code") if isinstance(r, dict) else r})
+    s, h_after = fresh.get("/api/hosts/%d" % fid["host_id"])
+    s, db_after = fresh.get("/api/db-instances/%d" % cid)
+    rec.check("被拒后 HOST.innerIp 与 DB 实例 host 均未改变",
+              h_after.get("innerIp") == orig_host and db_after.get("host") == orig_host,
+              {"hostInnerIp": h_after.get("innerIp"), "dbHost": db_after.get("host")})
 
     # ---- 3. 响应敏感字段扫描 ----
     def walk_keys(obj, out_keys):

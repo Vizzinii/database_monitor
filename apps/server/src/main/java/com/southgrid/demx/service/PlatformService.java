@@ -1,6 +1,7 @@
 package com.southgrid.demx.service;
 
 import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.HostValidator;
 import com.southgrid.demx.common.IpValidator;
 import com.southgrid.demx.common.JdbcParams;
 import com.southgrid.demx.common.TimeService;
@@ -268,10 +269,25 @@ public class PlatformService {
         boolean changed = !Objects.equals(host.innerIp(), inner) || !Objects.equals(host.outerIp(), outer)
             || !Objects.equals(host.ipList(), ipListCsv);
         if (changed) {
+            // W0-B 返工（2026-12-18 复审）：不能再“顺手”把该主机下所有 DB_INSTANCE.HOST 改写为新 inner IP ——
+            // 那会在不重新输入数据库口令的情况下，把已存凭据发往另一个地址。
+            // 如果仍有实例指向其他地址，要求先逐个编辑数据库实例（并重新输入口令）后再改主机网络。
+            if (!Objects.equals(host.innerIp(), inner)) {
+                List<String> bound = new ArrayList<>();
+                for (DbInstance d : configs.listDbsByHost(id)) {
+                    if (!Objects.equals(d.host(), inner)) {
+                        bound.add(d.name());
+                    }
+                }
+                if (!bound.isEmpty()) {
+                    throw ApiException.conflict("HOST_IN_USE_BY_DB",
+                        "主机下仍有数据库监控实例指向原地址 " + host.innerIp() + "（" + String.join(", ", bound)
+                            + "）；修改内网 IP 会改变已保存凭据的连接目标，请先在“监控 → 数据库”逐个修改这些实例的地址并重新输入口令");
+                }
+            }
             LocalDateTime now = times.now();
             tx.executeWithoutResult(status -> {
                 agents.updateHostNetwork(id, inner, outer, ipListCsv, now);
-                agents.updateHostsForDbInstances(id, inner, now);
                 configs.bumpConfigVersion(now);
             });
         }
@@ -331,12 +347,10 @@ public class PlatformService {
         if (req.password() == null || req.password().isEmpty()) {
             throw ApiException.badRequest("password 必填（只写不读）");
         }
-        String hostAddr = req.host() == null || req.host().isBlank() ? host.innerIp() : req.host().trim();
-        if (hostAddr.length() > 128 || hostAddr.chars().anyMatch(Character::isWhitespace)) {
-            throw ApiException.badRequest("host 非法");
-        }
-        Map<String, Integer> frequencies = mergeFrequencies(req.frequencies());
+        String hostAddr = HostValidator.require(
+            req.host() == null || req.host().isBlank() ? host.innerIp() : req.host(), "host");
         String connectParams = JdbcParams.normalize(req.connectParams());
+        Map<String, Integer> frequencies = mergeFrequencies(req.frequencies());
         LocalDateTime now = times.now();
         long id = tx.execute(status -> {
             long dbId = agents.nextId();
@@ -387,6 +401,20 @@ public class PlatformService {
         int port = req.port() == null ? db.port() : requirePort(req.port());
         String username = req.username() == null ? null : req.username().trim();
         Credential cred = configs.findCredential(id);
+        String hostAddr = req.host() == null ? (hostId == db.hostId() ? db.host() : host.innerIp()) : req.host();
+        hostAddr = HostValidator.require(hostAddr, "host");
+        String nextConnectParams = req.connectParams() == null ? db.connectParams()
+            : JdbcParams.normalize(req.connectParams());
+        boolean passwordProvided = req.password() != null && !req.password().isEmpty();
+        boolean targetChanged = hostId != db.hostId() || !Objects.equals(hostAddr, db.host()) || port != db.port()
+            || (username != null && !username.isEmpty() && (cred == null || !username.equals(cred.username())))
+            || (cred != null && !JdbcParams.equivalent(nextConnectParams, db.connectParams()));
+        if (cred != null && !passwordProvided && targetChanged) {
+            // 2026-12-18 复审：PUT 修改 host/port/username/connectParams/hostId 等同于换连接目标；
+            // 不重新输入口令就保留旧密文，会让下一直连测试/Agent 采集把旧口令发往新目标。
+            throw ApiException.badRequest("STORED_CREDENTIAL_BOUND",
+                "修改数据库连接目标（主机/端口/用户名/连接参数）时必须同时重新输入 password；不允许在沿用已保存凭据的情况下改目标");
+        }
         boolean credChanged = false;
         String newUsername = cred == null ? username : cred.username();
         String newPasswordEnc = cred == null ? null : cred.passwordEnc();
@@ -394,20 +422,14 @@ public class PlatformService {
             newUsername = username;
             credChanged = true;
         }
-        if (req.password() != null && !req.password().isEmpty()) {
+        if (passwordProvided) {
             newPasswordEnc = crypto.encryptMaster(req.password());
             credChanged = true;
         }
         if (cred == null && (newUsername == null || newPasswordEnc == null)) {
             throw ApiException.badRequest("username/password 必填");
         }
-        String hostAddr = req.host() == null ? (hostId == db.hostId() ? db.host() : host.innerIp()) : req.host().trim();
-        if (hostAddr.isEmpty() || hostAddr.chars().anyMatch(Character::isWhitespace)) {
-            throw ApiException.badRequest("host 非法");
-        }
         Map<String, Integer> frequencies = req.frequencies() == null ? null : mergeFrequencies(req.frequencies());
-        String nextConnectParams = req.connectParams() == null ? db.connectParams()
-            : JdbcParams.normalize(req.connectParams());
         DbInstance updated = new DbInstance(id, hostId, name, blankToDefault(req.dbType(), db.dbType()), hostAddr, port,
             req.instanceName() == null ? db.instanceName() : blankToDefault(req.instanceName(), name),
             req.serviceName() == null ? db.serviceName() : trimOrNull(req.serviceName()),

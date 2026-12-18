@@ -12,6 +12,8 @@ import com.southgrid.demx.config.DemxProperties;
 import com.southgrid.demx.service.AuthService;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -78,8 +80,20 @@ class AuthFilterTest {
             assertNotNull(lastChain.getRequest(), uri);
         }
         // 静态页面与 /agent/** 不走管理端会话
-        assertNotNull(call("GET", "/hosts", null).getStatus());
-        assertNotNull(call("POST", "/agent/heartbeat", null).getStatus());
+        call("GET", "/hosts", null);
+        assertNotNull(lastChain.getRequest(), "/hosts 是 SPA 静态路由，应放行到后续处理器");
+        call("POST", "/agent/heartbeat", null);
+        assertNotNull(lastChain.getRequest(), "/agent/** 由控制器做 Agent 密钥鉴权，认证过滤器不拦截");
+    }
+
+    @Test
+    void requestLogFilterRunsBeforeAuthFilter() {
+        Integer logOrder = AnnotationUtils.findAnnotation(RequestLogFilter.class, org.springframework.core.annotation.Order.class) != null
+            ? AnnotationUtils.findAnnotation(RequestLogFilter.class, org.springframework.core.annotation.Order.class).value() : null;
+        Integer authOrder = AnnotationUtils.findAnnotation(AuthFilter.class, org.springframework.core.annotation.Order.class).value();
+        assertNotNull(logOrder, "RequestLogFilter 必须有 @Order 才能排在 AuthFilter 前记录被拒请求");
+        assertTrue(logOrder < authOrder, "访问日志应在认证拒绝之前进入，才能记录 400/401 请求");
+        assertEquals(Ordered.HIGHEST_PRECEDENCE, logOrder.intValue());
     }
 
     @Test

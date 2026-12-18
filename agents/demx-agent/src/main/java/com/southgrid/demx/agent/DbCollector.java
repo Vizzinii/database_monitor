@@ -25,6 +25,9 @@ public class DbCollector {
     public record DbTarget(long dbInstanceId, String host, int port, String username, String password,
                            String instanceName, String connectParams, Map<String, Integer> frequencies) {
         public String jdbcUrl() {
+            if (!validHost(host)) {
+                throw new IllegalArgumentException("invalid database host");
+            }
             String params = connectParams == null ? "" : connectParams.trim();
             if (!params.isEmpty() && !params.startsWith("?")) {
                 params = "?" + params;
@@ -383,6 +386,9 @@ public class DbCollector {
 
     public static Connection openTestConnection(String host, int port, String username, String password,
                                                 String connectParams) throws SQLException {
+        if (!validHost(host)) {
+            throw new SQLException("invalid database host");
+        }
         try {
             Class.forName("dm.jdbc.driver.DmDriver");
         } catch (ClassNotFoundException e) {
@@ -393,5 +399,31 @@ public class DbCollector {
             params = "?" + params;
         }
         return DriverManager.getConnection("jdbc:dm://" + host + ":" + port + params, username, password);
+    }
+
+    /**
+     * 2026-12-18 复审：Agent 侧再做一次 host 校验（IPv4 或 RFC-1123 主机名），
+     * 防止平台侧漏校验的旧数据把 URL 元字符（? & / : ; 等）带进 JDBC URL。
+     */
+    static boolean validHost(String host) {
+        if (host == null) {
+            return false;
+        }
+        String v = host.trim();
+        if (v.isEmpty() || v.length() > 253 || !v.equals(host) || v.endsWith(".") || v.startsWith(".")) {
+            return false;
+        }
+        for (int i = 0; i < v.length(); i++) {
+            char c = v.charAt(i);
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-')) {
+                return false;
+            }
+        }
+        for (String label : v.split("\\.", -1)) {
+            if (label.isEmpty() || label.length() > 63 || label.startsWith("-") || label.endsWith("-")) {
+                return false;
+            }
+        }
+        return true;
     }
 }

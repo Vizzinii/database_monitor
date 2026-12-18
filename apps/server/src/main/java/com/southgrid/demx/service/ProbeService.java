@@ -1,6 +1,7 @@
 package com.southgrid.demx.service;
 
 import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.HostValidator;
 import com.southgrid.demx.common.JdbcParams;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.config.CryptoService;
@@ -110,6 +111,7 @@ public class ProbeService {
             connectParams = JdbcParams.normalize(req.connectParams());
         }
 
+        host = HostValidator.require(host, "host");
         LocalDateTime now = times.now();
         AgentNode node = agents.findAgentByAgentId(agentId);
         String probeId = UUID.randomUUID().toString();

@@ -139,3 +139,9 @@ python tests/m3_security_scan.py      # 17：API 安全/凭据/交叉鉴权/本�
 - 变更摘要：`AuthFilter` 默认拒绝+拒绝编码/非规范路径（新增 `AuthFilterTest`）；`DirectDbTester` 禁止用已存凭据改 host/port/username/connectParams + `JdbcParams` 白名单（`DirectDbTesterTest`/`JdbcParamsTest`）；`service_key` AES-GCM 密文落库（`SystemConfigServiceTest`）；V003 `DB_INSTANCE.LAST_REPORT_AT` 与 API `lastReportAt/reportAgeSec`；Agent `install.sh` 原地安装修复+随包 DM JDBC 许可 `THIRD_PARTY_NOTICES.txt` + `scripts/build_agent_package.sh`；SBOM 重写（38 个 lib）；测试脚本与文档/证据更正。
 - 返工后证据：`evidence/M3/` 全部重跑生成（6 套件 138/138、JUnit 39/39、18082 新隔离安装 23.6s）；初版证据归档到 `evidence/M3_prototype_20261218/`（作废）。
 - 新发布物：server jar sha `b92975ce25fb23fe9680d82f7846c8efcee8635af618d22f08bda0c9b1569afb`；Agent 离线包 sha `b4f8e50536411a2c6630de9b07e8182726075ce1573d79a19ed8b2bcfe0a68de`。
+
+## 第二轮复审（2026-12-18 下午，权威）
+
+- 复审发现第一轮仍有缺口，已修复并重跑，见 [W0B_复审第二轮收口_20261218.md](../W0B_复审第二轮收口_20261218.md)。
+- 追加修复：PUT /api/db-instances/{id} 改 host/port/username/connectParams 不带新口令 → 400 STORED_CREDENTIAL_BOUND；修改主机 innerIp 而仍有 DB 实例指向旧地址 → 409 HOST_IN_USE_BY_DB（不再静默改 DB 目标）；新增 HostValidator（IPv4/RFC-1123 主机名，拒绝 `? & / : ;` 等）用于直连/探针/创建/更新，Agent DbCollector 再次校验；JdbcParams 修 loginEncrypt 拼写并校验 timeout 范围与枚举值；service_key 密文升级为带用途 AAD 的 `enc:v2:`（启动时 v1/明文自动重封，迁移失败拒绝启动）；RequestLogFilter 加 @Order 先于认证过滤器（被拒请求也进访问日志）；DatabaseDetailPage 改用 lastReportAt；install.sh 校验 enroll-key/server-url 字符集并 0600 临时文件原子写；server.env.example 注释 DEMX_HOME、status.sh 读 server.env；安装说明补 V003/v2 与安全回归；m3_common.Api GET 对隧道瞬断重试；m3_liveness 异常退出可靠拉起 Agent。
+- 第二轮结果：server `128405acd6e6da4d8e83cdaa854e4ccf9c56ab9d455076d86880f1bfcdd83540`（251 entries、38 lib）、Agent jar `d52b3605…`、离线包 `e657b93f…`；6 套件 **149/149**（main_flow 27、protocol 13、failure_recovery 34、liveness 20、ui_walk 20、security 35）、JUnit **48/48**（server 41 + Agent 7）；证据 `evidence/M3/`（新增 junit_r2_server_agent.txt、r2_runtime_probe.txt 等）。

@@ -1,6 +1,7 @@
 package com.southgrid.demx.service;
 
 import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.HostValidator;
 import com.southgrid.demx.common.JdbcParams;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.config.CryptoService;
@@ -70,26 +71,25 @@ public class DirectDbTester {
         int port = req.port() == null ? (stored == null ? 0 : stored.port()) : req.port();
         String username = req.username() == null || req.username().isBlank()
             ? (cred == null ? null : cred.username()) : req.username().trim();
-        String password;
-        if (explicitPassword) {
-            password = req.password();
-        } else if (cred != null) {
-            password = crypto.decryptMaster(cred.passwordEnc());
-        } else {
-            password = null;
-        }
         String rawConnectParams = req.connectParams() != null ? req.connectParams()
             : (stored == null ? null : stored.connectParams());
-        // 白名单校验必须在任何连接/解密之前完成；拒绝文件路径、日志、加解密库等危险驱动参数。
+        // 2026-12-18 复审：所有目标校验（host 元字符、port、白名单参数）都必须在解密已存口令之前完成。
+        host = HostValidator.require(host, "host");
         String connectParams = JdbcParams.normalize(rawConnectParams);
-        if (host == null || host.isEmpty() || host.chars().anyMatch(Character::isWhitespace)) {
-            throw ApiException.badRequest("host 必填");
-        }
         if (port < 1 || port > 65535) {
             throw ApiException.badRequest("port 必须在 1-65535 之间");
         }
-        if (username == null || username.isEmpty() || password == null || password.isEmpty()) {
+        if (username == null || username.isEmpty() || (!explicitPassword && cred == null)) {
             throw ApiException.badRequest("username/password 必填（编辑已有实例时 password 留空表示使用已保存凭据）");
+        }
+        String password;
+        if (explicitPassword) {
+            password = req.password();
+        } else {
+            password = crypto.decryptMaster(cred.passwordEnc());
+        }
+        if (password == null || password.isEmpty()) {
+            throw ApiException.badRequest("username/password 必填");
         }
         String url = jdbcUrl(host, port, connectParams);
         long start = System.nanoTime();
@@ -129,13 +129,15 @@ public class DirectDbTester {
 
     /** 真实服务器版本（V$INSTANCE.SVR_VERSION）；查询失败时回退到 JDBC 元数据（元数据在 DM 驱动里是驱动版本号）。 */
     private static String serverVersion(Connection conn) {
-        try (java.sql.Statement st = conn.createStatement();
-             java.sql.ResultSet rs = st.executeQuery("SELECT SVR_VERSION FROM V$INSTANCE")) {
+        try (java.sql.Statement st = conn.createStatement()) {
+            st.setQueryTimeout(5);
+            try (java.sql.ResultSet rs = st.executeQuery("SELECT SVR_VERSION FROM V$INSTANCE")) {
             if (rs.next()) {
                 String v = rs.getString(1);
                 if (v != null && !v.isBlank()) {
                     return v.trim();
                 }
+            }
             }
         } catch (SQLException ignored) {
             // 账号无 V$INSTANCE 权限时仍算连接成功，仅消息回退

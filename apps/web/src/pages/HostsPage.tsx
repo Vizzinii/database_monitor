@@ -155,7 +155,7 @@ function MetricCell({ text, bar, sub, tone }: { text: string; bar: number | null
   );
 }
 
-/** 主机网络配置弹窗（GET 当前值 → PUT /api/hosts/{id}/network；改 innerIp 会同步 DB_INSTANCE.host 并 configVersion+1）。 */
+/** 主机网络配置弹窗（GET 当前值 → PUT /api/hosts/{id}/network；configVersion+1）。内网 IP 变更若影响已有数据库实例的连接目标会被后端 409 拒绝，需先逐个编辑实例并重输口令。 */
 function NetworkDialog({ host, onClose, onSaved }: { host: Host; onClose: () => void; onSaved: () => Promise<void> }) {
   const toast = useToast();
   const [innerIp, setInnerIp] = useState(host.innerIp || '');

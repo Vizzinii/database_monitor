@@ -76,4 +76,26 @@ class DirectDbTesterTest {
             () -> DirectDbTester.jdbcUrl("127.0.0.1", 5237, "logDir=/tmp/leak"));
         assertEquals("INVALID_CONNECT_PARAMS", e.code());
     }
+
+    @Test
+    void hostMetacharactersAreRejectedBeforeAnyConnection() {
+        // 即使客户端显式带口令（不使用已存凭据），host 中的 ?logDir=... 也不得进入 JDBC URL
+        DirectTestRequest injected = new DirectTestRequest(null, "127.0.0.1?logDir=/tmp/x", 5238, "u", "p", null, null);
+        ApiException e = assertThrows(ApiException.class, () -> tester.test(injected));
+        assertEquals("INVALID_HOST", e.code());
+        DirectTestRequest colon = new DirectTestRequest(null, "127.0.0.1:5199/logDir=/tmp/x", 5238, "u", "p", null, null);
+        assertEquals("INVALID_HOST", assertThrows(ApiException.class, () -> tester.test(colon)).code());
+    }
+
+    @Test
+    void invalidConnectParamsRejectedBeforeDecryptOfStoredCredential() {
+        // 已存凭据 + 非白名单 connectParams：必须在解密口令之前拒绝（verify crypto 从不被调用）
+        DirectTestRequest req = new DirectTestRequest(1L, null, null, null, null, "logDir=/tmp/x", null);
+        ApiException e = assertThrows(ApiException.class, () -> tester.test(req));
+        assertEquals("STORED_CREDENTIAL_BOUND", e.code());
+        verify(crypto, never()).decryptMaster(anyString());
+        // 显式口令 + 非白名单参数：INVALID_CONNECT_PARAMS，且不尝试连接
+        DirectTestRequest req2 = new DirectTestRequest(null, "127.0.0.1", 5238, "u", "p", "logDir=/tmp/x", null);
+        assertEquals("INVALID_CONNECT_PARAMS", assertThrows(ApiException.class, () -> tester.test(req2)).code());
+    }
 }

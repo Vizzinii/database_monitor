@@ -272,9 +272,13 @@ if __name__ == "__main__":
     except Exception:
         import traceback
         traceback.print_exc()
-        try:
-            ssh("nohup %s/bin/start.sh >/dev/null 2>&1 || true\n" % AG)
-        except Exception:
-            pass
+        # 2026-12-18 复审：异常退出时必须可靠地把停掉的 fresh Agent 拉起来（ssh/隧道可能瞬断，重试几次）。
+        for _ in range(5):
+            try:
+                ssh("set -eu\nif pgrep -f 'm3-fresh/agent/demx-agent.jar' >/dev/null; then echo already_running; else %s/bin/start.sh; fi\n" % AG,
+                    timeout=60)
+                break
+            except Exception:
+                time.sleep(4)
         rec.save()
         sys.exit(3)

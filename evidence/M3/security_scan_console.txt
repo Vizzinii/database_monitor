@@ -7,20 +7,31 @@ PASS 错误口令登录 → 401 BAD_CREDENTIALS :: {'status': 401}
 PASS 不存在的账号（非 admin）→ 401 :: {'status': 401}
 PASS 未登录 PUT 写操作 → 401（不能改配置） :: {'status': 401}
 PASS 伪造 DEMX_SESSION Cookie → 401 :: {'status': 401}
-PASS GET /api/system-config：service_key configValue/defaultValue 均为 ******、masked=true :: {'configKey': 'service_key', 'configValue': '******', 'masked': True, 'defaultValue': '******', 'description': '远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）', 'group': '8.其他功能', 'editable': True, 'updatedAt': '2026-12-18T14:54:51.810875+08:00'}
-PASS PUT service_key：200，响应 {configKey,masked:true,saved:true,updatedAt}，不含 configValue/新值 :: {'configKey': 'service_key', 'masked': True, 'saved': True, 'updatedAt': '2026-12-18T15:01:43.224509228+08:00'}
+PASS GET /api/system-config：service_key configValue/defaultValue 均为 ******、masked=true :: {'configKey': 'service_key', 'configValue': '******', 'masked': True, 'defaultValue': '******', 'description': '远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）', 'group': '8.其他功能', 'editable': True, 'updatedAt': '2026-12-18T16:26:42.961585+08:00'}
+PASS PUT service_key：200，响应 {configKey,masked:true,saved:true,updatedAt}，不含 configValue/新值 :: {'configKey': 'service_key', 'masked': True, 'saved': True, 'updatedAt': '2026-12-18T16:56:35.943318642+08:00'}
 PASS PUT 后 GET：service_key 仍为 ******，响应不含新值 :: ******
-PASS SQL：service_key MASKED=1 且库内为 enc:v1: 密文（长度≠明文长度 32，只查长度/前缀不查值） :: ["行号       'MASKED='||MASKED||'LEN='||LENGTH(CONFIG_VALUE)||'ENC='||CASEWHENCONFIG_VALUELIKE'enc:v1:%'THEN1ELSE0END", '1          MASKED=1 LEN=87 ENC=1']
-PASS 旋转后查 fresh 平台 server.log/server.out：新 service_key 值命中 0 :: ['/home/demxdev/m3-fresh/opt/logs/server.log:0', '/home/demxdev/m3-fresh/opt/logs/server.out:0']
+PASS SQL：service_key MASKED=1 且库内为 enc:v2:（AAD 绑定）密文（长度≠明文长度 32，只查长度/前缀不查值） :: ["行号       'MASKED='||MASKED||'LEN='||LENGTH(CONFIG_VALUE)||'ENC='||CASEWHENCONFIG_VALUELIKE'enc:v2:%'THEN1ELSE0END", '1          MASKED=1 LEN=87 ENC=1']
+PASS 旋转后 fresh 平台 server.log/server.out（取回本地内存扫描，远端命令不含密钥）：新 service_key 值命中 0 且日志非空 :: {'logBytesScanned': 836277, 'hits': 0}
 PASS 直连测试：用已保存凭据时修改 host/port/username/connectParams 均 400 STORED_CREDENTIAL_BOUND（4/4） :: {'changed_host': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_port': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_username': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_connectParams': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}}
 PASS 直连测试：connectParams 非白名单（logDir）→ 400 INVALID_CONNECT_PARAMS（不发起连接） :: {'status': 400, 'code': 'INVALID_CONNECT_PARAMS'}
 PASS 直连测试：同目标同参数复用已保存凭据仍连接成功（不破坏原功能） :: {'status': 200, 'success': True}
+PASS PUT /api/db-instances/{id}：不带新 password 修改 host/port/username/connectParams 均 400 STORED_CREDENTIAL_BOUND（4/4） :: {'changed_port': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_host': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_username': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}, 'changed_connectParams': {'status': 400, 'code': 'STORED_CREDENTIAL_BOUND'}}
+PASS PUT 被拒后 DB_INSTANCE 连接目标未被改写（host/port 不变） :: {'host': '192.168.17.129', 'port': 5238}
+PASS PUT 仅改回同名/同描述（不改目标、不带 password）仍 200（不误伤正常编辑） :: {'status': 200}
+PASS PUT DB 实例：host 含 ?logDir 元字符（即使带本次口令）→ 400 INVALID_HOST :: {'status': 400, 'code': 'INVALID_HOST'}
+PASS 直连测试：host 含 ?logDir 元字符（显式口令）→ 400 INVALID_HOST（不发起连接） :: {'status': 400, 'code': 'INVALID_HOST'}
+PASS ad-hoc 代理测试：host 含元字符 → 400 INVALID_HOST :: {'status': 400, 'code': 'INVALID_HOST'}
+PASS connectParams 拼写统一为 loginEncrypt：旧拼写 logindencrypt 被拒 400 INVALID_CONNECT_PARAMS :: {'status': 400, 'code': 'INVALID_CONNECT_PARAMS'}
+PASS connectParams 范围：connectTimeout=0 被拒 400 INVALID_CONNECT_PARAMS :: {'status': 400, 'code': 'INVALID_CONNECT_PARAMS'}
+PASS connectParams：loginEncrypt=1&connectTimeout=3000&socketTimeout=3000 通过白名单校验（不再 400 INVALID_CONNECT_PARAMS） :: {'status': 200, 'success': False, 'message': '连接失败：用户名或密码错误'}
+PASS 主机配置网络：改 innerIp 而该主机下仍有 DB 实例 → 409 HOST_IN_USE_BY_DB（不再静默改 DB 连接目标） :: {'status': 409, 'code': 'HOST_IN_USE_BY_DB'}
+PASS 被拒后 HOST.innerIp 与 DB 实例 host 均未改变 :: {'hostInnerIp': '192.168.17.129', 'dbHost': '192.168.17.129'}
 PASS 7 个 API 响应字段级扫描：无明文 password/passwordEnc/passwordCipher/agentKeyEnc/agentKeyHash/masterKey/enrollKey :: {'sensitiveKeys': [], 'keysScanned': 119}
 PASS Agent 列表只返回 agentKeyMasked（形如 xxxx****xxxx） :: dd4c****d0f9
 PASS 数据库实例只返回 username/hasPassword=true，无 password 字段
 PASS 交叉鉴权：fresh 自己的 agentId+key → 18081 200；同一身份到 main(18080) → 401 :: {'fresh_own_key_on_fresh': 200, 'fresh_key_on_main': 401, 'main_id_main_key_on_fresh': 401, 'main_own_key_on_main': 200}
 PASS 交叉鉴权：main 的 agentId+key → main 200；到 fresh(18081) → 401（实例间密钥互不通用） :: {'fresh_own_key_on_fresh': 200, 'fresh_key_on_main': 401, 'main_id_main_key_on_fresh': 401, 'main_own_key_on_main': 200}
 PASS 两个实例的 Agent key 前缀不同（masks_differ=True 已断言，不再只打印） :: {'masks_differ': 'True'}
-PASS 本地仓库/证据/文档扫描（4 个真实口令模式 × 338 个文件）：命中 0 :: {'hits': 'NONE', 'filesScanned': 338}
+PASS 本地仓库/证据/文档扫描（4 个真实口令模式 × 342 个文件）：命中 0 :: {'hits': 'NONE', 'filesScanned': 342}
 PASS 同步盘工作区无 SSH 私钥文件、无旧 ntfy 主题字面量（排除 .git/node_modules/target/dist/git-backup） :: {'privateKeyHits': [], 'topicLiteralHits': []}
-TOTAL 24/24
+TOTAL 35/35

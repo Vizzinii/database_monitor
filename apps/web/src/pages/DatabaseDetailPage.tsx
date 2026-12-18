@@ -124,7 +124,7 @@ export default function DatabaseDetailPage() {
               <div><dt>连接参数</dt><dd>{db.connectParams || '—'}</dd></div>
               <div><dt>服务名</dt><dd>{db.serviceName || '—'}</dd></div>
               <div><dt>最近成功采集</dt><dd>{live ? fmtTime(db.lastSuccessAt) : '—'}</dd></div>
-              <div><dt>最近上报（失联计时）</dt><dd>{db.updatedAt ? fmtTime(db.updatedAt) : '—'}</dd></div>
+              <div><dt>最近上报（失联计时）</dt><dd>{db.lastReportAt ? fmtTime(db.lastReportAt) : '—'}</dd></div>
               <div><dt>描述</dt><dd>{db.description || '—'}</dd></div>
             </dl>
             {data?.host && (

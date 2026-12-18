@@ -8,6 +8,7 @@
 不打印/不写入任何口令或密钥；SSH 只传脚本与读取输出。
 """
 import base64
+import http.client
 import http.cookiejar
 import json
 import os
@@ -48,6 +49,19 @@ class Api:
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.cj))
 
     def req(self, path, method="GET", body=None, timeout=40, headers=None):
+        """发 HTTP 请求。2026-12-18 复审：测试经 Pinggy 免费隧道，隧道约每小时轮换会让本地转发端口短暂断开
+        （ConnectionReset/RemoteDisconnected/timeout）。GET 遇到这类传输层错误时做短重试（约 40s 窗口），
+        不把隧道抖动误判为被测系统失败；HTTP 4xx/5xx 响应不重试。写请求（POST/PUT）不自动重试，保持原语义。"""
+        attempts = 8 if method == "GET" else 1
+        for attempt in range(attempts):
+            try:
+                return self._req_once(path, method, body, timeout, headers)
+            except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException, OSError) as e:
+                if attempt == attempts - 1:
+                    raise
+                time.sleep(3 + attempt)
+
+    def _req_once(self, path, method="GET", body=None, timeout=40, headers=None):
         data = None
         h = dict(headers or {})
         if body is not None:

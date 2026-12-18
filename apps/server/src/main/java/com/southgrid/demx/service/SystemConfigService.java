@@ -24,14 +24,16 @@ import org.springframework.stereotype.Service;
  * 真实值（masked=1）只写入、不读出：任何接口都只返回 "******"。
  *
  * <p>W0-B 返工（2026-12-18）：service_key 不再明文落库。写库前用服务端主密钥
- * AES-256-GCM 加密并以 {@code enc:v1:} 前缀标识；启动时把历史明文行迁移为密文（不打印值）。
+ * AES-256-GCM + 用途 AAD 加密并以 {@code enc:v2:} 前缀标识；启动时把历史明文行与
+ * 无 AAD 的 {@code enc:v1:} 行迁移为 v2 密文（不打印值）；迁移失败则拒绝继续启动（不静默吞错）。
  * 本类不提供解密后的 HTTP 读取路径（W1 RPC 使用时由服务端内部解密）。
  */
 @Service
 public class SystemConfigService implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(SystemConfigService.class);
     public static final String MASK = "******";
-    public static final String ENC_PREFIX = "enc:v1:";
+    public static final String ENC_PREFIX = "enc:v2:";
+    private static final String ENC_PREFIX_V1 = "enc:v1:";
     private static final Map<String, String> DEFAULTS = new LinkedHashMap<>();
     private static final Map<String, int[]> NUMERIC_BOUNDS = new LinkedHashMap<>();
     private static final Map<String, String> GROUP = new LinkedHashMap<>();
@@ -68,26 +70,45 @@ public class SystemConfigService implements ApplicationRunner {
         this.crypto = crypto;
     }
 
-    /** 启动时确保 service_key 有真实随机值（默认配置/迁移占位时生成），不记录值到日志。 */
+    /**
+     * 启动时确保 service_key 有真实随机值（默认配置/迁移占位时生成），不记录值到日志。
+     * 2026-12-18 复审：迁移/加密失败绝不静默吞掉——抛错让应用启动失败，避免带着明文 key 继续运行。
+     */
     @Override
     public void run(ApplicationArguments args) {
         try {
-            LocalDateTime now = times.now();
-            String current = configs.systemConfig("service_key");
-            if (current == null) {
-                configs.insertSystemConfig("service_key", seal(randomSecret()), true,
-                    "远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）", now);
-                log.info("System config service_key initialized (masked, value not logged)");
-            } else if (current.startsWith("__PENDING") || current.isBlank() || MASK.equals(current)) {
-                configs.updateSystemConfig("service_key", seal(randomSecret()), now);
-                log.info("System config service_key generated (masked, value not logged)");
-            } else if (!current.startsWith(ENC_PREFIX)) {
-                // 历史版本明文落库：启动时原地迁移为密文（值不变），不打印明文。
-                configs.updateSystemConfig("service_key", seal(current), now);
-                log.info("System config service_key migrated to encrypted-at-rest (value not logged)");
-            }
+            ensureSealed();
         } catch (RuntimeException e) {
             log.error("service_key bootstrap failed: {}", e.getMessage());
+            throw new IllegalStateException("service_key 加密/迁移失败，拒绝以明文状态继续启动: " + e.getMessage(), e);
+        }
+    }
+
+    private void ensureSealed() {
+        LocalDateTime now = times.now();
+        String current = configs.systemConfig("service_key");
+        if (current == null) {
+            configs.insertSystemConfig("service_key", seal(randomSecret()), true,
+                "远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）", now);
+            log.info("System config service_key initialized (masked, value not logged)");
+        } else if (current.startsWith("__PENDING") || current.isBlank() || MASK.equals(current)) {
+            configs.updateSystemConfig("service_key", seal(randomSecret()), now);
+            log.info("System config service_key generated (masked, value not logged)");
+        } else if (current.startsWith(ENC_PREFIX)) {
+            // 已是带 AAD 的 v2 密文：启动时做一次可解密自检（失败则抛错，不吞）
+            String plain = crypto.decryptSystemConfig(current.substring(ENC_PREFIX.length()));
+            if (plain == null || plain.isBlank()) {
+                throw new IllegalStateException("service_key 密文解密结果为空");
+            }
+        } else if (current.startsWith(ENC_PREFIX_V1)) {
+            // 2026-12-18 首版返工的 v1 密文（无 AAD，主密钥直接 GCM）：解密后用带 AAD 的 v2 重封
+            String plain = crypto.decryptMaster(current.substring(ENC_PREFIX_V1.length()));
+            configs.updateSystemConfig("service_key", seal(plain), now);
+            log.info("System config service_key re-sealed to AAD-bound ciphertext (value not logged)");
+        } else {
+            // 历史版本明文落库：启动时原地迁移为密文（值不变），不打印明文。
+            configs.updateSystemConfig("service_key", seal(current), now);
+            log.info("System config service_key migrated to encrypted-at-rest (value not logged)");
         }
     }
 
@@ -97,9 +118,9 @@ public class SystemConfigService implements ApplicationRunner {
         return HexFormat.of().formatHex(raw);
     }
 
-    /** AES-256-GCM（主密钥）封装，带格式版本前缀；解密仅限服务端内部（本版本无调用方）。 */
+    /** AES-256-GCM（主密钥 + 用途 AAD）封装，带格式版本前缀；解密仅限服务端内部（本版本无调用方）。 */
     private String seal(String plaintext) {
-        return ENC_PREFIX + crypto.encryptMaster(plaintext);
+        return ENC_PREFIX + crypto.encryptSystemConfig(plaintext);
     }
 
     public static boolean isSealed(String stored) {

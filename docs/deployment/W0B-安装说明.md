@@ -7,7 +7,7 @@
 
 | 组件 | 说明 | 前置 |
 |---|---|---|
-| 平台 `southgrid-dem-server.jar` | Spring Boot 3 可执行 jar（内嵌前端静态包与 V001/V002 迁移脚本） | Java 17（Temurin 17.0.21.1 已测）；仅监听 `127.0.0.1:18080`（可改） |
+| 平台 `southgrid-dem-server.jar` | Spring Boot 3 可执行 jar（内嵌前端静态包与 V001/V002/V003 迁移脚本） | Java 17（Temurin 17.0.21.1 已测）；仅监听 `127.0.0.1:18080`（可改） |
 | 元数据库 | DM8 实例中的独立 schema（测试机：DEMXDB 5237，schema `DEMX`；验收 fresh：schema `DEMX_M3`） | DM8 已启动；一个具备 `RESOURCE` 角色（CREATE TABLE 等）的用户；空 schema 首次启动自动迁移 |
 | 自研 Agent | `demx-agent.jar` + `DmJdbcDriver.jar` + `bin/*.sh`（离线包 `demx-agent-0.1.0.tar.gz`） | Java 17；只主动出站，不监听任何端口 |
 | 被监控数据库 | DM8（如 EXAMDB 5238），账号需可见 `V$*`/`DBA_*` 视图（W0-B 用 SYSDBA 口径） | JDBC 网络可达（Agent 直连 + 平台直连测试） |
@@ -42,7 +42,7 @@ chmod 600 /opt/demx/config/server.env
 # （例如 DEMX_HOME=/srv/demx /srv/demx/bin/start.sh；默认 /opt/demx），写在 server.env 内不能再改变根目录位置。
 # 若 JDK 17 不在 $DEMX_HOME/tools/jdk-17.0.21.1+2，请显式 export DEMX_JAVA_HOME=<JDK17 路径> 后再执行 start.sh。
 
-# 5) 启动（首次启动自动建表/迁移 001、002）
+# 5) 启动（首次启动自动建表/迁移 001、002、003）
 /opt/demx/bin/start.sh
 /opt/demx/bin/status.sh
 curl -s http://127.0.0.1:18080/api/health
@@ -50,7 +50,7 @@ curl -s http://127.0.0.1:18080/api/health
 ```
 
 - 端口/绑定：`DEMX_PORT`（默认 18080）、`DEMX_BIND_ADDRESS`（默认 `127.0.0.1`）。W0-B 仅回环；远程访问用 SSH 端口转发，不要直接暴露公网。
-- 首次启动会生成随机 `service_key`（仅掩码可见）并执行 `SchemaMigrator`：空 schema 执行 `V001__init.sql`（14 表）+ `V002__stage2_alerts.sql`（ALERT_STATE 等）→ 15 表 + `SCHEMA_VERSION`；重启只检查不重复执行（`2 migrations already applied, 0 newly applied`）。
+- 首次启动会生成随机 `service_key`（仅掩码可见）并执行 `SchemaMigrator`：空 schema 执行 `V001__init.sql`（14 表）+ `V002__stage2_alerts.sql`（ALERT_STATE 等）+ `V003__db_last_report.sql`（`DB_INSTANCE.LAST_REPORT_AT` 列与索引）→ 15 表 + `SCHEMA_VERSION`；重启只检查不重复执行（`3 migrations already applied, 0 newly applied`）。从旧版本升级时 V003 自动执行；旧库 `service_key` 若为明文或首版 `enc:v1:` 密文，启动时自动迁移为带用途 AAD 的 `enc:v2:` 密文（迁移失败会拒绝启动，不会带着明文继续运行）。
 - 停/启/状态：`stop.sh`（SIGTERM 优雅停，≤30s）、`start.sh`（等 `/api/health` ≤90s）、`status.sh`。堆内存固定 `-Xms128m -Xmx320m`（小内存测试机实测可运行）。
 - 失败排查：`/opt/demx/logs/server.out` 与 `server.log`；数据库口令错会以 `用户名或密码错误` 失败。日志绝不写口令。
 
@@ -69,7 +69,7 @@ demx-agent-0.1.0.tar.gz
 ```
 
 ```bash
-# 先把离线包解压到独立的暂存目录（不要直接解压到安装目录）
+# 推荐先把离线包解压到独立的暂存目录（直接解压到安装目录的原地配置也支持，见本节末说明）
 STAGE=/tmp/demx-agent-pkg
 rm -rf "$STAGE" && mkdir -p "$STAGE" && tar -xzf demx-agent-0.1.0.tar.gz -C "$STAGE"
 bash "$STAGE/install.sh" --server-url http://127.0.0.1:18080 --enroll-key '<DEMX_ENROLL_KEY>' --install-dir /opt/demx-agent
@@ -83,7 +83,10 @@ tail -n 20 /opt/demx-agent/logs/agent.log
 - 注册需要 `enroll-key` 与平台 `DEMX_ENROLL_KEY` 一致，否则 `403 ENROLL_DENIED`（不创建脏记录）。已注册 Agent 的请求只需 `X-Agent-Id` + `X-Agent-Key`。
 - 启动后平台 `AGENT_NODE` 出现 1 条 ONLINE、`HOST` 1 条 ONLINE（inner/outer IP 自动回填首个 IP）。Agent 只做 HTTP 出站，无入站端口（`ss -lntup | grep <pid>` = 0）。
 - 修改平台地址：编辑 `conf/agent.properties` 的 `server.url`（完整 base URL，不带 `/dem`），重启 Agent。
-- 连接参数（`connectParams`）：仅允许白名单 key 的 `key=value&...`（`connectTimeout`、`socketTimeout`、`loginMode`、`loginEncrypt`、`compatibleMode`、`schema`、`appName`、`autoCommit`、`columnNameUpperCase`、`timezone`、`time_zone`）；值只允许字母数字与 `_.:+-/`。使用已保存凭据时不能修改 host/port/username/connectParams，否则返回 `400 STORED_CREDENTIAL_BOUND`；如要临时测试其他地址，请在表单里填写本次口令（不使用已存凭据）。
+- 连接参数（`connectParams`）：仅允许白名单 key 的 `key=value&...`（`connectTimeout`、`socketTimeout`、`loginMode`、`loginEncrypt`、`compatibleMode`、`schema`、`appName`、`autoCommit`、`columnNameUpperCase`、`timezone`、`time_zone`）；`connectTimeout`/`socketTimeout` 必须为 1–3600000 的整数毫秒；`loginMode`/`loginEncrypt`/`autoCommit`/`columnNameUpperCase` 仅 0/1/true/false；`compatibleMode` 仅 0–4；其余按字母数字字符集校验。使用已保存凭据时不能修改 host/port/username/connectParams，否则返回 `400 STORED_CREDENTIAL_BOUND`；如要临时测试其他地址，请在表单里填写本次口令（不使用已存凭据）。
+- 连接目标 host：只接受合法 IPv4 地址或 RFC-1123 主机名（字母数字、`.`、`-`），不能含 `?`、`&`、`/`、`:`、`;`、空白、方括号等（否则 `400 INVALID_HOST`）；主机名不支持 IPv6 字面量。
+- 修改已有数据库实例（`PUT /api/db-instances/{id}`）：只要改 host/port/username/connectParams/hostId 中任一项，就必须在本次请求里重新填写 `password`，否则 `400 STORED_CREDENTIAL_BOUND`（防止把已存口令悄悄发往新目标）。仅改名称、描述、频率、启用状态或重输同值密码（含改密码）不受影响。修改主机“配置网络”的 `innerIp` 时，若该主机下仍有数据库实例指向旧地址，返回 `409 HOST_IN_USE_BY_DB`，需先逐个编辑这些实例并重新输入口令。
+- `install.sh` 会校验 `--enroll-key`（8–128 位字母/数字/下划线/连字符）与 `--server-url`（仅 http(s)://host[:port][/path]）字符集；`conf/agent.properties` 先在 0600 临时文件中生成再原子替换，不宽权限落盘。
 
 ### 构建 Agent 离线包（在有 Maven 的构建机上）
 
@@ -104,7 +107,7 @@ bash scripts/build_agent_package.sh build     # 产出 build/demx-agent-0.1.0.ta
 4. 告警 → 规则：新增（如 `db.sessions.total >= 1`，连续 2 次）→ 事件页看到 ACTIVE → 改阈值/恢复正常后自动 RESOLVED。
 5. 停止 Agent 观察 `mf_invalid_time=180s`/`db_invalid_time=300s`：页面变“未知”，数值“—”；重新启动后恢复。
 6. 系统管理 → 系统配置：`service_key` 仅 `******`，可改不回显；`mf_invalid_time`/`db_invalid_time` 等可调。
-- 安全回归（2026-12-18 返工）：未登录访问 `/api/**`（含 `/%61pi/...` 等编码路径）必须被拒绝（401/400）；直连测试使用已保存凭据时不得修改 host/port/username/connectParams（400 `STORED_CREDENTIAL_BOUND`）；`service_key` 在库中为 `enc:v1:` 密文；新增 `DB_INSTANCE.LAST_REPORT_AT`（API `lastReportAt`/`reportAgeSec`）用于失联计时。
+- 安全回归（2026-12-18 返工，含下午复审补充）：未登录访问 `/api/**`（含 `/%61pi/...` 等编码路径）必须被拒绝（401/400），被拒请求也会进入访问日志（`RequestLogFilter` 先于认证过滤器）；直连测试/探针/修改实例/主机网络都不得在未重输口令时把已存凭据发往其他目标；`service_key` 在库中为 `enc:v2:`（AES-256-GCM + 固定用途 AAD）密文；新增 `DB_INSTANCE.LAST_REPORT_AT`（API `lastReportAt`/`reportAgeSec`）用于失联计时，页面“最近上报（失联计时）”显示该字段。
 
 ## 5. 升级/重装/清理
 

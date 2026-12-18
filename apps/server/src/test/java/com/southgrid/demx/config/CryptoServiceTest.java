@@ -62,4 +62,15 @@ class CryptoServiceTest {
         DemxProperties p = new DemxProperties();
         assertThrows(IllegalStateException.class, () -> new CryptoService(p));
     }
+
+    @Test
+    void systemConfigCiphertextIsDomainSeparatedFromMasterCredentialCiphertext() {
+        CryptoService c = service();
+        String cfg = c.encryptSystemConfig("service-key-value-123");
+        assertEquals("service-key-value-123", c.decryptSystemConfig(cfg));
+        // 用 AAD 的密文不能被无 AAD 的通用解密打开（反之亦然）——防止密文在两类用途间被替换
+        assertThrows(IllegalStateException.class, () -> c.decryptMaster(cfg));
+        String dbCred = c.encryptMaster("service-key-value-123");
+        assertThrows(IllegalStateException.class, () -> c.decryptSystemConfig(dbCred));
+    }
 }

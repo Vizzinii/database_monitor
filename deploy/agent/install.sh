@@ -20,6 +20,15 @@ if [ -z "$SERVER_URL" ] || [ -z "$ENROLL_KEY" ]; then
   echo "Usage: $0 --server-url URL --enroll-key KEY [--install-dir DIR]" >&2
   exit 2
 fi
+# 2026-12-18 复审：对将写入 sed 模板的参数做字符集校验（防止 sed 元字符 & | \ 注入），并校验 URL 形态。
+if ! printf '%s' "$ENROLL_KEY" | grep -Eq '^[A-Za-z0-9_-]{8,128}$'; then
+  echo "enroll-key 只能是 8-128 位字母、数字、下划线或连字符" >&2
+  exit 2
+fi
+if ! printf '%s' "$SERVER_URL" | grep -Eq '^https?://[A-Za-z0-9_.:-]+(/[A-Za-z0-9_.~/-]*)?$'; then
+  echo "server-url 形态不合法（仅支持 http(s)://host[:port][/path]，不含空格、引号、& | \\）" >&2
+  exit 2
+fi
 if [ ! -f "$SRC_DIR/demx-agent.jar" ] || [ ! -f "$SRC_DIR/lib/DmJdbcDriver.jar" ]; then
   echo "离线包不完整：需要 $SRC_DIR/demx-agent.jar 与 $SRC_DIR/lib/DmJdbcDriver.jar" >&2
   exit 1
@@ -42,9 +51,13 @@ chmod 755 "$INSTALL_DIR/bin/"*.sh
 CONF="$INSTALL_DIR/conf/agent.properties"
 if [ ! -f "$CONF" ]; then
   AGENT_KEY="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+  # 先在 0700 权限的新临时文件里生成（mktemp 默认 600），写完整后再原子替换，避免以宽权限短暂落盘。
+  TMP_CONF="$(mktemp "$INSTALL_DIR/conf/.agent.properties.XXXXXX")"
+  chmod 600 "$TMP_CONF"
   sed -e "s|__ENROLL_KEY__|${ENROLL_KEY}|g" -e "s|__AGENT_KEY__|${AGENT_KEY}|g" \
       -e "s|^server.url=.*|server.url=${SERVER_URL}|" \
-      "$SRC_DIR/conf/agent.properties.template" > "$CONF"
+      "$SRC_DIR/conf/agent.properties.template" > "$TMP_CONF"
+  mv -f "$TMP_CONF" "$CONF"
   chmod 600 "$CONF"
   echo "Created $CONF (agent.key generated locally, mode 600)"
 else

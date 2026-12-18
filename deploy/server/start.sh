@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # DEMX 平台（Spring Boot 3 / Java 17）启动脚本 —— 测试机内存受限，显式限制堆。
 set -euo pipefail
+# 安装根目录只认调用者显式设置的 DEMX_HOME（默认 /opt/demx）；server.env 里的 DEMX_HOME 不会移动根目录。
 APP_HOME="${DEMX_HOME:-/opt/demx}"
 ENV_FILE="$APP_HOME/config/server.env"
 if [ -f "$ENV_FILE" ]; then
@@ -9,7 +10,7 @@ if [ -f "$ENV_FILE" ]; then
   . "$ENV_FILE"
   set +a
 fi
-APP_HOME="${DEMX_HOME:-$APP_HOME}"
+APP_HOME="${APP_HOME}"
 export DEMX_HOME="$APP_HOME"
 export DEMX_LOG_DIR="${DEMX_LOG_DIR:-$APP_HOME/logs}"
 JAVA_HOME="${DEMX_JAVA_HOME:-$APP_HOME/tools/jdk-17.0.21.1+2}"

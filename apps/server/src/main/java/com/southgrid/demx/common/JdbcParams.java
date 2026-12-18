@@ -13,12 +13,15 @@ import java.util.StringJoiner;
  * {@code key=value} 对（& 分隔，允许前导 ?），key 必须在下面的白名单内、value 只允许
  * 字母数字与少量安全符号；不符合时抛 400 INVALID_CONNECT_PARAMS。白名单故意不含
  * 文件路径、日志、加解密库等驱动参数，输出也保留用户原始 key 大小写（仅比较时忽略大小写）。
+ * 2026-12-18 复审：修正 loginEncrypt 拼写；timeout 必须为 1..3600000 的整数；
+ * loginMode/loginEncrypt/autoCommit/columnNameUpperCase 仅接受 0/1/true/false；
+ * compatibleMode 仅接受 0..4；schema/appName/timezone 按各自字符集与长度限制。
  */
 public final class JdbcParams {
     public static final int MAX_LENGTH = 500;
     private static final int MAX_PAIRS = 16;
     private static final Set<String> ALLOWED_KEYS = Set.of(
-        "connecttimeout", "sockettimeout", "loginmode", "logindencrypt", "compatiblemode",
+        "connecttimeout", "sockettimeout", "loginmode", "loginencrypt", "compatiblemode",
         "schema", "appname", "autocommit", "columnnameuppercase", "timezone", "time_zone");
     private static final java.util.regex.Pattern KEY = java.util.regex.Pattern.compile("[A-Za-z][A-Za-z0-9_]{0,39}");
     private static final java.util.regex.Pattern VALUE = java.util.regex.Pattern.compile("[A-Za-z0-9_.:+\\-/]{1,128}");
@@ -63,12 +66,62 @@ public final class JdbcParams {
                 throw invalid("连接参数值不合法: " + key);
             }
             String lower = key.toLowerCase(Locale.ROOT);
+            validateValue(lower, key, value);
             if (seen.put(lower, value) != null) {
                 throw invalid("连接参数重复: " + key);
             }
             out.add(key + "=" + value);
         }
         return out.toString();
+    }
+
+    private static void validateValue(String lowerKey, String key, String value) {
+        switch (lowerKey) {
+            case "connecttimeout":
+            case "sockettimeout": {
+                long n;
+                try {
+                    n = Long.parseLong(value);
+                } catch (NumberFormatException e) {
+                    throw invalid(key + " 必须是整数毫秒（1-3600000）");
+                }
+                if (n < 1 || n > 3_600_000L) {
+                    throw invalid(key + " 必须在 1-3600000 毫秒之间");
+                }
+                break;
+            }
+            case "loginmode":
+            case "loginencrypt":
+            case "autocommit":
+            case "columnnameuppercase":
+                if (!value.matches("(?i)0|1|true|false")) {
+                    throw invalid(key + " 只允许 0/1/true/false");
+                }
+                break;
+            case "compatiblemode":
+                if (!value.matches("[0-4]")) {
+                    throw invalid(key + " 只允许 0-4");
+                }
+                break;
+            case "schema":
+                if (!value.matches("[A-Za-z_][A-Za-z0-9_$#]{0,127}")) {
+                    throw invalid(key + " 不是合法的模式名");
+                }
+                break;
+            case "appname":
+                if (!value.matches("[A-Za-z0-9_.-]{1,128}")) {
+                    throw invalid(key + " 字符不合法");
+                }
+                break;
+            case "timezone":
+            case "time_zone":
+                if (!value.matches("[A-Za-z0-9_+/-]{1,64}")) {
+                    throw invalid(key + " 字符不合法");
+                }
+                break;
+            default:
+                throw invalid("不支持的连接参数: " + key);
+        }
     }
 
     /** 两个 connectParams 是否语义等价（忽略 key 大小写、前后空白/前导 ?，value 大小写敏感）。 */

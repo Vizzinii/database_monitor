@@ -1,22 +1,22 @@
 TOTAL 0/0
 PASS 登录 fresh 实例（18081） :: {'authenticated': True, 'authEnabled': True, 'username': 'admin'}
-PASS 初始：主机/数据库/Agent 均 ONLINE :: {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostLastHeartbeatAt': '2026-12-18T14:46:03.909235+08:00', 'dbLastReportAt': '2026-12-18T14:45:19.737153+08:00', 'dbReportAgeSec': 46, 'hostHeartbeatAgeSec': 1, 'agentHeartbeatAgeSec': 6, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unkn
+PASS 初始：主机/数据库/Agent 均 ONLINE :: {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostLastHeartbeatAt': '2026-12-18T16:48:11.733453+08:00', 'dbLastReportAt': '2026-12-18T16:47:57.669039+08:00', 'dbReportAgeSec': 21, 'hostHeartbeatAgeSec': 6, 'agentHeartbeatAgeSec': 11, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'unk
 PASS 阈值来自系统配置：mf_invalid_time=180s、db_invalid_time=300s :: {'mf_invalid_time': '180', 'db_invalid_time': '300', 'dem_page_refresh_freq': '60'}
-PASS 停止 fresh 自研 Agent 进程（仅 fresh Agent，不影响主实例 Agent） :: ['DEMX agent stopped (pid 550182)', 'M3_AGENT_STOPPED']
-PASS 阈值未到（约 25s）：主机仍 ONLINE 正常，不提前误判 :: {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostLastHeartbeatAt': '2026-12-18T14:46:18.977728+08:00', 'dbLastReportAt': '2026-12-18T14:46:20.024224+08:00', 'dbReportAgeSec': 53, 'hostHeartbeatAgeSec': 52, 'agentHeartbeatAgeSec': 57, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'un
+PASS 停止 fresh 自研 Agent 进程（仅 fresh Agent，不影响主实例 Agent） :: ['DEMX agent stopped (pid 574814)', 'M3_AGENT_STOPPED']
+PASS 阈值未到（约 25s）：主机仍 ONLINE 正常，不提前误判 :: {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostLastHeartbeatAt': '2026-12-18T16:48:41.865741+08:00', 'dbLastReportAt': '2026-12-18T16:47:57.669039+08:00', 'dbReportAgeSec': 103, 'hostHeartbeatAgeSec': 57, 'agentHeartbeatAgeSec': 62, 'dashHosts': {'total': 1, 'normal': 1, 'warning': 0, 'u
 PASS 主机失联后列表显示“未知”，数值列显示“—”（不显示过期值/0/正常） :: [Linux] kylin10	 — 未知 	—	 — 	 — 	 — 	 — 	—	—	—	—	--	--	打开配置网络
-PASS 主机阈值 180s 到、数据库阈值 300s 未到：数据库此时仍为正常（两阈值独立生效） :: [DM8] EXAMDB 192.168.17.129:5238 	 正常 	2.80天	11天	OPEN	NORMAL	1	0.45/s	0.33/s	0	7	--	--	打开编辑删除
+PASS 主机阈值 180s 到、数据库阈值 300s 未到：数据库此时仍为正常（两阈值独立生效） :: [DM8] EXAMDB 192.168.17.129:5238 	 正常 	2.89天	11天	OPEN	NORMAL	2	0.43/s	0.33/s	0	14	--	--	打开编辑删除
 PASS 首页主机总览：正常 0 / 未知 1（与主机列表一致） :: {'total': 1, 'normal': 0, 'warning': 0, 'unknown': 1}
 PASS 首页数据库总览：正常 0 / 未知 1（与数据库列表一致） :: {'total': 1, 'normal': 0, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 1}
 PASS 数据库失联后列表显示“未知”，数值列显示“—”（不显示过期值/0/正常） :: [DM8] EXAMDB 192.168.17.129:5238 	 — 未知 	—	—	—	—	—	—	—	—	—	--	--	打开编辑删除
-PASS Agent 离线时发起代理测试：立即 AGENT_OFFLINE（耗时 < 3s，不等待 12s 超时） :: {'status': 'AGENT_OFFLINE', 'elapsedSec': 1.22, 'message': 'Agent 状态为 OFFLINE，不在线'}
-PASS 主机/Agent 在阈值 180s 后被判定失联：首次观测 UNKNOWN 时服务端 heartbeatAgeSec 在 (180, 200] 内 :: {'observedHeartbeatAgeSecAtFlip': 190, 'threshold': 180, 'elapsedSincePreStopSnapshotSec': 212.7, 'elapsedSinceStopCompleteSec': 185.5, 'note': 'pre-stop 快照之后 Agent 仍可能有一次心跳，故以服务端 heartbeatAgeSec 为准'}
-PASS 数据库在阈值 300s 后被判定失联：首次观测 UNKNOWN 时服务端 reportAgeSec 在 (300, 320] 内 :: {'observedReportAgeSecAtFlip': 310, 'threshold': 300, 'dbLastReportAt': '2026-12-18T14:46:20.024224+08:00', 'dbFlipAt': '2026-12-18T14:51:34.273+08:00', 'basis': '服务端 GET /api/db-instances/{id} 返回的 reportAgeSec（基于 DB_INSTANCE.LAST_REPORT_AT）'}
+PASS Agent 离线时发起代理测试：立即 AGENT_OFFLINE（耗时 < 3s，不等待 12s 超时） :: {'status': 'AGENT_OFFLINE', 'elapsedSec': 1.38, 'message': 'Agent 状态为 OFFLINE，不在线'}
+PASS 主机/Agent 在阈值 180s 后被判定失联：首次观测 UNKNOWN 时服务端 heartbeatAgeSec 在 (180, 200] 内 :: {'observedHeartbeatAgeSecAtFlip': 183, 'threshold': 180, 'elapsedSincePreStopSnapshotSec': 221.1, 'elapsedSinceStopCompleteSec': 179.2, 'note': 'pre-stop 快照之后 Agent 仍可能有一次心跳，故以服务端 heartbeatAgeSec 为准'}
+PASS 数据库在阈值 300s 后被判定失联：首次观测 UNKNOWN 时服务端 reportAgeSec 在 (300, 320] 内 :: {'observedReportAgeSecAtFlip': 306, 'threshold': 300, 'dbLastReportAt': '2026-12-18T16:47:57.669039+08:00', 'dbFlipAt': '2026-12-18T16:53:09.409+08:00', 'basis': '服务端 GET /api/db-instances/{id} 返回的 reportAgeSec（基于 DB_INSTANCE.LAST_REPORT_AT）'}
 PASS 两个阈值独立：数据库失联时刻晚于主机（约 300s vs 180s）
-PASS 失联期间 API：AGENT_NODE=OFFLINE、HOST=UNKNOWN、DB_INSTANCE=UNKNOWN :: {'host': 'UNKNOWN', 'db': 'UNKNOWN', 'agent': 'OFFLINE', 'hostLastHeartbeatAt': '2026-12-18T14:46:18.977728+08:00', 'dbLastReportAt': '2026-12-18T14:46:20.024224+08:00', 'dbReportAgeSec': 338, 'hostHeartbeatAgeSec': 337, 'agentHeartbeatAgeSec': 343, 'dashHosts': {'total': 1, 'normal': 0, 'warning': 
-PASS 重新启动 fresh 自研 Agent :: ['DEMX agent started (pid 557286); log: /home/demxdev/m3-fresh/agent/logs/agent.log', 'M3_AGENT_START_REQUESTED']
-PASS Agent 启动后自动恢复：AGENT_NODE/HOST/DB 均回到 ONLINE（≤90s，无需重启平台） :: {'elapsedSec': 23.1, 'state': {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostLastHeartbeatAt': '2026-12-18T14:52:26.372555+08:00', 'dbLastReportAt': '2026-12-18T14:52:27.603031+08:00', 'dbReportAgeSec': 5, 'hostHeartbeatAgeSec': 5, 'agentHeartbeatAgeSec': 10, 'dashHosts': {'total': 1, 'n
-PASS 恢复后继续收到新样本（collectedAt 晚于重启时刻） :: {'latest': '2026-12-18T14:52:27.567648+08:00', 'since': '2026-12-18T14:52:14+08:00'}
+PASS 失联期间 API：AGENT_NODE=OFFLINE、HOST=UNKNOWN、DB_INSTANCE=UNKNOWN :: {'host': 'UNKNOWN', 'db': 'UNKNOWN', 'agent': 'OFFLINE', 'hostLastHeartbeatAt': '2026-12-18T16:48:41.865741+08:00', 'dbLastReportAt': '2026-12-18T16:47:57.669039+08:00', 'dbReportAgeSec': 338, 'hostHeartbeatAgeSec': 292, 'agentHeartbeatAgeSec': 297, 'dashHosts': {'total': 1, 'normal': 0, 'warning': 
+PASS 重新启动 fresh 自研 Agent :: ['DEMX agent started (pid 576285); log: /home/demxdev/m3-fresh/agent/logs/agent.log', 'M3_AGENT_START_REQUESTED']
+PASS Agent 启动后自动恢复：AGENT_NODE/HOST/DB 均回到 ONLINE（≤90s，无需重启平台） :: {'elapsedSec': 24.8, 'state': {'host': 'ONLINE', 'db': 'ONLINE', 'agent': 'ONLINE', 'hostLastHeartbeatAt': '2026-12-18T16:54:14.757641+08:00', 'dbLastReportAt': '2026-12-18T16:54:15.99473+08:00', 'dbReportAgeSec': 7, 'hostHeartbeatAgeSec': 7, 'agentHeartbeatAgeSec': 12, 'dashHosts': {'total': 1, 'no
+PASS 恢复后继续收到新样本（collectedAt 晚于重启时刻） :: {'latest': '2026-12-18T16:54:15.969211+08:00', 'since': '2026-12-18T16:54:02+08:00'}
 PASS 恢复后首页计数：主机/数据库 正常 1、未知 0 :: {'hosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'dbs': {'total': 1, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}
-PASS 恢复后代理测试成功（SUCCESS，真实 fresh Agent 领取并回传） :: {'status': 'SUCCESS', 'elapsedSec': 2.13, 'message': '连接成功：EXAMSVR (DM Database Server x64 V8)'}
+PASS 恢复后代理测试成功（SUCCESS，真实 fresh Agent 领取并回传） :: {'status': 'SUCCESS', 'elapsedSec': 2.22, 'message': '连接成功：EXAMSVR (DM Database Server x64 V8)'}
 TOTAL 20/20

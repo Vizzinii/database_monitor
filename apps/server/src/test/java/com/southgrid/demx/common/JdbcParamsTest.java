@@ -31,4 +31,19 @@ class JdbcParamsTest {
             assertEquals("INVALID_CONNECT_PARAMS", e.code(), raw);
         }
     }
+
+    @Test
+    void typoIsFixedAndValuesAreRangeChecked() {
+        assertEquals("loginEncrypt=1", JdbcParams.normalize("loginEncrypt=1"));
+        assertEquals("connectTimeout=5000", JdbcParams.normalize("connectTimeout=5000"));
+        String[] bad = {
+            "logindencrypt=1", "loginEncrypt=2", "loginMode=2", "connectTimeout=0", "connectTimeout=99999999",
+            "socketTimeout=abc", "compatibleMode=9", "schema=SYSDBA;DROP", "schema=1BAD", "appName=a b",
+            "autoCommit=yes"
+        };
+        for (String raw : bad) {
+            ApiException e = assertThrows(ApiException.class, () -> JdbcParams.normalize(raw), raw);
+            assertEquals("INVALID_CONNECT_PARAMS", e.code(), raw);
+        }
+    }
 }
