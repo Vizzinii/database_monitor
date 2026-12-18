@@ -1,0 +1,17 @@
+﻿=== NOTE (2026-12-18 10:25) ===
+本文件为 10:03 首次构建输出（tgz cb6393ae…）。10:25 在清空 m3-fresh 后由同一脚本重建（输出覆盖到本文件）；重建产物 demx-agent.jar sha256 仍为 57e4aeeb…43e04，tgz sha256 为 999461431ad64d3ca104cdd707bc7b4038173eaed3b782e10976f987cac8582d（仅 tar 内文件时间戳不同，内容相同）。fresh_install.txt 中安装使用的是 10:25 重建的 999461… 包。
+
+== build agent jar ==
+-rw-rw-r-- 1 demxdev demxdev 2360727 Dec 18 10:03 agents/demx-agent/target/demx-agent.jar
+-rw-rw-r-- 1 demxdev demxdev 2360727 Dec 17 21:05 agents/demx-agent/target/original-demx-agent.jar
+total 3676
+drwxrwxr-x 3 demxdev demxdev      54 Dec 18 10:03 .
+drwx------ 4 demxdev demxdev      38 Dec 18 10:03 ..
+drwxrwxr-x 5 demxdev demxdev      80 Dec 18 10:03 agent-pkg
+-rw-rw-r-- 1 demxdev demxdev 3762478 Dec 18 10:03 demx-agent-0.1.0.tar.gz
+cb6393ae6e912bc2624a4d1f676ddb31fffa4e7495ae05b967018f22249816ca  /home/demxdev/m3-fresh/artifacts/demx-agent-0.1.0.tar.gz
+57e4aeeb927bf457bfa0cbec92c66ba5f163d3e888a4abfbee46bb6ece743e04  /home/demxdev/m3-fresh/artifacts/agent-pkg/demx-agent.jar
+6baa0b3c9415598ba4a1e5749a516cb14d5ee51055c99c19c6377e2076d72e92  /opt/demx/app/southgrid-dem-server.jar
+== local vs VM server start.sh ==
+0786a12e42fe7e165b8e0997728610ab1eb4f1aa9b769135874ea22969847783  /opt/demx/bin/start.sh
+0786a12e42fe7e165b8e0997728610ab1eb4f1aa9b769135874ea22969847783  /home/demxdev/southgrid-dem/deploy/server/start.sh

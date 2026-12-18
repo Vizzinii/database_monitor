@@ -1,0 +1,70 @@
+﻿===== M3 最终 SQL 证据（fresh 实例 DEMX_M3 @5237；2026-12-18 11:39:14） =====
+1          001     V001__init.sql          sha256:4ce7789f81b434cad 2026-12-18 10:26:20
+2          002     V002__stage2_alerts.sql sha256:3ad384730d3e54a0f 2026-12-18 10:26:20
+1          TABLES=15
+1          AGENT_NODE=1
+2          HOST=1
+3          DB_INSTANCE=1
+4          COLLECT_CONFIG=5
+5          DB_CREDENTIAL=1
+6          INGEST_BATCH=108
+7          METRIC_SAMPLE=1627
+8          COLLECT_HEALTH=5
+9          PROBE_TASK=8
+10         ALERT_RULE=1
+11         ALERT_EVENT=2
+12         ALERT_STATE=0
+12 rows got
+1          CV=11
+1          AGENTID=40b0eba6-b58d-47ab-a20b-e4acb860be27 STATUS=ONLINE MASK=dd4c****d0f9
+1          HOSTID=1001 NAME=kylin10 STATUS=ONLINE IP=192.168.17.129
+1          DBID=1043 NAME=EXAMDB STATUS=ONLINE HOST=192.168.17.129 PORT=5238 VERSION=DM Database Server x64 V8
+1          CRED_ENC_LEN=52
+1          gather_db_arch_freq=60
+2          gather_db_info_freq=60
+3          gather_db_stat_freq=60
+4          gather_db_tablespace_freq=600
+1          SAMPLE_STATUS ERROR 50
+2          SAMPLE_STATUS NO_DATA 12
+3          SAMPLE_STATUS OK 1565
+1          OK_HOST_METRICS=12
+1          OK_DB_METRICS=20
+1          ERROR_WITH_VALUE=0
+1          NO_DATA_WITH_VALUE=0
+1          ERROR_WITHOUT_TEXT=0
+1          BATCH ACCEPTED 105 DUP_SUM=1
+2          BATCH REJECTED_INVALID 2 DUP_SUM=0
+3          BATCH REJECTED_TIME 1 DUP_SUM=0
+1          ALERT_RULE 1743 M3验收-会话数告警 THR=9.99E2 N=2 ENABLED=0
+1          ALERT_EVENT 1519 RULE=1503 STATUS=RESOLVED CNT=0
+2          ALERT_EVENT 1780 RULE=1743 STATUS=RESOLVED CNT=0
+1          PROBES AGENT_OFFLINE 2
+2          PROBES FAILED 3
+3          PROBES SUCCESS 3
+1          SERVICE_KEY_MASKED=1 LEN=32
+1          SYSCONFIG dashboard_refresh_freq=10
+2          SYSCONFIG db_invalid_time=300
+3          SYSCONFIG dem_page_refresh_freq=60
+4          SYSCONFIG mf_invalid_time=180
+5          SYSCONFIG process_invalid_time=300
+
+===== 进程/端口（fresh + main） =====
+2026-12-18 11:39:49
+--- pids ---
+/opt/demx/run/server.pid=445719
+/home/demxdev/m3-fresh/opt/run/server.pid=514187
+/home/demxdev/demx-agent/run/agent.pid=441666
+/home/demxdev/m3-fresh/agent/run/agent.pid=517735
+--- listening tcp (ports of interest) ---
+*:5237 *:*
+*:5238 *:*
+[::ffff:127.0.0.1]:18080 users:(("java",pid=445719,fd=12))
+[::ffff:127.0.0.1]:18081 users:(("java",pid=514187,fd=12))
+Local Process
+--- agent sockets ---
+pid=441666 sockets=0
+pid=517735 sockets=0
+--- official processes ---
+0
+--- memory ---
+Mem:           2908        1814         160          70         933         804

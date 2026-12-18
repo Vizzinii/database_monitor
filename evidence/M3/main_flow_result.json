@@ -1,0 +1,446 @@
+{
+  "title": "W0-B M3 主流程验收（fresh 实例 18081）",
+  "passed": 27,
+  "total": 27,
+  "results": [
+    {
+      "name": "fresh 实例：管理员登录成功（新环境新管理员口令）",
+      "ok": true,
+      "detail": "{'authenticated': True, 'authEnabled': True, 'username': 'admin'}",
+      "at": "2026-12-18 10:28:50"
+    },
+    {
+      "name": "fresh 实例健康：/api/health UP + database UP",
+      "ok": true,
+      "detail": "{'status': 'UP', 'version': '0.1.0', 'time': '2026-12-18T10:28:50.950361342+08:00', 'database': 'UP'}",
+      "at": "2026-12-18 10:28:51"
+    },
+    {
+      "name": "空库基线：首页主机总数 1（Agent 已自动注册并 ONLINE）、数据库总数 0、告警 0",
+      "ok": true,
+      "detail": "{'hosts': {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}, 'databases': {'total': 0, 'normal': 0, 'warning': 0, 'stopped': 0, 'disabled': 0, 'unknown': 0}}",
+      "at": "2026-12-18 10:28:52"
+    },
+    {
+      "name": "Agent 自动注册（AGENT_NODE=1）且 ONLINE、host ONLINE、agentKeyMasked 为掩码、无明文密钥字段",
+      "ok": true,
+      "detail": "{'agent': {'id': 1000, 'agentId': '40b0eba6-b58d-47ab-a20b-e4acb860be27', 'hostId': 1001, 'hostname': 'kylin10', 'os': 'Linux', 'osVersion': 'Kylin Linux Advanced Server V10 (Halberd)', 'arch': 'amd64', 'ipList': ['192.168.17.129'], 'cpuCores': 2, 'memTotalMb': 2908, 'diskTotalMb': 36794, 'version': '0.1.0', 'capabilities': ['host', 'db', 'probe'], 'status': 'ONLINE', 'lastHeartbeatAt': '2026-12-18T10:28:53.092238+08:00', 'heartbeatAgeSec': 1, 'registeredAt': '2026-12-18T10:26:36.890553+08:00', 'agentKeyMasked': 'dd4c****d0f9'}, 'hostId': 1001}",
+      "at": "2026-12-18 10:28:55"
+    },
+    {
+      "name": "fresh 实例的 hostId/agentId 与主实例（1020/9a827344…）不同（独立环境）",
+      "ok": true,
+      "detail": "{'hostId': 1001, 'agentId': '40b0eba6-b58d-47ab-a20b-e4acb860be27'}",
+      "at": "2026-12-18 10:28:59"
+    },
+    {
+      "name": "空库首页：数据库总览空态显示“当前没有管理任何数据库”且数值为 --（不显示假 0）",
+      "ok": true,
+      "detail": "数据库总览 | 数据库总数：-- | 正常运行 | -- | 已停止 | -- | 告警中 | -- | 禁用 | -- | 未知 | -- | 当前没有管理任何数据库，请前往“监控 → 数据库”添加实例。",
+      "at": "2026-12-18 10:29:12"
+    },
+    {
+      "name": "空库首页：主机总览总数 1 / 正常运行 1",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-18 10:29:12"
+    },
+    {
+      "name": "空库首页 → 主机列表：kylin10 显示“正常”并有真实 CPU/内存数值（非假 0）",
+      "ok": true,
+      "detail": "[Linux] kylin10\t | 正常 | \t2.23天\t | 0.5% | 2核 | \t | 71.28% | 2.84GB | \t | 20.06% | \t | 47.55% | 35.93GB | \t0 KB/s\t0 KB/s\t0 kbit/s\t0 kbit/s\t--\t--\t打开配置网络",
+      "at": "2026-12-18 10:29:14"
+    },
+    {
+      "name": "空库数据库列表：空态提示（暂无数据库监控对象），无假数据行",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-18 10:29:16"
+    },
+    {
+      "name": "添加实例表单：主机下拉自动带出已注册主机的 inner_ip（kylin10 / 192.168.17.129）",
+      "ok": true,
+      "detail": "['请选择主机', 'kylin10（192.168.17.129）']",
+      "at": "2026-12-18 10:29:16"
+    },
+    {
+      "name": "直连测试 · 错误口令：FAILED 且提示“用户名或密码错误”，页面不含明文口令",
+      "ok": true,
+      "detail": "{'status': 'FAILED', 'text': '直连测试：失败FAILED耗时 1006 ms\\n连接失败：用户名或密码错误'}",
+      "at": "2026-12-18 10:29:18"
+    },
+    {
+      "name": "直连测试 · 错误端口 5239：FAILED 且给出连接被拒原因",
+      "ok": true,
+      "detail": "{'status': 'FAILED', 'text': '直连测试：失败FAILED耗时 1001 ms\\n连接失败：Communication error | ConnectException: Connection refused'}",
+      "at": "2026-12-18 10:29:20"
+    },
+    {
+      "name": "直连测试 · 正确口令：SUCCESS 并返回 DM Database Server 版本",
+      "ok": true,
+      "detail": "{'status': 'SUCCESS', 'text': '直连测试：成功SUCCESS耗时 5 ms\\n连接成功：DM Database Server x64 V8'}",
+      "at": "2026-12-18 10:29:21"
+    },
+    {
+      "name": "代理测试 · 错误口令：经 fresh 自研 Agent 探针回传 FAILED + 原因（用户名或密码错误）",
+      "ok": true,
+      "detail": "{'elapsed': 1.77, 'status': 'FAILED', 'text': '代理测试：失败FAILED耗时 1120 ms\\n连接失败：DMException: 用户名或密码错误'}",
+      "at": "2026-12-18 10:29:23"
+    },
+    {
+      "name": "代理测试 · 错误端口 5239：经 fresh Agent 返回 FAILED + 连接被拒原因",
+      "ok": true,
+      "detail": "{'elapsed': 2.18, 'status': 'FAILED', 'text': '代理测试：失败FAILED耗时 1001 ms\\n连接失败：DMException: Communication error | ConnectException: Connection refused'}",
+      "at": "2026-12-18 10:29:25"
+    },
+    {
+      "name": "代理测试 · 正确口令：fresh Agent 实时领取并回传 SUCCESS（EXAMSVR / DM Database Server）",
+      "ok": true,
+      "detail": "{'elapsed': 0.95, 'status': 'SUCCESS', 'text': '代理测试：成功SUCCESS耗时 24 ms\\n连接成功：EXAMSVR (DM Database Server x64 V8)'}",
+      "at": "2026-12-18 10:29:26"
+    },
+    {
+      "name": "保存并关闭：fresh 库 DB_INSTANCE 新增 EXAMDB（hasPassword=true、无明文、DM8、默认频率 60/60/600/60）",
+      "ok": true,
+      "detail": "{'id': 1043, 'name': 'EXAMDB', 'status': 'UNKNOWN', 'hasPassword': True, 'frequencies': {'gather_db_arch_freq': 60, 'gather_db_info_freq': 60, 'gather_db_stat_freq': 60, 'gather_db_tablespace_freq': 600}}",
+      "at": "2026-12-18 10:29:28"
+    },
+    {
+      "name": "保存后 Agent 下一周期拉取配置并采集：状态 → ONLINE（≤120s，实测耗时记录）",
+      "ok": true,
+      "detail": "{'statusAfterSave': 'UNKNOWN', 'onlineAfterSec': 16.9}",
+      "at": "2026-12-18 10:29:43"
+    },
+    {
+      "name": "真实样本入库：主机 12 项 + 数据库 20 项指标均 OK 入库（fresh 模式 SQL）",
+      "ok": true,
+      "detail": "{'hostMetrics': 12, 'dbMetrics': 20}",
+      "at": "2026-12-18 10:30:49"
+    },
+    {
+      "name": "SQL：fresh DB 样本落库且 ERROR 样本带 value 的条数 = 0；凭据为密文（长度>20）；DB_INSTANCE=ONLINE；迁移 001/002",
+      "ok": true,
+      "detail": "QL> \n行号       NAME   STATUS VERSION                   DB_TYPE HOST           PORT       \n---------- ------ ------ ------------------------- ------- -------------- -----------\n1          EXAMDB ONLINE DM Database Server x64 V8 DM8     192.168.17.129 5238\n\n已用时间: 0.504(毫秒). 执行号:335306.\nSQL> \n行号       USERNAME\n---------- --------\n1          SYSDBA\n\n已用时间: 0.557(毫秒). 执行号:335307.\nSQL> \n行号       CONFIG_VERSION      \n---------- --------------------\n1          3\n\n已用时间: 0.436(毫秒). 执行号:335308.\nSQL> \n行号       VERSION\n---------- -------\n1          001\n2          002\n\n已用时间: 0.326(毫秒). 执行号:335309.\nSQL> SQL> \n",
+      "at": "2026-12-18 10:31:05"
+    },
+    {
+      "name": "API /api/samples：fresh DB 有真实 OK 样本（value 非空；tps/qps 首次可 NO_DATA）",
+      "ok": true,
+      "detail": "{'total': 34, 'first': {'id': 1114, 'agentId': '40b0eba6-b58d-47ab-a20b-e4acb860be27', 'batchId': 'a51ef649-a887-4914-81e0-47ff4f070601', 'resourceType': 'DB', 'resourceId': 1043, 'family': 'db.arch', 'metric': 'db.archived_log.count', 'value': 0.0, 'valueText': None, 'unit': 'count', 'status': 'OK', 'error': None, 'collectedAt': '2026-12-18T10:30:41.145635+08:00', 'receivedAt': '2026-12-18T10:30:41.14793+08:00'}}",
+      "at": "2026-12-18 10:31:07"
+    },
+    {
+      "name": "API DB 详情：status=ONLINE、version 为真实 DM 版本、hasPassword=true、无 password/passwordEnc 字段",
+      "ok": true,
+      "detail": "{'status': 'ONLINE', 'version': 'DM Database Server x64 V8', 'hasPassword': True}",
+      "at": "2026-12-18 10:31:09"
+    },
+    {
+      "name": "页面数据库列表：EXAMDB 显示“正常”+ OPEN/NORMAL/会话等真实字段",
+      "ok": true,
+      "detail": "[DM8] EXAMDB | 192.168.17.129:5238 | \t | 正常 | \t2.62天\t11天\tOPEN\tNORMAL\t2\t0.58/s\t0.45/s\t0\t14\t--\t--\t打开编辑删除",
+      "at": "2026-12-18 10:31:14"
+    },
+    {
+      "name": "页面数据库详情：20 项已采指标行、用户名可见、密码不回显（“已加密保存”）",
+      "ok": true,
+      "detail": "20",
+      "at": "2026-12-18 10:31:17"
+    },
+    {
+      "name": "浏览器全过程无 pageerror（前端运行时异常）",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-18 10:31:17"
+    },
+    {
+      "name": "直连测试 · 不可达地址 10.255.255.1：success=false 且给出原因（不静默成功）",
+      "ok": true,
+      "detail": "{'elapsed': 7.43, 'message': '连接失败：Communication error | SocketTimeoutException: Connect timed out'}",
+      "at": "2026-12-18 10:31:24"
+    },
+    {
+      "name": "代理测试 · 不可达地址：返回 FAILED 或 TIMEOUT，≤15s 左右给出结论（经 fresh Agent）",
+      "ok": true,
+      "detail": "{'status': 'FAILED', 'elapsed': 7.35, 'message': '连接超时（超过 5000ms）'}",
+      "at": "2026-12-18 10:31:32"
+    }
+  ],
+  "evidence": {
+    "dashboardBefore": {
+      "generatedAt": "2026-12-18T10:28:52.182313518+08:00",
+      "hosts": {
+        "total": 1,
+        "normal": 1,
+        "warning": 0,
+        "unknown": 0
+      },
+      "databases": {
+        "total": 0,
+        "normal": 0,
+        "warning": 0,
+        "stopped": 0,
+        "disabled": 0,
+        "unknown": 0
+      },
+      "alerts": {
+        "activeTotal": 0,
+        "bySeverity": {
+          "CRITICAL": 0,
+          "WARN": 0,
+          "INFO": 0
+        },
+        "hostActive": 0,
+        "dbActive": 0
+      },
+      "recentAlerts": [],
+      "recentAlertTotal": 0
+    },
+    "ids": {
+      "host_id": 1001,
+      "db_id": null,
+      "agent_id": "40b0eba6-b58d-47ab-a20b-e4acb860be27",
+      "host_name": "kylin10",
+      "inner_ip": "192.168.17.129",
+      "host": {
+        "id": 1001,
+        "agentId": "40b0eba6-b58d-47ab-a20b-e4acb860be27",
+        "name": "kylin10",
+        "os": "Linux",
+        "osVersion": "Kylin Linux Advanced Server V10 (Halberd)",
+        "arch": "amd64",
+        "cpuCores": 2,
+        "memTotalMb": 2908,
+        "diskTotalMb": 36794,
+        "status": "ONLINE",
+        "innerIp": "192.168.17.129",
+        "outerIp": "192.168.17.129",
+        "ipList": [
+          "192.168.17.129"
+        ],
+        "lastHeartbeatAt": "2026-12-18T10:28:53.092238+08:00",
+        "heartbeatAgeSec": 3,
+        "lastReportAt": "2026-12-18T10:28:39.001884+08:00",
+        "registeredAt": "2026-12-18T10:26:36.890553+08:00",
+        "latest": {
+          "host.uptime_seconds": {
+            "value": 192241.84,
+            "valueText": null,
+            "unit": "s",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1042
+          },
+          "host.disk.write_kbps": {
+            "value": 0.0,
+            "valueText": null,
+            "unit": "KB/s",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1041
+          },
+          "host.disk.read_kbps": {
+            "value": 0.0,
+            "valueText": null,
+            "unit": "KB/s",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1040
+          },
+          "host.net.tx_kbps": {
+            "value": 0.0,
+            "valueText": null,
+            "unit": "kbit/s",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1039
+          },
+          "host.net.rx_kbps": {
+            "value": 0.0,
+            "valueText": null,
+            "unit": "kbit/s",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1038
+          },
+          "host.load.15m": {
+            "value": 0.07,
+            "valueText": null,
+            "unit": "count",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1037
+          },
+          "host.load.5m": {
+            "value": 0.15,
+            "valueText": null,
+            "unit": "count",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1036
+          },
+          "host.load.1m": {
+            "value": 0.2,
+            "valueText": null,
+            "unit": "count",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1035
+          },
+          "host.disk.usage_percent": {
+            "value": 47.55,
+            "valueText": null,
+            "unit": "%",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1034
+          },
+          "host.swap.usage_percent": {
+            "value": 20.06,
+            "valueText": null,
+            "unit": "%",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1033
+          },
+          "host.memory.usage_percent": {
+            "value": 71.28,
+            "valueText": null,
+            "unit": "%",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1032
+          },
+          "host.cpu.usage_percent": {
+            "value": 0.5,
+            "valueText": null,
+            "unit": "%",
+            "status": "OK",
+            "error": null,
+            "collectedAt": "2026-12-18T10:28:38.994984+08:00",
+            "receivedAt": "2026-12-18T10:28:39.001884+08:00",
+            "sampleId": 1031
+          }
+        },
+        "activeAlerts": 0,
+        "uptimeSeconds": 192241.84
+      },
+      "db": null,
+      "agent": {
+        "id": 1000,
+        "agentId": "40b0eba6-b58d-47ab-a20b-e4acb860be27",
+        "hostId": 1001,
+        "hostname": "kylin10",
+        "os": "Linux",
+        "osVersion": "Kylin Linux Advanced Server V10 (Halberd)",
+        "arch": "amd64",
+        "ipList": [
+          "192.168.17.129"
+        ],
+        "cpuCores": 2,
+        "memTotalMb": 2908,
+        "diskTotalMb": 36794,
+        "version": "0.1.0",
+        "capabilities": [
+          "host",
+          "db",
+          "probe"
+        ],
+        "status": "ONLINE",
+        "lastHeartbeatAt": "2026-12-18T10:28:53.092238+08:00",
+        "heartbeatAgeSec": 6,
+        "registeredAt": "2026-12-18T10:26:36.890553+08:00",
+        "agentKeyMasked": "dd4c****d0f9"
+      }
+    },
+    "directWrongPassword": {
+      "status": "FAILED",
+      "text": "直连测试：失败FAILED耗时 1006 ms\n连接失败：用户名或密码错误"
+    },
+    "directWrongPort": {
+      "status": "FAILED",
+      "text": "直连测试：失败FAILED耗时 1001 ms\n连接失败：Communication error | ConnectException: Connection refused"
+    },
+    "directSuccess": {
+      "status": "SUCCESS",
+      "text": "直连测试：成功SUCCESS耗时 5 ms\n连接成功：DM Database Server x64 V8"
+    },
+    "probeWrongPassword": {
+      "status": "FAILED",
+      "elapsedSec": 1.77,
+      "text": "代理测试：失败FAILED耗时 1120 ms\n连接失败：DMException: 用户名或密码错误"
+    },
+    "probeWrongPort": {
+      "status": "FAILED",
+      "elapsedSec": 2.18,
+      "text": "代理测试：失败FAILED耗时 1001 ms\n连接失败：DMException: Communication error | ConnectException: Connection refused"
+    },
+    "probeSuccess": {
+      "status": "SUCCESS",
+      "elapsedSec": 0.95,
+      "text": "代理测试：成功SUCCESS耗时 24 ms\n连接成功：EXAMSVR (DM Database Server x64 V8)"
+    },
+    "newDbId": 1043,
+    "statusAfterSave": "UNKNOWN",
+    "onlineAfterSec": 16.9,
+    "onlineDb": {
+      "id": 1043,
+      "name": "EXAMDB",
+      "status": "ONLINE",
+      "version": "DM Database Server x64 V8",
+      "host": "192.168.17.129",
+      "port": 5238,
+      "username": "SYSDBA",
+      "hasPassword": true
+    },
+    "freshSqlProof": [
+      "服务器[127.0.0.1:5237]:处于普通打开状态",
+      "登录使用时间 : 5.887(ms)",
+      "\u001b]0;127.0.0.1 : 5237 / DEMX_M3 \u0007disql V8",
+      "1          NO_DATA 2",
+      "2          OK      92",
+      "1          0",
+      "1          34",
+      "1          1",
+      "1          52",
+      "1          EXAMDB ONLINE DM Database Server x64 V8 DM8     192.168.17.129 5238",
+      "1          SYSDBA",
+      "1          3",
+      "1          001",
+      "2          002"
+    ],
+    "directUnreachable": {
+      "elapsedSec": 7.43,
+      "message": "连接失败：Communication error | SocketTimeoutException: Connect timed out"
+    },
+    "probeUnreachable": {
+      "status": "FAILED",
+      "elapsedSec": 7.35,
+      "message": "连接超时（超过 5000ms）"
+    },
+    "note": "CONFIG_VERSION 见 fresh 实例 SQL（保存/恢复口令/频率变更均递增，详见 alert_e2e_result.json 与 20_m3_sql_evidence.txt）"
+  },
+  "savedAt": "2026-12-18 10:31:32"
+}

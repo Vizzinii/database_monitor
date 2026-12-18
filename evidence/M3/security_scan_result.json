@@ -1,0 +1,128 @@
+{
+  "title": "W0-B M3 零依赖与安全扫描（API/凭据/交叉鉴权）",
+  "passed": 17,
+  "total": 17,
+  "results": [
+    {
+      "name": "fresh 管理员登录成功",
+      "ok": true,
+      "detail": "{'authenticated': True, 'authEnabled': True, 'username': 'admin'}",
+      "at": "2026-12-18 11:36:43"
+    },
+    {
+      "name": "未登录访问 15 个受保护 /api/** 端点全部 401",
+      "ok": true,
+      "detail": "{'non401': {}}",
+      "at": "2026-12-18 11:37:04"
+    },
+    {
+      "name": "错误口令登录 → 401 BAD_CREDENTIALS",
+      "ok": true,
+      "detail": "{'status': 401}",
+      "at": "2026-12-18 11:37:05"
+    },
+    {
+      "name": "不存在的账号（非 admin）→ 401",
+      "ok": true,
+      "detail": "{'status': 401}",
+      "at": "2026-12-18 11:37:06"
+    },
+    {
+      "name": "未登录 PUT 写操作 → 401（不能改配置）",
+      "ok": true,
+      "detail": "{'status': 401}",
+      "at": "2026-12-18 11:37:07"
+    },
+    {
+      "name": "伪造 DEMX_SESSION Cookie → 401",
+      "ok": true,
+      "detail": "{'status': 401}",
+      "at": "2026-12-18 11:37:08"
+    },
+    {
+      "name": "GET /api/system-config：service_key configValue/defaultValue 均为 ******、masked=true",
+      "ok": true,
+      "detail": "{'configKey': 'service_key', 'configValue': '******', 'masked': True, 'defaultValue': '******', 'description': '远程RPC服务调用时所使用的校验key（W0-B 仅掩码展示/修改不回显；W1 RPC 使用）', 'group': '8.其他功能', 'editable': True, 'updatedAt': '2026-12-18T11:29:00.108459+08:00'}",
+      "at": "2026-12-18 11:37:10"
+    },
+    {
+      "name": "PUT service_key：200，响应 {configKey,masked:true,saved:true,updatedAt}，不含 configValue/新值",
+      "ok": true,
+      "detail": "{'configKey': 'service_key', 'masked': True, 'saved': True, 'updatedAt': '2026-12-18T11:37:10.691204501+08:00'}",
+      "at": "2026-12-18 11:37:11"
+    },
+    {
+      "name": "PUT 后 GET：service_key 仍为 ******，响应不含新值",
+      "ok": true,
+      "detail": "******",
+      "at": "2026-12-18 11:37:13"
+    },
+    {
+      "name": "SQL：库内 service_key MASKED=1 且长度=新值长度（32），只查长度不查值",
+      "ok": true,
+      "detail": "[\"行号       'MASKED='||MASKED||'LEN='||LENGTH(CONFIG_VALUE)\", '1          MASKED=1 LEN=32']",
+      "at": "2026-12-18 11:37:19"
+    },
+    {
+      "name": "旋转后查 fresh 平台 server.log/server.out：新 service_key 值命中 0",
+      "ok": true,
+      "detail": "['/home/demxdev/m3-fresh/opt/logs/server.log:0', '/home/demxdev/m3-fresh/opt/logs/server.out:0']",
+      "at": "2026-12-18 11:37:27"
+    },
+    {
+      "name": "7 个 API 响应字段级扫描：无明文 password/passwordEnc/passwordCipher/agentKeyEnc/agentKeyHash/masterKey/enrollKey",
+      "ok": true,
+      "detail": "{'sensitiveKeys': [], 'keysScanned': 118}",
+      "at": "2026-12-18 11:37:38"
+    },
+    {
+      "name": "Agent 列表只返回 agentKeyMasked（形如 xxxx****xxxx）",
+      "ok": true,
+      "detail": "dd4c****d0f9",
+      "at": "2026-12-18 11:37:39"
+    },
+    {
+      "name": "数据库实例只返回 username/hasPassword=true，无 password 字段",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-18 11:37:41"
+    },
+    {
+      "name": "交叉鉴权：fresh 自己的 agentId+key → 18081 200；同一身份到 main(18080) → 401",
+      "ok": true,
+      "detail": "{'fresh_own_key_on_fresh': 200, 'fresh_key_on_main': 401, 'main_id_main_key_on_fresh': 401, 'main_own_key_on_main': 200}",
+      "at": "2026-12-18 11:37:50"
+    },
+    {
+      "name": "交叉鉴权：main 的 agentId+key → main 200；到 fresh(18081) → 401（实例间密钥互不通用）",
+      "ok": true,
+      "detail": "{'fresh_own_key_on_fresh': 200, 'fresh_key_on_main': 401, 'main_id_main_key_on_fresh': 401, 'main_own_key_on_main': 200}",
+      "at": "2026-12-18 11:37:50"
+    },
+    {
+      "name": "本地仓库/证据/文档扫描（4 个真实口令模式 × 269 个文件）：命中 0",
+      "ok": true,
+      "detail": "{'hits': 'NONE', 'filesScanned': 269}",
+      "at": "2026-12-18 11:37:50"
+    }
+  ],
+  "evidence": {
+    "serviceKeyLogScan": [
+      "/home/demxdev/m3-fresh/opt/logs/server.log:0",
+      "/home/demxdev/m3-fresh/opt/logs/server.out:0"
+    ],
+    "crossAuth": {
+      "fresh_own_key_on_fresh": 200,
+      "fresh_key_on_main": 401,
+      "main_id_main_key_on_fresh": 401,
+      "main_own_key_on_main": 200
+    },
+    "localSecretScan": {
+      "patterns": 4,
+      "filesScanned": 269,
+      "hits": "NONE"
+    },
+    "note": "端口/官方进程/Agent 监听/权限/jar 内容/SBOM/VM 侧明文扫描见 evidence/M3/scan_vm.txt 与 SBOM 清单"
+  },
+  "savedAt": "2026-12-18 11:37:50"
+}

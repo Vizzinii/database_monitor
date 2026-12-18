@@ -1,0 +1,62 @@
+﻿===== M3 全新安装冒烟（隔离实例） =====
+start_at=2026-12-18 10:26:15 CST host=kylin10 root=/home/demxdev/m3-fresh port=18081
+release_server_jar_sha256=6baa0b3c9415598ba4a1e5749a516cb14d5ee51055c99c19c6377e2076d72e92
+agent_tgz_sha256=999461431ad64d3ca104cdd707bc7b4038173eaed3b782e10976f987cac8582d
+[schema] created fresh user/schema DEMX_M3 (empty, mode DEFAULT MAIN, GRANT RESOURCE)
+[schema] before_migrations_tables=0 create_elapsed=2186ms
+[install] files placed in /home/demxdev/m3-fresh/opt (mode 600 env), elapsed=14ms
+[platform] started pid=509006 in 3154ms
+[platform] health={"status":"UP","version":"0.1.0","time":"2026-12-18T10:26:20.862249641+08:00","database":"UP"}
+[platform] auth_login_http=200
+[platform] unauth_api_hosts_http=401
+[migrations] after platform start:
+登录使用时间 : 1.891(ms)
+]0;127.0.0.1 : 5237 / DEMX_M3 disql V8
+行号       VERSION DESCRIPTION            
+---------- ------- -----------------------
+1          001     V001__init.sql
+2          002     V002__stage2_alerts.sql
+行号       N                   
+---------- --------------------
+1          15
+[agent] installed via offline package into /home/demxdev/m3-fresh/agent (agent.key generated locally; 600)
+[agent] started pid=509099 in 2059ms
+[agent] after wait: AGENT_STATUS=ONLINE elapsed=16488ms
+----- fresh schema summary -----
+登录使用时间 : 3.908(ms)
+]0;127.0.0.1 : 5237 / DEMX_M3 disql V8
+行号       VERSION
+---------- -------
+1          001
+2          002
+行号       TABLES_N            
+---------- --------------------
+1          15
+行号       AGENT_N             
+---------- --------------------
+1          1
+行号       HOST_N              
+---------- --------------------
+1          1
+行号       DB_N                
+---------- --------------------
+1          0
+行号       HOSTNAME VERSION STATUS AGENT_KEY_MASKED
+---------- -------- ------- ------ ----------------
+1          kylin10  0.1.0   ONLINE dd4c****d0f9
+行号       NAME    STATUS INNER_IP      
+---------- ------- ------ --------------
+1          kylin10 ONLINE 192.168.17.129
+----- runtime checks -----
+platform_listen=[::ffff:127.0.0.1]:18081
+agent_pid=509099 agent_listening_sockets=0
+official_dem_procs=0
+600 /home/demxdev/m3-fresh/opt/config/server.env
+600 /home/demxdev/m3-fresh/agent/conf/agent.properties
+600 /home/demxdev/m3-fresh/agent/data/state.properties
+600 /home/demxdev/m3-fresh/secrets/admin.pass
+Mem:           2908        1777         123          72        1007         838
+TOTAL_INSTALL_ELAPSED=22248ms
+end_at=2026-12-18 10:26:37 CST
+ADMIN_PASS_FILE=/home/demxdev/m3-fresh/secrets/admin.pass (host retrieves into non-synced path only)
+===== M3 fresh install done =====

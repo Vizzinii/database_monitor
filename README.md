@@ -1,8 +1,8 @@
-# southgrid-dem（南网 DEM 功能对齐平台 · 自研）
+﻿# southgrid-dem（南网 DEM 功能对齐平台 · 自研）
 
 - W0-B 自研产品仓库：平台（Java 17 / Spring Boot 3）+ 自研 Agent（Java 17）+ 达梦 DM8 存储。
 - **零依赖官方 DEM / dmagent**；官方安装仅留在测试机作对照（已停止，目录与数据保留未动）。
-- 当前进度：**W0-B 阶段一「数据通道打通」已完成（M1 通过）；阶段二「平台能看能报警」已完成（M2 通过，2026-12-18）**；阶段三（验收）待执行。
+- 当前进度：**W0-B 已完成并结项（M3 通过，2026-12-18）**：阶段一「数据通道打通」（M1）→ 阶段二「平台能看能报警」（M2）→ 阶段三「验收」（M3，Go）。阶段二经独立复核通过（[复核记录](docs/acceptance/W0B-M2-阶段二复核记录_20261218.md)）；阶段三在隔离 fresh 实例（18081 / `DEMX_M3`）完成 3.1–3.8。
 - 文档入口：
   - 设计方案 v1.0：[W0B_技术设计方案_20261217.md](../W0B_技术设计方案_20261217.md)
   - 执行计划：[W0B_执行计划_20261217.md](../W0B_执行计划_20261217.md)
@@ -11,8 +11,12 @@
   - ADR-001：[docs/adr/ADR-001-tech-stack-runtime.md](docs/adr/ADR-001-tech-stack-runtime.md)
   - 阶段一验收（M1）：[docs/acceptance/W0B-M1-阶段一验收记录_20261217.md](docs/acceptance/W0B-M1-阶段一验收记录_20261217.md)；独立复核：[W0B-M1-阶段一复核记录_20261218.md](docs/acceptance/W0B-M1-阶段一复核记录_20261218.md)
   - 阶段二验收（M2）：[docs/acceptance/W0B-M2-阶段二验收记录_20261218.md](docs/acceptance/W0B-M2-阶段二验收记录_20261218.md)；页面对照清单：[W0B-M2-页面对照清单_20261218.md](docs/acceptance/W0B-M2-页面对照清单_20261218.md)
+'  - 阶段二复核：[docs/acceptance/W0B-M2-阶段二复核记录_20261218.md](docs/acceptance/W0B-M2-阶段二复核记录_20261218.md)
   - 阶段二执行结果：[../W0B_阶段二执行结果_20261218.md](../W0B_阶段二执行结果_20261218.md)
-  - 证据目录：[evidence/M1/](evidence/M1/)、[evidence/M2/](evidence/M2/)（已同步）
+  - **阶段三验收（M3 · W0-B 结项）**：[docs/acceptance/W0B-M3-阶段三验收记录_20261218.md](docs/acceptance/W0B-M3-阶段三验收记录_20261218.md)；执行结果：[../W0B_阶段三执行结果_20261218.md](../W0B_阶段三执行结果_20261218.md)
+  - 验收用例表：[docs/acceptance/W0B-acceptance.md](docs/acceptance/W0B-acceptance.md)；页面/字段对照（M3 第二轮）：[W0B-M3-页面对照清单_20261218.md](docs/acceptance/W0B-M3-页面对照清单_20261218.md)；SBOM：[W0B-M3-SBOM_20261218.md](docs/acceptance/W0B-M3-SBOM_20261218.md)；已知问题与 W1 待办：[W0B-M3-已知问题与W1待办_20261218.md](docs/acceptance/W0B-M3-已知问题与W1待办_20261218.md)
+  - 部署/安装说明（最小版）：[docs/deployment/W0B-安装说明.md](docs/deployment/W0B-安装说明.md)
+  - 证据目录：[evidence/M1/](evidence/M1/)、[evidence/M2/](evidence/M2/)、[evidence/M3/](evidence/M3/)（已同步）'
 
 ## 目录
 
@@ -23,12 +27,13 @@ agents/demx-agent/      自研 Agent（注册/心跳/上报/配置/探针；只�
 deploy/db/migrations/   V001__init.sql + V002__stage2_alerts.sql（唯一迁移源，打包进平台 jar）
 deploy/server/          平台 server.env 样例 + start/stop/status
 deploy/agent/           Agent 安装/启停脚本 + 配置模板（install.sh 生成 agent.key）
-docs/                   协议、ADR、指标字典、验收记录
+docs/                   协议、ADR、指标字典、验收记录、deployment/（安装说明）
 libs/DmJdbcDriver.jar   DM8 JDBC 驱动 8.1.4.170（来自测试机 /dm/dmdbms/drivers/jdbc/DmJdbcDriver8.jar）
-scripts/remote/         宿主机→测试机 SSH 辅助脚本（rsh / rput / rsync）
-tests/                  M1a / M1 联调脚本、M2 自动化脚本（m2_*.py，Python 3.10 + Playwright 宿主机执行）
+scripts/remote/         宿主机→测试机 SSH 辅助脚本（rsh / rput / rsync）+ m3_fresh_install.sh（全新隔离实例安装冒烟）+ m3_scan.sh（零依赖/安全扫描）
+tests/                  M1a / M1 联调脚本、M2 自动化脚本（m2_*.py）、M3 验收脚本（m3_*.py：主流程/协议/失败恢复/失联/页面/安全，Python 3.10 + Playwright 宿主机执行）
 evidence/M1/            阶段一证据
 evidence/M2/            阶段二证据（截图、E2E 结果 JSON、SQL/端口扫描等）
+evidence/M3/            阶段三证据（fresh 实例安装/主流程/协议/失败恢复/失联/页面/安全扫描；19 文本+JSON + 34 张截图）
 ```
 
 ## 构建（测试机，JDK 17 + Maven 3.9，堆限制 320 MB）
@@ -104,8 +109,26 @@ bash scripts/remote/m1_agent_restart_check.sh
 
 > 注意：测试脚本的重跑会写入新样本/新探针（同一 Agent 下重复 `setup` 会识别既有 EXAMDB 对象）；证据 JSON 中的 agentId/hostId/dbId 为 2026-12-17 本轮实测值。`deploy/db/reset-data.sql` 可清空阶段一业务表重来（不动 `SCHEMA_VERSION` 与 `OLD_DEMX_*`）。
 
-## 范围与下一步
+## 范围与结项状态
 
 - 阶段一已完成：设计定稿、环境准备、工程骨架与 V001 迁移、协议与最短链路 M1a、自研 Agent 最小版、主机 12 项 + 数据库 20 项指标采集、配置下发与持久化联调、M1 验收。
 - 阶段二已完成（M2 通过）：最小登录、首页/主机/数据库列表与详情、添加实例表单（直连测试/代理测试）、失联判定与“未知”显示、告警引擎（JUnit 12 项状态机测试 + 真实链路 E2E）与告警页/规则页、系统配置最小页、主机网络配置、字段核对清单。
-- 下一步（阶段三）：全新安装冒烟、验收用例映射、Playwright 截图核对、零依赖与安全扫描、Go/No-Go。
+- **阶段三已完成（M3 通过，2026-12-18）→ W0-B 结项**：验收用例映射（26 条）、全新隔离实例安装冒烟（22.2s）、主流程验收（27/27）、协议负例/幂等（13/13）、失败/恢复/持久化/配置下发/告警（34/34）、失联恢复真实计时（20/20）、fresh 页面走查（20/20）、安全/凭据/交叉鉴权（17/17）、JUnit 重跑（29/29）；第二轮页面对照（D1–D15 维持）；零依赖扫描 0 命中；文档/安装说明/已知问题/SBOM/Go-No-Go。
+- 下一步（W1 起）：见 [W1 待办清单](docs/acceptance/W0B-M3-已知问题与W1待办_20261218.md)；范围外项（远程命令/批量执行/SMTP-Webhook/巡检/升级/RBAC/审计/多级汇总/API v2/离线补传等）按计划归 W1–W4。
+
+## 阶段三验收重跑（fresh 实例，18081）
+
+fresh 实例：测试机 `/home/demxdev/m3-fresh/`（opt/agent/secrets），schema `DEMX_M3`，由 `scripts/remote/m3_fresh_install.sh` 安装（先在 `m3-fresh/artifacts/` 用当前源码构建 Agent 离线包）。宿主机经 SSH 隧道把 18081 转发到本地后：
+
+```powershell
+$env:DEMX_M3_BASE="http://127.0.0.1:18081"; $env:DEMX_M3_ADMIN_PW_FILE="C:\Users\<user>\.dem-lab\m3-admin.pass"
+$env:DEMX_EXAM_PASSWORD="<EXAMDB口令>"; $env:PYTHONUTF8="1"
+python tests/m3_main_flow.py          # 27：主流程（Playwright）
+python tests/m3_protocol_checks.py    # 由宿主机经 SSH 在测试机执行（见 evidence/M3/protocol_checks_console.txt）；也可在本机 python tests/...（需 BASE=18081）
+python tests/m3_failure_recovery.py   # 34：失败/恢复/持久化/配置/告警
+python tests/m3_liveness.py           # 20：失联/恢复真实计时（约 7 分钟）
+python tests/m3_ui_walk.py            # 20：fresh 页面走查
+python tests/m3_security_scan.py      # 17：API 安全/凭据/交叉鉴权/本机明文扫描
+```
+
+> 重跑会改变 fresh 实例的业务数据（新增样本、规则/事件等）；fresh 实例的 `service_key` 已被安全扫描旋转（掩码）；口令/密钥只存测试机 `m3-fresh/secrets/`（600）与宿主机非同步 `~/.dem-lab/m3-admin.pass`（600），不入仓库。`m3_fresh_install.sh` 的 SYSDBA 口令只从环境变量 `SYSDBA_PASSWORD` 传入，不落盘。
