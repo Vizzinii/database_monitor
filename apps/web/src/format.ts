@@ -107,8 +107,16 @@ export function severityTone(sev?: string | null): 'critical' | 'warn' | 'info' 
 
 export function eventStatusText(status: string): string {
   if (status === 'ACTIVE') return '活动';
+  if (status === 'ACKNOWLEDGED') return '已认领';
+  if (status === 'IGNORED') return '已忽略';
   if (status === 'RESOLVED') return '已恢复';
+  if (status === 'CLOSED') return '已关闭';
   return status;
+}
+
+/** W2：未恢复/未关闭（活动口径）。与后端 AlertEngine.OPEN_STATUSES 一致。 */
+export function isOpenEvent(status: string): boolean {
+  return status === 'ACTIVE' || status === 'ACKNOWLEDGED' || status === 'IGNORED';
 }
 
 /**
@@ -126,7 +134,7 @@ export function healthScore(activeAlerts: number, severityCounts: { critical: nu
 export function severityCountsFor(events: { resourceType: string; resourceId: number; status: string; severity?: string | null }[], resourceType: string, resourceId: number) {
   const counts = { critical: 0, warn: 0, info: 0 };
   for (const e of events) {
-    if (e.status !== 'ACTIVE' || e.resourceType !== resourceType || e.resourceId !== resourceId) continue;
+    if (!isOpenEvent(e.status) || e.resourceType !== resourceType || e.resourceId !== resourceId) continue;
     if (e.severity === 'CRITICAL') counts.critical++;
     else if (e.severity === 'WARN') counts.warn++;
     else counts.info++;
@@ -183,6 +191,11 @@ export const METRIC_LABELS: Record<string, { label: string; unit: string }> = {
   'db.redo.usage_percent': { label: '重做日志使用率', unit: '%' },
   'db.trx.active_count': { label: '活跃事务数', unit: '' },
   'db.trx.deadlock_count': { label: '死锁累计次数', unit: '' },
+  'process.exists': { label: '进程是否存在', unit: 'bool' },
+  'process.cpu.usage_percent': { label: '进程 CPU 使用率', unit: '%' },
+  'process.memory.usage_percent': { label: '进程内存占用率', unit: '%' },
+  'process.threads': { label: '进程线程数', unit: '' },
+  'process.uptime_seconds': { label: '进程运行时长', unit: 's' },
 };
 
 export function metricLabel(metric: string): string {

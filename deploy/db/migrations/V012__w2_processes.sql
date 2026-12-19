@@ -1,0 +1,21 @@
+-- =====================================================================
+-- W2.4 进程监控（Linux /proc，Agent 主动采集；只读，不开放启停）。
+-- PROCESS 表同时是“受管进程定义 + PROCESS 资源”：资源 ID 就是本表 ID，
+-- 资源类型 PROCESS 归属 HOST；主机授权/主机所属资源组授权自动覆盖其进程。
+-- =====================================================================
+CREATE TABLE PROCESS (
+    ID BIGINT PRIMARY KEY,
+    HOST_ID BIGINT NOT NULL,
+    NAME VARCHAR(128) NOT NULL,
+    MATCH_TYPE VARCHAR(16) NOT NULL,
+    MATCH_VALUE VARCHAR(500) NOT NULL,
+    ARGS_FILTER VARCHAR(500),
+    DESCRIPTION VARCHAR(500),
+    ENABLED TINYINT DEFAULT 1 NOT NULL,
+    COLLECT_FREQ INT DEFAULT 30 NOT NULL,
+    CREATED_BY BIGINT,
+    CREATED_AT TIMESTAMP NOT NULL,
+    UPDATED_AT TIMESTAMP NOT NULL
+);
+CREATE INDEX IDX_W2_PROCESS_HOST ON PROCESS (HOST_ID, ENABLED);
+CREATE UNIQUE INDEX UX_W2_PROCESS_HOST_NAME ON PROCESS (HOST_ID, NAME);

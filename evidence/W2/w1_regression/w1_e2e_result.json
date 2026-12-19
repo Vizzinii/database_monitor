@@ -1,0 +1,379 @@
+{
+  "title": "W1.3–W1.6 端到端验收（真实 W1 实例）",
+  "passed": 60,
+  "total": 60,
+  "results": [
+    {
+      "name": "W1.4 EXAMDB 新增 12 项数据库指标均真实 OK 且有数值（非 0 假数据）",
+      "ok": true,
+      "detail": "{'db.trx.deadlock_count': 0.0, 'db.trx.active_count': 1.0, 'db.redo.usage_percent': 0.3, 'db.redo.free_mb': 765.72, 'db.redo.used_mb': 2.27, 'db.redo.total_mb': 767.99, 'db.memory.pool_used_percent': 25.56, 'db.memory.pool_total_mb': 821.69, 'db.memory.pool_used_mb': 210.06, 'db.memory.buffer_pool_hit_percent': 99.75, 'db.memory.buffer_pool_free_mb': 268.13, 'db.memory.buffer_pool_mb': 313.92}",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 数据库新指标来自真实 V$ 视图（V$BUFFERPOOL/V$MEM_POOL 可查）",
+      "ok": true,
+      "detail": "1048576 T_MB, SUM(DATA_SIZE)/1048576 D_MB FROM V$MEM_POOL;\n[-5504]:没有[SYS.V$MEM_POOL]对象的查询权限.\nSQL> \n",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 内存池已用/总量/占用率自洽（used/total≈percent）",
+      "ok": true,
+      "detail": "(210.06, 821.69)",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 缓冲池总大小按 NAME 去重后为 ~313MB（不是逐行重复计 3.8GB）",
+      "ok": true,
+      "detail": "313.92",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 新指标族进入 5m 汇总并可由 /api/metrics/query 查到",
+      "ok": true,
+      "detail": "13",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 主机磁盘读/写等待（2 项）在真实 /proc/diskstats 上有 OK 数值，无 I/O 完成时为 NO_DATA/value=null",
+      "ok": true,
+      "detail": "{'host.disk.read_wait_ms_per_op': ('OK', 1.5), 'host.disk.write_wait_ms_per_op': ('OK', 0.23)}",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 主机磁盘写等待趋势 raw 可查（点数>0）",
+      "ok": true,
+      "detail": "60",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 主机磁盘写等待趋势 5m 可查（点数>0）",
+      "ok": true,
+      "detail": "13",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 修改新族频率键 gather_db_redo_freq 15→20 返回新 configVersion",
+      "ok": true,
+      "detail": "(200, 51)",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 频率键恢复 15 并被 GET collect-config 读回（configValue=15，configVersion 继续递增）",
+      "ok": true,
+      "detail": "(200, 15, 15, 52)",
+      "at": "2026-12-19 15:54:59"
+    },
+    {
+      "name": "W1.4 错误口令负例：新族样本全部 ERROR 且 value=null（不写 0）",
+      "ok": true,
+      "detail": "{'db.memory.pool_used_percent': ('ERROR', None), 'db.memory.pool_total_mb': ('ERROR', None), 'db.memory.pool_used_mb': ('ERROR', None)}",
+      "at": "2026-12-19 15:55:14"
+    },
+    {
+      "name": "W1.4 ERROR 样本带错误原因（口令不回显在值中）",
+      "ok": true,
+      "detail": "DMException: 用户名或密码错误",
+      "at": "2026-12-19 15:55:14"
+    },
+    {
+      "name": "W1.3 清理并准备 24h 模拟夹具（独立 HOST 900001 / DB 900002）",
+      "ok": true,
+      "detail": "5238, 'W1FX', 'DB', 'agent', 0, 'UNKNOWN', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);\nSQL> COMMIT;\nSQL> \n",
+      "at": "2026-12-19 15:55:14"
+    },
+    {
+      "name": "W1.3 写入受控 24h 原始样本（CPU 134 条 + 文本 7 条，含 ERROR/NO_DATA/空档）",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:55:14"
+    },
+    {
+      "name": "W1.3 5m 逐桶与独立 Python 复算一致（avg/min/max/last/各计数）",
+      "ok": true,
+      "detail": "93 桶",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 1h 逐桶与独立 Python 复算一致（avg/min/max/last/各计数）",
+      "ok": true,
+      "detail": "20 桶",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 12h 逐桶与独立 Python 复算一致（avg/min/max/last/各计数）",
+      "ok": true,
+      "detail": "2 桶",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 空档不造点：缺失整小时（h∈{4,9,14,19}）对应 5m 桶没有点",
+      "ok": true,
+      "detail": "实际=93 期望=93",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 ERROR/NO_DATA 不计入数值统计（首桶 avg=20/min=10/max=30/last=30；ok=3,err=1,noData=1）",
+      "ok": true,
+      "detail": "{'t': '2026-12-18T00:00:00+08:00', 'avg': 20.0, 'min': 10.0, 'max': 30.0, 'last': 30.0, 'count': 5, 'okCount': 3, 'errorCount': 1, 'noDataCount': 1, 'lastText': None, 'hasError': True}",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 1h 的 avg 为 5m 桶按 OK_COUNT 加权（不是等权）；12h 的 avg 为 1h 加权",
+      "ok": true,
+      "detail": "20.0",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 文本指标仅保留最新非空 LAST_TEXT，数值列 null，不把 ERROR 文本当值",
+      "ok": true,
+      "detail": "['PRIMARY', 'STANDBY', 'NORMAL', 'MOUNT']",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 自动粒度：1h 跨度→raw；24h→5m；3d→1h；10d→12h（阈值集中配置）",
+      "ok": true,
+      "detail": "('1h→', 'raw')",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 自动粒度 24h→5m",
+      "ok": true,
+      "detail": "5m",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 自动粒度 72h→1h",
+      "ok": true,
+      "detail": "1h",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 自动粒度 240h→12h",
+      "ok": true,
+      "detail": "12h",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 非法 step=15m 返回 400",
+      "ok": true,
+      "detail": "(400, \"{'code': 'INVALID_REQUEST', 'message': 'step 仅支持 auto|raw|5m|1h|12h', 'timestamp\")",
+      "at": "2026-12-19 15:55:34"
+    },
+    {
+      "name": "W1.3 重复调度幂等：再过一周期 METRIC_ROLLUP 行数不变、无重复键",
+      "ok": true,
+      "detail": "([115], [115])",
+      "at": "2026-12-19 15:56:44"
+    },
+    {
+      "name": "W1.3 重复调度后 5m 汇总值与首次一致",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:56:44"
+    },
+    {
+      "name": "W1.5 创建规则 201（v1 版本字段）",
+      "ok": true,
+      "detail": "(201, 1)",
+      "at": "2026-12-19 15:56:44"
+    },
+    {
+      "name": "W1.5 连续 2 个 OK 样本后产生 1 条 ACTIVE 事件",
+      "ok": true,
+      "detail": "1",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 事件固化规则快照（ruleName/metric/compareOp/thresholdValue/severity/consecutiveTimes，snapshot=true）",
+      "ok": true,
+      "detail": "{'ruleName': 'W1-E2E-重做使用率', 'metric': 'db.redo.usage_percent', 'compareOp': '<', 'thresholdValue': 100.0, 'severity': 'WARN', 'consecutiveTimes': 2, 'snapshot': True}",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 修改规则阈值 200 且版本递增",
+      "ok": true,
+      "detail": "(200, 2)",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 修改规则后活动事件快照保持触发时定义（threshold 仍 100.0）",
+      "ok": true,
+      "detail": "(100.0, 'ACTIVE')",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 删除规则 200（逻辑删除）",
+      "ok": true,
+      "detail": "(200, {'deleted': True, 'id': 141125})",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 逻辑删除后规则详情 404、列表不再出现",
+      "ok": true,
+      "detail": "404",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 KI-01：删除规则后历史事件仍可读且 ruleName/metric/severity/threshold 不为 null",
+      "ok": true,
+      "detail": "('W1-E2E-重做使用率', 'db.redo.usage_percent', 'WARN', 'RESOLVED')",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 删除规则仍自动 RESOLVED 活动事件（保留既有语义）",
+      "ok": true,
+      "detail": "RESOLVED",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 规则归档 ALERT_RULE_ARCHIVE 有记录且 ALERT_RULE 行 DELETED_AT 非空（逻辑删除）",
+      "ok": true,
+      "detail": "[1, 1]",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 并发 PUT 规则 12 次全部成功（数据库行锁串行化，无 500/409）",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-19 15:57:10"
+    },
+    {
+      "name": "W1.5 并发规则写与样本评估交错后，同一 rule×resource 最多 1 条 ACTIVE（无双 ACTIVE）",
+      "ok": true,
+      "detail": "[1]",
+      "at": "2026-12-19 15:57:30"
+    },
+    {
+      "name": "W1.5 KI-03：/api/dashboard 不再返回 recentAlertTotal，activeAlertTotal 与活动告警总数同口径（均为真实 ACTIVE 数）",
+      "ok": true,
+      "detail": "(1, 1, 1)",
+      "at": "2026-12-19 15:57:30"
+    },
+    {
+      "name": "W1.6 创建 agent.ping 201（PENDING，记录创建人）",
+      "ok": true,
+      "detail": "(201, 'PENDING')",
+      "at": "2026-12-19 15:57:30"
+    },
+    {
+      "name": "W1.6 agent.ping 经真实 Agent 领取→执行→回传为 SUCCEEDED/PONG，result 含协议版本 1.2/主机名",
+      "ok": true,
+      "detail": "('SUCCEEDED', 'PONG', \"{'pong': True, 'agentId': '72583992-dee0-4da4-85c3-40e385bc60ac', 'hostId': 1033, 'hostname': 'kylin\")",
+      "at": "2026-12-19 15:57:33"
+    },
+    {
+      "name": "W1.6 同 idempotencyKey 重复创建返回同一命令（幂等，不新建）",
+      "ok": true,
+      "detail": "(201, 141251)",
+      "at": "2026-12-19 15:57:33"
+    },
+    {
+      "name": "W1.6 同 idempotencyKey 不同类型被拒 409 IDEMPOTENCY_KEY_REUSED",
+      "ok": true,
+      "detail": "(409, 'IDEMPOTENCY_KEY_REUSED')",
+      "at": "2026-12-19 15:57:33"
+    },
+    {
+      "name": "W1.6 agent.sync_config 成功（SYNC_REQUESTED，触发 Agent 重取配置）",
+      "ok": true,
+      "detail": "('SUCCEEDED', 'SYNC_REQUESTED')",
+      "at": "2026-12-19 15:57:38"
+    },
+    {
+      "name": "W1.6 collect.now(ALL) 成功（COLLECT_TRIGGERED，触发主机/已启用 DB 采集）",
+      "ok": true,
+      "detail": "('SUCCEEDED', 'COLLECT_TRIGGERED', \"{'target': 'ALL', 'triggered': True, 'host': True, 'databases': 1, 'requestedSlots': 8}\")",
+      "at": "2026-12-19 15:57:44"
+    },
+    {
+      "name": "W1.6 非白名单命令 shell.run 被拒 400（不创建命令）",
+      "ok": true,
+      "detail": "(400, 'INVALID_REQUEST')",
+      "at": "2026-12-19 15:57:44"
+    },
+    {
+      "name": "W1.6 白名单命令非法参数被拒 400",
+      "ok": true,
+      "detail": "(400, 'INVALID_REQUEST')",
+      "at": "2026-12-19 15:57:44"
+    },
+    {
+      "name": "W1.6 expiresInSec<timeoutSec 被拒 400（参数范围校验）",
+      "ok": true,
+      "detail": "(400, 'INVALID_REQUEST')",
+      "at": "2026-12-19 15:57:44"
+    },
+    {
+      "name": "W1.6 取消 PENDING 命令 200 → CANCELLED",
+      "ok": true,
+      "detail": "(200, 'CANCELLED')",
+      "at": "2026-12-19 15:57:47"
+    },
+    {
+      "name": "W1.6 重复取消终态命令 409 COMMAND_ALREADY_FINISHED",
+      "ok": true,
+      "detail": "409",
+      "at": "2026-12-19 15:57:47"
+    },
+    {
+      "name": "W1.6 已取消命令保持 CANCELLED（Agent 重启后也不执行、终态不回退）",
+      "ok": true,
+      "detail": "('CANCELLED', 0, 'CANCELLED')",
+      "at": "2026-12-19 15:57:55"
+    },
+    {
+      "name": "W1.6 Agent 重启后仍可领取并完成新的 agent.ping",
+      "ok": true,
+      "detail": "('SUCCEEDED', 201)",
+      "at": "2026-12-19 15:58:04"
+    },
+    {
+      "name": "W1.6 终态命令 cancel 返回 409 COMMAND_ALREADY_FINISHED（不覆盖终态）",
+      "ok": true,
+      "detail": "(409, 'COMMAND_ALREADY_FINISHED')",
+      "at": "2026-12-19 15:58:04"
+    },
+    {
+      "name": "W1.6 命令创建/领取/执行结果都有审计（command.create/command.result）",
+      "ok": true,
+      "detail": "(28, 30)",
+      "at": "2026-12-19 15:58:04"
+    },
+    {
+      "name": "W1.6 旧 v1.1 Agent（无 commands.v1 能力）：创建命令被拒 409 AGENT_UPGRADE_REQUIRED",
+      "ok": true,
+      "detail": "(409, 'AGENT_UPGRADE_REQUIRED')",
+      "at": "2026-12-19 15:58:04"
+    },
+    {
+      "name": "W1.6 旧 Agent 调用 /agent/commands/claim 返回 {command:null}（不进入命令路径）",
+      "ok": true,
+      "detail": "(200, {'command': None, 'serverTime': '2026-12-19T15:58:04.186266917+08:00'})",
+      "at": "2026-12-19 15:58:04"
+    },
+    {
+      "name": "W1.6 旧 Agent 命令拒绝写 FAILURE 审计（reason=AGENT_UPGRADE_REQUIRED）",
+      "ok": true,
+      "detail": "25",
+      "at": "2026-12-19 15:58:04"
+    },
+    {
+      "name": "W1.6 旧 v1.1 Agent 仍能心跳（向后兼容）",
+      "ok": true,
+      "detail": "(200, \"{'serverTime': '2026-12-19T15:58:04.192891074+08:00', 'heartbeatIntervalSec': 15\")",
+      "at": "2026-12-19 15:58:04"
+    }
+  ],
+  "evidence": {
+    "fixture_window": [
+      "2026-12-18T00:00:00+08:00",
+      "2026-12-19T00:00:00+08:00"
+    ],
+    "fixture_host": 900001,
+    "fixture_db": 900002,
+    "examDbId": 1164,
+    "hostId": 1033,
+    "expiredRuleId": 141125
+  },
+  "savedAt": "2026-12-19 15:58:04"
+}

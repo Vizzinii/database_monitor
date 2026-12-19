@@ -32,6 +32,8 @@ public final class AgentMain {
     private final PlatformClient client;
     private final HostCollector hostCollector;
     private final DbCollector dbCollector = new DbCollector();
+    private final ProcessCollector processCollector = new ProcessCollector();
+    private final AgentDeepCollector deepCollector = new AgentDeepCollector();
     private final ProbeExecutor probeExecutor = new ProbeExecutor();
     private final AgentState state;
 
@@ -52,6 +54,7 @@ public final class AgentMain {
     private final AtomicBoolean forceConfigFetch = new AtomicBoolean(false);
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final List<AgentLoops.Loop> loops = new ArrayList<>();
+    private java.util.concurrent.ExecutorService deepExecutor;
 
     private volatile CollectionScheduler scheduler;
     private volatile AgentCommandHandler commandHandler;
@@ -124,6 +127,10 @@ public final class AgentMain {
         if (handler != null) {
             handler.close();
         }
+        java.util.concurrent.ExecutorService de = deepExecutor;
+        if (de != null) {
+            de.shutdownNow();
+        }
         probeExecutor.close();
     }
 
@@ -149,6 +156,7 @@ public final class AgentMain {
         final long[] lastHeartbeatAt = {0};
         final long[] lastProbePollAt = {0};
         final long[] lastCommandPollAt = {0};
+        final long[] lastDeepAt = {0};
 
         addLoop(AgentLoops.start("demx-heartbeat", 100, () -> {
             long now = System.currentTimeMillis();
@@ -182,6 +190,14 @@ public final class AgentMain {
             if (now - lastCommandPollAt[0] >= config.commandPollIntervalMs) {
                 handler.pollOnce();
                 lastCommandPollAt[0] = System.currentTimeMillis();
+            }
+        }));
+        // W2.7 深度快照独立线程：与指标采集/心跳隔离，慢 JDBC 不阻塞心跳；每次按 DB 逐个采集。
+        addLoop(AgentLoops.start("demx-deep", 1000, () -> {
+            long now = System.currentTimeMillis();
+            if (now - lastDeepAt[0] >= config.deepCollectIntervalMs) {
+                lastDeepAt[0] = now;
+                collectDeepSnapshots();
             }
         }));
         // 主线程驻留直到收到停机信号（所有工作线程均为 daemon；主线程退出会触发 JVM 关闭）。
@@ -223,6 +239,10 @@ public final class AgentMain {
             // 旧 v1.1 服务端会忽略未知字段或仍按 capabilities 前缀判断，不影响注册/心跳/上报兼容。
             body.put("protocolVersion", PROTOCOL_VERSION);
             body.put("capabilities", AgentProtocol.CAPABILITIES);
+            List<String> caps = new ArrayList<>(AgentProtocol.CAPABILITIES);
+            caps.add("process.v1");
+            caps.add("deep.v1");
+            body.put("capabilities", caps);
             if (state.installTime != null) {
                 body.put("installTime", state.installTime);
             }
@@ -395,11 +415,29 @@ public final class AgentMain {
         }
         databases = newDatabases;
         enabledDbIds = newEnabledIds;
+        dbCollector.retainBaselines(newEnabledIds);
+        // W2.4 受管进程槽：共享 PROCESS 组（独立线程池），按主机下发的 collectFreq 周期执行。
+        JsonNode procs = b.path("processes");
+        if (procs.isArray()) {
+            for (JsonNode n : procs) {
+                long procId = n.path("id").asLong(-1);
+                if (procId < 0) {
+                    continue;
+                }
+                String matchType = n.path("matchType").asText("NAME");
+                String matchValue = n.path("matchValue").asText("");
+                String argsFilter = n.path("argsFilter").isNull() ? null : n.path("argsFilter").asText(null);
+                int freqSec = Math.max(5, n.path("collectFreq").asInt(30));
+                long pid = procId;
+                slots.add(new CollectionScheduler.SlotSpec("PROC:" + procId, "PROCESS", freqSec * 1000L,
+                    () -> processCollector.collect(pid, matchType, matchValue, argsFilter, hostId)));
+            }
+        }
+        // W2 修复：必须把 PROCESS 槽一并加入后才 setSlots（此前在追加进程槽之前调用，导致槽从未生效）。
         CollectionScheduler sched = scheduler;
         if (sched != null) {
             sched.setSlots(slots);
         }
-        dbCollector.retainBaselines(newEnabledIds);
         StringBuilder sb = new StringBuilder();
         for (DbCollector.DbTarget t : newDatabases.values()) {
             if (sb.length() > 0) {
@@ -469,6 +507,14 @@ public final class AgentMain {
                 } catch (NumberFormatException ignored) {
                     // fallthrough
                 }
+            }
+        }
+        if (slotKey != null && slotKey.startsWith("PROC:")) {
+            try {
+                long pid = Long.parseLong(slotKey.substring(5));
+                return errorSamples("PROCESS", pid, Metrics.PROCESS_FAMILY, t);
+            } catch (NumberFormatException ignored) {
+                // fallthrough
             }
         }
         Log.error("Collection error for unknown slot: " + slotKey, t);
@@ -714,6 +760,9 @@ public final class AgentMain {
                         dbGroups++;
                     }
                 }
+                int procN = sched.triggerGroup("PROCESS");
+                requested += procN;
+                m.put("processes", procN > 0);
             }
         }
         m.put("triggered", requested > 0);
@@ -721,6 +770,31 @@ public final class AgentMain {
         m.put("databases", dbGroups);
         m.put("requestedSlots", requested);
         return m;
+    }
+
+    // ------------------------------------------------------------------ W2.7 deep snapshots
+
+    /** 每个启用 DB 依次采集 SQL/INI/日志/备份/作业快照并上报；失败记录日志，不影响其它 DB/线程。 */
+    private void collectDeepSnapshots() {
+        if (agentId == null || databases.isEmpty()) {
+            return;
+        }
+        Map<Long, DbCollector.DbTarget> snapshot = databases;
+        for (DbCollector.DbTarget t : snapshot.values()) {
+            try {
+                List<Map<String, Object>> snaps = deepCollector.collect(t);
+                // 每个 DB 的 6 类快照拼成一批上报（服务端单批上限 60）。
+                Map<String, Object> body = new LinkedHashMap<>();
+                body.put("snapshots", snaps);
+                PlatformClient.Resp r = client.deepSnapshots(agentId, config.agentKey, body);
+                if (!r.ok()) {
+                    Log.warn("Deep snapshot upload failed: dbInstanceId=" + t.dbInstanceId() + " HTTP " + r.status()
+                        + " code=" + r.body().path("code").asText("?"));
+                }
+            } catch (Exception e) {
+                Log.warn("Deep snapshot collect failed: dbInstanceId=" + t.dbInstanceId() + " :: " + e.getMessage());
+            }
+        }
     }
 
     // ------------------------------------------------------------------ utils

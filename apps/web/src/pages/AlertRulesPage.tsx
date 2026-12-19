@@ -5,6 +5,7 @@ import { useAsync, ErrorBanner, EmptyState, Modal, ConfirmDialog, Spinner, useTo
 import { useRefreshOnTick, useShell, PageTabs } from '../Shell';
 import { compareText, fmtTime, metricLabel, COMPARE_OPS, SEVERITIES } from '../format';
 import { IconAlert, IconBell, IconEdit, IconPlus, IconTrash } from '../Icons';
+import { AlertTabs } from './AlertTabs';
 
 export default function AlertRulesPage() {
   const toast = useToast();
@@ -54,10 +55,7 @@ export default function AlertRulesPage() {
 
   return (
     <>
-      <PageTabs items={[
-        { label: '告警概览', to: '/alerts', icon: <IconBell size={16} /> },
-        { label: '告警规则', to: '/alerts/rules', icon: <IconAlert size={16} /> },
-      ]} />
+      <AlertTabs active="rules" />
       <div className="content-inner">
         <div className="toolbar">
           <div className="toolbar-title">告警规则（{rules.length}）</div>
@@ -97,7 +95,9 @@ export default function AlertRulesPage() {
                     <tr key={r.id} data-rule-id={r.id} data-rule-enabled={r.enabled ? '1' : '0'}>
                       <td><strong>{r.name}</strong></td>
                       <td><span className={`type-tag ${r.targetType === 'DB' ? 'type-db' : 'type-host'}`}>{r.targetType === 'DB' ? '数据库' : '主机'}</span></td>
-                      <td><div>{metricLabel(r.metric)}</div><div className="mono small muted">{r.metric}</div></td>
+                      <td><div>{metricLabel(r.metric)}</div><div className="mono small muted">{r.metric}</div>
+                        {r.configId ? <span className="w2-chip">配置 #{r.configId}（只读）</span> : <span className="w2-chip w2-chip-muted">独立规则</span>}
+                      </td>
                       <td className="mono">{compareText(r.compareOp, r.thresholdValue)}</td>
                       <td>{r.consecutiveTimes}</td>
                       <td>{r.durationSec > 0 ? `${r.durationSec}s` : '—'}</td>
@@ -106,9 +106,10 @@ export default function AlertRulesPage() {
                       <td className="small">{r.description || '—'}</td>
                       <td>{fmtTime(r.updatedAt)}</td>
                       <td className="ops-cell">
-                        {canManage && <button type="button" className="link-btn" onClick={() => setEditing(r)}><IconEdit size={13} /> 编辑</button>}
-                        {canManage && <button type="button" className="link-btn" onClick={() => void toggle(r)}>{r.enabled ? '停用' : '启用'}</button>}
-                        {canManage && <button type="button" className="link-btn link-danger" onClick={() => setDeleting(r)}><IconTrash size={13} /> 删除</button>}
+                        {canManage && !r.configId && <button type="button" className="link-btn" onClick={() => setEditing(r)}><IconEdit size={13} /> 编辑</button>}
+                        {canManage && !r.configId && <button type="button" className="link-btn" onClick={() => void toggle(r)}>{r.enabled ? '停用' : '启用'}</button>}
+                        {canManage && !r.configId && <button type="button" className="link-btn link-danger" onClick={() => setDeleting(r)}><IconTrash size={13} /> 删除</button>}
+                        {r.configId && <span className="muted small">由告警配置管理</span>}
                         {!canManage && <span className="muted small">只读（缺少 alert.manage）</span>}
                       </td>
                     </tr>

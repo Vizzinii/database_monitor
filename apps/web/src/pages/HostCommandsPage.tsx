@@ -111,6 +111,7 @@ export default function HostCommandsPage() {
   const monitorTabs = [
     ...(can('host.view') ? [{ label: '主机', to: '/hosts', icon: <IconMonitor size={16} /> }] : []),
     ...(can('db.view') ? [{ label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> }] : []),
+    ...(can('host.view') ? [{ label: '进程', to: '/processes', icon: <IconMonitor size={16} /> }] : []),
   ];
 
   async function cancel(cmd: AgentCommand) {

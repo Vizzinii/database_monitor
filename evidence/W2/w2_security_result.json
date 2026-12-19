@@ -1,0 +1,171 @@
+{
+  "title": "W2 权限隔离 / 审计 / 静默语义 E2E",
+  "passed": 27,
+  "total": 27,
+  "results": [
+    {
+      "name": "夹具 SQL：未授权主机 B / DB B / PROCESS B 创建",
+      "ok": true,
+      "detail": "1, 'W2-B-PROC', 'NAME', 'no-such', 1, 30, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);\nSQL> COMMIT;\nSQL> \n",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "管理员创建模板",
+      "ok": true,
+      "detail": "201",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "管理员创建绑定未授权主机 B 的配置",
+      "ok": true,
+      "detail": "(201, \"{'id': 7000, 'name': 'W2安全配置-B-666262', 'description': None, 'templateId': 6997, 'templateName': 'W2安全模板-666262', 'targetType': 'HOST', 'targetId': 90\")",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "创建只授权主机 A 的自定义只读角色",
+      "ok": true,
+      "detail": "(201, \"{'id': 7004, 'code': 'W2VIEW666262', 'name': 'W2 受限只读', 'description': None, 'builtin': False, 'permissions': ['host.view', 'db.view', 'alert.view'], \")",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "创建受限用户",
+      "ok": true,
+      "detail": "201",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户首次改密并登录成功",
+      "ok": true,
+      "detail": "w2user666262",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户告警配置列表不含未授权主机 B 的配置",
+      "ok": true,
+      "detail": "[1666, 2641, 3473, 5196, 5772]",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户读未授权配置详情 403",
+      "ok": true,
+      "detail": "403",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户（无 alert.manage）创建配置 403",
+      "ok": true,
+      "detail": "403",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户进程列表不含未授权主机 B 的进程",
+      "ok": true,
+      "detail": "[2015, 2361, 2896, 3557, 3914, 5657, 5709]",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户读未授权进程详情 403",
+      "ok": true,
+      "detail": "403",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户总览主机数=1（只授权主机 A），不含主机 B",
+      "ok": true,
+      "detail": "{'total': 1, 'normal': 0, 'warning': 1, 'offline': 0, 'unknown': 0}",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户资源云点图无主机 B/DB B/进程 B",
+      "ok": true,
+      "detail": "9",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户查询未授权主机告警事件 403",
+      "ok": true,
+      "detail": "403",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户查询未授权 DB 深度快照 403",
+      "ok": true,
+      "detail": "403",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户不限筛选的告警事件列表不含未授权主机 B",
+      "ok": true,
+      "detail": "8",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户创建静默 403（无 alert.manage）",
+      "ok": true,
+      "detail": "403",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "受限用户创建通知渠道 403",
+      "ok": true,
+      "detail": "403",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "通知渠道 GET 不返回明文 secret/password（只掩码）",
+      "ok": true,
+      "detail": "200",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "审计包含 alert.config.create（操作人 admin）",
+      "ok": true,
+      "detail": "10",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "审计包含 alert.template.create",
+      "ok": true,
+      "detail": "11",
+      "at": "2026-12-19 15:44:22"
+    },
+    {
+      "name": "创建 GLOBAL 静默 201 active=true",
+      "ok": true,
+      "detail": "(201, \"{'id': 7037, 'name': 'W2静默夹具-666262', 'scopeType': 'GLOBAL', 'scopeId': None, 'resourceType': None, 'startAt': '2026-12-19T15:43:22+08:00', 'endAt': '\")",
+      "at": "2026-12-19 15:44:23"
+    },
+    {
+      "name": "创建带通知渠道的 HOST 配置（静默中）",
+      "ok": true,
+      "detail": "201",
+      "at": "2026-12-19 15:44:23"
+    },
+    {
+      "name": "静默期间事件仍生成（ACTIVE）",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:45:18"
+    },
+    {
+      "name": "静默期间该事件未入队任何通知记录（只抑制通知）",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-19 15:45:18"
+    },
+    {
+      "name": "取消静默 200",
+      "ok": true,
+      "detail": "200",
+      "at": "2026-12-19 15:45:18"
+    },
+    {
+      "name": "取消静默后的状态转换重新产生通知记录（ACKNOWLEDGED × 渠道）",
+      "ok": true,
+      "detail": "1",
+      "at": "2026-12-19 15:45:18"
+    }
+  ],
+  "evidence": {},
+  "savedAt": "2026-12-19 15:45:18"
+}

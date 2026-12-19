@@ -517,3 +517,36 @@ cipherText = Base64( nonce[12 bytes] || AES-256-GCM(key=deriveKey, plaintext=UTF
 - 不实现：任意 shell/脚本、文件读写、进程启停、服务控制、SQL 执行、命令执行结果流式输出。W3/W4 如需扩展按新 type 白名单另加
   JSON Schema 与权限，不复用 `params` 的自由字段。
 - Agent 不上报/不存储命令执行历史；审计与命令状态全部在平台 `AGENT_COMMAND`/`AUDIT_LOG`。
+
+## 10. W2 增补（协议 v1.2 向后兼容）：进程配置与深度快照
+
+### 10.1 GET /agent/config 的 processes 数组（可选字段）
+
+W2 起 `GET /agent/config` 响应新增 `processes` 数组（旧 Agent 忽略未知字段）：
+
+```json
+{ "processes": [ { "id": 2015, "name": "demx-server", "matchType": "COMMAND",
+  "matchValue": "southgrid-dem-server.jar", "argsFilter": null, "collectFreq": 30 } ] }
+```
+
+- 只有 `enabled=1` 的进程定义下发；`matchType` ∈ NAME | COMMAND | PID；collectFreq 5–3600 秒。
+- Agent 为每个进程建独立调度槽（组 PROCESS，独立线程池）；槽 key `PROC:<processId>`。
+  采集失败回调生成 family=`process.stat`、resourceType=`PROCESS`、resourceId=processId 的 ERROR 样本；
+  `process.exists=0` 为真实不存在（OK），不是采集失败。
+- 新增指标：`process.exists`、`process.cpu.usage_percent`、`process.memory.usage_percent`、`process.threads`、`process.uptime_seconds`。
+- 注册 capabilities 追加 `process.v1`、`deep.v1`（W1.2 能力集不变，旧能力仍保留）。
+- 进程定义增删改会 bump CONFIG_VERSION，Agent 下一轮拉取配置并替换槽；`collect.now` 的 ALL 也会触发 PROCESS 组。
+
+### 10.2 POST /agent/deep-snapshots（W2.7）
+
+```json
+{ "snapshots": [ { "dbInstanceId": 1072, "kind": "SQL_STAT", "collectedAt": "2026-12-19T15:20:00+08:00",
+   "status": "OK", "rows": [ { "SQL_ID": 22195, "SQL_TXT": "select ...", "EXEC_TIME": 0 } ] } ] }
+```
+
+- 鉴权同其他 `/agent/**`：`X-Agent-Id` + `X-Agent-Key`；dbInstanceId 必须属于本 Agent 主机，否则 400 INVALID_RESOURCE。
+- kind ∈ SQL_STAT | SQL_DETAIL | INI | INSTANCE_LOG | BACKUP | JOB；status ∈ OK | ERROR；
+  ERROR 时 rows 必须为空且 error 必填（最多 1900 字）；OK 且 rows=[] 表示查询成功但无记录（真实空结果）。
+- 单批 ≤60 条快照；每类行数上限（服务端硬限：SQL 50/INI 1000/LOG 200/BACKUP 100/JOB 100）；
+  超限服务端截断；DATA_JSON 上限 4MB；collectedAt 必须为带偏移 ISO-8601。
+- 响应 `{accepted, serverTime}`。失败/解析错误返回结构化 400；不因一条坏快照拖垮其它已采集指标（Agent 每类独立 try/catch）。

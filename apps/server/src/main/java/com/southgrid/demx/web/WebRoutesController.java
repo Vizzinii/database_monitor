@@ -7,7 +7,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class WebRoutesController {
     @GetMapping({"/", "/login", "/hosts", "/hosts/{id:[0-9]+}", "/hosts/{id:[0-9]+}/commands",
-        "/databases", "/databases/{id:[0-9]+}", "/alerts", "/alerts/{tab:rules|events}", "/system",
+        "/databases", "/databases/{id:[0-9]+}", "/processes", "/dashboard", "/alerts",
+        "/alerts/{tab:templates|configs|silences|notify-channels|notify-records|rules|events}", "/system",
         "/system/users", "/system/roles", "/system/groups", "/system/audit"})
     public String index() {
         return "forward:/index.html";

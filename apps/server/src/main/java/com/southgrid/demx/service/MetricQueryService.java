@@ -63,8 +63,8 @@ public class MetricQueryService {
     public MetricQueryResponse query(String resourceType, Long resourceId, String metric, String fromIso,
                                      String toIso, String step) {
         String type = resourceType == null ? "" : resourceType.trim().toUpperCase(Locale.ROOT);
-        if (!"HOST".equals(type) && !"DB".equals(type)) {
-            throw ApiException.badRequest("resourceType 必须为 HOST 或 DB");
+        if (!"HOST".equals(type) && !"DB".equals(type) && !"PROCESS".equals(type)) {
+            throw ApiException.badRequest("resourceType 必须为 HOST、DB 或 PROCESS");
         }
         if (resourceId == null || resourceId <= 0) {
             throw ApiException.badRequest("resourceId 必填且必须为正整数");
@@ -101,7 +101,8 @@ public class MetricQueryService {
         if (!store.resourceExists(type, resourceId)) {
             throw ApiException.notFound("资源不存在: " + type + "/" + resourceId);
         }
-        permissions.require("HOST".equals(type) ? "host.view" : "db.view", type, resourceId);
+        permissions.require("HOST".equals(type) ? "host.view" : ("DB".equals(type) ? "db.view" : "host.view"),
+            type, resourceId);
 
         int maxPoints = Math.max(1, policy.getMaxPoints());
         List<MetricPoint> points = new ArrayList<>();

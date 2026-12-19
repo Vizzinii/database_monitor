@@ -151,7 +151,11 @@ class AlertEngineTest {
         @Override
         public AlertEvent findActiveEvent(long ruleId, String resourceType, long resourceId) {
             return events.stream().filter(e -> e.ruleId() == ruleId && e.resourceType().equals(resourceType)
-                && e.resourceId() == resourceId && "ACTIVE".equals(e.status())).findFirst().orElse(null);
+                    && e.resourceId() == resourceId && java.util.Set.of("ACTIVE", "ACKNOWLEDGED", "IGNORED", "CLOSED")
+                    .contains(e.status()))
+                .sorted(Comparator.comparing((AlertEvent e) -> "CLOSED".equals(e.status()))
+                    .thenComparing(AlertEvent::id))
+                .findFirst().orElse(null);
         }
 
         @Override
@@ -587,5 +591,100 @@ class AlertEngineTest {
         assertEquals(2, evaluated);
         assertEquals(List.of(ruleId, memRuleId), store.lockOrder, "FOR UPDATE 必须按规则 ID 升序获取（全局固定顺序）");
         assertEquals(1, store.countActive(), "memory 规则 1 次即触发；cpu 规则需 3 次暂不触发");
+    }
+
+    // ============================================================ W2 告警平台语义
+
+    @Test
+    void configuredRuleOnlyEvaluatesItsBoundResource() {
+        Map<String, Object> created = engine.createConfiguredRule(new AlertRuleRequest("配置规则·内存", "HOST",
+            "host.memory.usage_percent", ">", 80.0, 1, 0, "WARN", true, "配置生成的规则"), 900L, 1020L, 7L);
+        long configuredId = ((Number) created.get("id")).longValue();
+        assertEquals(900L, ((Number) created.get("configId")).longValue());
+        assertEquals(1020L, ((Number) created.get("targetResourceId")).longValue());
+        assertEquals(7L, ((Number) created.get("templateRuleId")).longValue());
+        // 同一指标的其它资源不能被这条配置生成的规则评估（targetResourceId=1020）
+        engine.evaluate(List.of(new SampleInput("host.stat", "HOST", 1021L, "host.memory.usage_percent", 99.0,
+            null, "%", "OK", null)), t0);
+        assertEquals(0, store.countEvents(), "配置生成规则不得命中未绑定的资源");
+        eval(memSample(91.0), 0);
+        assertEquals(1, store.countEvents(), "绑定资源 1020 的单次命中应触发");
+        assertEquals(1, store.countActive());
+        assertEquals(1, engine.evaluate(memSample(92.0), t0.plusMinutes(1)), "第二次命中只评估绑定资源");
+        assertEquals(1, store.countEvents(), "活动期间重复命中合并到同一事件");
+        assertEquals(configuredId, store.listActiveEvents().get(0).ruleId());
+    }
+
+    private void forceStatus(long eventId, String status) {
+        for (int i = 0; i < store.events.size(); i++) {
+            AlertEvent e = store.events.get(i);
+            if (e.id() == eventId) {
+                store.events.set(i, new AlertEvent(e.id(), e.ruleId(), e.resourceType(), e.resourceId(), status,
+                    e.startedAt(), e.resolvedAt(), e.triggerValue(), e.lastValue(), e.consecutiveCount(),
+                    e.lastEvaluatedAt(), e.message(), e.createdAt(), e.updatedAt(), e.ruleName(), e.targetType(),
+                    e.metric(), e.compareOp(), e.thresholdValue(), e.severity(), e.durationSec(),
+                    e.consecutiveTimes()));
+                return;
+            }
+        }
+    }
+
+    @Test
+    void acknowledgedIgnoredStayOpenAndClosedNeedsRecoveryBeforeNewEvent() {
+        long singleHitRule = ((Number) engine.createRule(new AlertRuleRequest("W2 单次规则", "HOST",
+            "host.memory.usage_percent", ">", 80.0, 1, 0, "WARN", true, null)).get("id")).longValue();
+        eval(memSample(90.0), 0);
+        AlertEvent first = store.listActiveEvents().get(0);
+        assertEquals("ACTIVE", first.status());
+        forceStatus(first.id(), "ACKNOWLEDGED");
+        eval(memSample(91.0), 1);
+        AlertEvent afterAck = store.findEvent(first.id());
+        assertEquals("ACKNOWLEDGED", afterAck.status(), "ACKNOWLEDGED 后继续命中不得回退为 ACTIVE 或新建事件");
+        forceStatus(first.id(), "IGNORED");
+        eval(memSample(92.0), 2);
+        assertEquals("IGNORED", store.findEvent(first.id()).status());
+        assertEquals(1, store.countEvents(), "ACK/IGNORE 期间重复命中只更新同一事件");
+        forceStatus(first.id(), "CLOSED");
+        eval(memSample(93.0), 3);
+        assertEquals("CLOSED", store.findEvent(first.id()).status(), "CLOSED 是终态，继续命中不得重新打开");
+        assertEquals(1, store.countEvents());
+        // 条件恢复：CLOSED 保持终态，但持久化连续计数清零
+        eval(memSample(20.0), 4);
+        assertEquals("CLOSED", store.findEvent(first.id()).status());
+        assertEquals(0, store.findState(singleHitRule, "HOST", 1020L).consecutiveCount());
+        // 恢复后的新一轮连续命中应产生新事件（不是永远静音）
+        eval(memSample(94.0), 5);
+        assertEquals(2, store.countEvents(), "恢复后新一轮命中应产生新的 ACTIVE 事件");
+        AlertEvent newest = store.listActiveEvents().stream().filter(e -> e.id() != first.id()).findFirst().orElse(null);
+        assertNotNull(newest);
+        assertEquals("ACTIVE", newest.status());
+        assertEquals(1, store.countActive());
+    }
+
+    @Test
+    void errorOrNoDataAfterCloseDoesNotResetStreakOrCreateNewEvent() {
+        long singleHitRule = ((Number) engine.createRule(new AlertRuleRequest("W2 缺失语义", "HOST",
+            "host.memory.usage_percent", ">", 80.0, 1, 0, "WARN", true, null)).get("id")).longValue();
+        eval(memSample(90.0), 0);
+        AlertEvent first = store.listActiveEvents().get(0);
+        forceStatus(first.id(), "CLOSED");
+        // ERROR / NO_DATA 完全不计入评估：不清零、不新建、不恢复
+        engine.evaluate(memSamples("ERROR", null), t0.plusMinutes(1));
+        engine.evaluate(memSamples("NO_DATA", null), t0.plusMinutes(2));
+        assertEquals("CLOSED", store.findEvent(first.id()).status());
+        assertEquals(1, store.countEvents());
+        assertEquals(1, store.findState(singleHitRule, "HOST", 1020L).consecutiveCount(),
+            "ERROR/NO_DATA 不得清零连续计数");
+        assertEquals(0, engine.evaluate(memSamples("ERROR", null), t0.plusMinutes(3)));
+        assertEquals(1, store.countEvents());
+    }
+
+    private List<SampleInput> memSample(double value) {
+        return memSamples("OK", value);
+    }
+
+    private List<SampleInput> memSamples(String status, Double value) {
+        return List.of(new SampleInput("host.stat", "HOST", 1020L, "host.memory.usage_percent", value, null, "%",
+            status, "ERROR".equals(status) ? "读取 /proc/meminfo 失败" : null));
     }
 }

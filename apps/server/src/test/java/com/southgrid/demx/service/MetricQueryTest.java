@@ -321,8 +321,14 @@ class MetricQueryTest {
             "2026-12-19T10:00:00+08:00", "auto"));
         assertEquals(HttpStatus.BAD_REQUEST, badTime.status());
         // 不支持的 resourceType / 缺 metric / 非法 resourceId
+        // W2 语义更新（记录于 W2 验收记录）：PROCESS 已成为正式资源类型（进程监控），
+        // 不再返回 400；不存在的 PROCESS 资源按既有规则返回 404（不触发权限校验）。
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
-            () -> query("PROCESS", 1L, "cpu", null, null, "auto")).status());
+            () -> query("BOGUS", 1L, "cpu", null, null, "auto")).status());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
+            () -> query("PROCESS", 0L, "cpu", null, null, "auto")).status());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ApiException.class,
+            () -> query("PROCESS", 1L, "process.exists", null, null, "auto")).status());
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
             () -> query("HOST", 1L, " ", null, null, "auto")).status());
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,

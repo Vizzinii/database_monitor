@@ -148,7 +148,8 @@ export default function HostsPage() {
     <>
       <PageTabs items={[
         ...(can('host.view') ? [{ label: '主机', to: '/hosts', icon: <IconMonitor size={16} /> }] : []),
-        ...(can('db.view') ? [{ label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> }] : []),
+    ...(can('db.view') ? [{ label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> }] : []),
+    ...(can('host.view') ? [{ label: '进程', to: '/processes', icon: <IconMonitor size={16} /> }] : []),
       ]} />
       <div className="content-inner">
         <div className="toolbar" data-testid="hosts-toolbar">

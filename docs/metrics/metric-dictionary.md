@@ -140,3 +140,20 @@ W0-A 页面列头中的 数据库级 `CPU使用率 / 内存使用率 / 磁盘读
 - 未新增等待事务指标：沿用既有 `db.trx.wait_count`（V$TRXWAIT），避免重复口径。
 - 新增频率键：`gather_db_memory_freq`、`gather_db_redo_freq`、`gather_db_trx_freq`，默认 60s、0 关闭；主机磁盘等待随 `gather_mf_stat_freq`。
 - ERROR/NO_DATA 语义：连接失败/权限错误/视图不存在→整族 ERROR（value=null）；视图无行、分母为 0、无逻辑读、无 I/O 完成→对应指标 NO_DATA（value=null，不写 0）。单族失败不影响其他族。
+
+## 9. W2.4 新增：进程指标（family `process.stat`，targetType=PROCESS）
+
+口径详见 [w2-deep-metric-spec.md](w2-deep-metric-spec.md) §1。Linux Agent 只读 `/proc`；受管进程定义 `PROCESS` 归属 HOST，主机授权自动覆盖其进程。
+
+| 指标 | 中文 | 单位 | 口径 |
+|---|---|---|---|
+| `process.exists` | 受管进程是否存在 | bool | 匹配成功=1；不匹配=0（OK，真实不存在） |
+| `process.cpu.usage_percent` | 进程 CPU 使用率 | % | 100 × Δ(utime+stime)/CLK_TCK / Δt秒；首次/间隔过短/计数回退 → NO_DATA |
+| `process.memory.usage_percent` | 进程内存占用率 | % | RSS 页数×4096 / 主机 MemTotal ×100 |
+| `process.threads` | 进程线程数 | count | /proc/<pid>/stat threads |
+| `process.uptime_seconds` | 进程运行时长 | s | /proc/uptime − starttime/CLK_TCK |
+
+- 匹配：NAME（comm 精确）/ COMMAND（cmdline 子串）/ PID；argsFilter 可选；多个匹配选启动最早（starttime 最小，同值取 PID 最小）。
+- 进程不存在：exists=0(OK)，其余指标 NO_DATA（value=null），不是 ERROR、不是 0。`/proc` 读取异常或主机失联：整族 ERROR / 状态 UNKNOWN。
+- 该族频率由 `PROCESS.COLLECT_FREQ`（5–3600 秒）控制；进程定义写入后 `CONFIG_VERSION` 递增，Agent 重新拉取配置。
+- 仅监控，不提供进程启停；历史趋势走 `/api/metrics/query?resourceType=PROCESS`（W2 已扩展汇总查询支持 PROCESS）。

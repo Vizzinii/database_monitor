@@ -63,6 +63,24 @@ public class PlatformService {
     private final PermissionService permissions;
     private final AuditService audit;
     private final ResourceGroupService resourceGroups;
+    private ProcessService processService;
+    private DeepSnapshotService deepSnapshotService;
+    private AlertPlatformService alertPlatformService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setProcessService(ProcessService processService) {
+        this.processService = processService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setDeepSnapshotService(DeepSnapshotService deepSnapshotService) {
+        this.deepSnapshotService = deepSnapshotService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAlertPlatformService(AlertPlatformService alertPlatformService) {
+        this.alertPlatformService = alertPlatformService;
+    }
 
     public PlatformService(AgentStore agents, ConfigStore configs, IngestStore ingest, ProbeStore probes,
                            CryptoService crypto, TimeService times, AlertEngine alerts,
@@ -457,6 +475,12 @@ public class PlatformService {
         tx.executeWithoutResult(status -> {
             // W1 审批整改 P0-5：删除资源前先关闭其仍为 ACTIVE 的告警事件并清连续命中状态，避免孤立告警。
             alerts.resolveActiveEventsForDeletedResource("HOST", id, "主机已删除，活动事件关闭");
+            if (processService != null) {
+                processService.deleteByHost(id);
+            }
+            if (alertPlatformService != null) {
+                alertPlatformService.handleResourceDeleted("HOST", id);
+            }
             if (resourceGroups != null) {
                 resourceGroups.removeResourceReferencesOnDelete("HOST", id);
             }
@@ -732,6 +756,12 @@ public class PlatformService {
         LocalDateTime now = times.now();
         tx.executeWithoutResult(status -> {
             alerts.resolveActiveEventsForDeletedResource("DB", id, "数据库监控对象已删除，活动事件关闭");
+            if (alertPlatformService != null) {
+                alertPlatformService.handleResourceDeleted("DB", id);
+            }
+            if (deepSnapshotService != null) {
+                deepSnapshotService.deleteForDb(id);
+            }
             if (resourceGroups != null) {
                 resourceGroups.removeResourceReferencesOnDelete("DB", id);
             }

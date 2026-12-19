@@ -164,6 +164,10 @@ public class PermissionService {
             if (!store.resourceGroupExists(resourceId)) {
                 throw notFound(type, resourceId);
             }
+        } else if ("PROCESS".equals(type)) {
+            if (!store.processExists(resourceId)) {
+                throw notFound(type, resourceId);
+            }
         }
         if (isSuperAdmin()) {
             return;
@@ -267,6 +271,39 @@ public class PermissionService {
         return new LinkedHashSet<>(visibleDbs(u));
     }
 
+    /** W2：可见受管进程 ID；主机授权/主机所属资源组授权带出其全部进程，亦支持直接 PROCESS 授权。 */
+    public Set<Long> visibleProcessIds() {
+        if (!props.getAuth().isEnabled()) {
+            return null;
+        }
+        CurrentUser u = current();
+        if (u == null) {
+            return isUnauthenticatedWeb() ? Set.of() : null;
+        }
+        if (u.superAdmin()) {
+            return null;
+        }
+        return new LinkedHashSet<>(visibleProcesses(u));
+    }
+
+    private Set<Long> visibleProcesses(CurrentUser u) {
+        Set<Long> hosts = visibleHosts(u);
+        Set<Long> out = new LinkedHashSet<>(store.processIdsOfHosts(hosts));
+        Set<Long> groups = new HashSet<>();
+        for (GrantRow g : store.grantsOfUser(u.id())) {
+            String type = normalizeType(g.resourceType());
+            if ("PROCESS".equals(type)) {
+                out.add(g.resourceId());
+            } else if ("RESOURCE_GROUP".equals(type)) {
+                groups.add(g.resourceId());
+            }
+        }
+        if (!groups.isEmpty()) {
+            out.addAll(store.processIdsInGroups(groups));
+        }
+        return out;
+    }
+
     /**
      * 可见主机对应的 Agent 业务 ID 集合（HOST.AGENT_ID 为 VARCHAR，故为 String）。
      * null 表示不限；空集合表示无可见 Agent。供 Agent 命令/审计展示等按主机范围过滤使用。
@@ -344,6 +381,8 @@ public class PermissionService {
                 return visibleHosts(u).contains(id);
             case "DB":
                 return visibleDbs(u).contains(id);
+            case "PROCESS":
+                return visibleProcesses(u).contains(id);
             case "RESOURCE_GROUP": {
                 for (GrantRow g : store.grantsOfUser(u.id())) {
                     if ("RESOURCE_GROUP".equals(normalizeType(g.resourceType())) && g.resourceId() == id) {

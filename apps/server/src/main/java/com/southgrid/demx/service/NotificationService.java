@@ -1,0 +1,696 @@
+package com.southgrid.demx.service;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.config.CryptoService;
+import com.southgrid.demx.model.Models.AlertEvent;
+import com.southgrid.demx.model.W2Models.NotifyChannelRequest;
+import com.southgrid.demx.store.AlertStore;
+import com.southgrid.demx.store.ConfigStore;
+import com.southgrid.demx.store.NotifyStore;
+import com.southgrid.demx.store.NotifyStore.ChannelRow;
+import com.southgrid.demx.store.NotifyStore.RecordRow;
+import java.net.InetAddress;
+import java.net.URI;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Lazy;
+
+/**
+ * W2.3 通知渠道、去重 outbox 与失败重试。
+ *
+ * <p>事件状态转换（TRIGGER/RESOLVED/ACKNOWLEDGED/IGNORED/CLOSED）在告警评估/处置的同一事务中，
+ * 按 (eventId, channelId, transition) 唯一键写 NOTIFY_RECORD(PENDING)；发送由 W2Scheduler 的独立线程
+ * 抢 JobLease 后领取到期记录，失败按 attempts 指数退避，达到上限改 FAILED 并支持手工重试。
+ * 静默只阻止通知入队（事件仍正常生成/更新）。渠道配置使用 CryptoService 的 notify-channel 用途加密。</p>
+ */
+@Service
+public class NotificationService {
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+    public static final String PURPOSE = CryptoService.PURPOSE_NOTIFY_CHANNEL;
+    private static final String SECRET_MASK = "******";
+    public static final Set<String> TYPES = Set.of("SMTP", "WEBHOOK");
+    public record DispatchResult(int claimed, int sent, int failed, int retried) {
+    }
+
+    private final NotifyStore store;
+    private final CryptoService crypto;
+    private final ObjectMapper json;
+    private final NotificationSender sender;
+    private final TimeService times;
+    private final PermissionService permissions;
+    private final AuditService audit;
+    private final AlertEngine alerts;
+    private final AlertStore alertStore;
+    private final ConfigStore configs;
+
+    public NotificationService(NotifyStore store, CryptoService crypto, ObjectMapper json,
+                               NotificationSender sender, TimeService times, PermissionService permissions,
+                               AuditService audit, @Lazy AlertEngine alerts, AlertStore alertStore,
+                               ConfigStore configs) {
+        this.store = store;
+        this.crypto = crypto;
+        this.json = json;
+        this.sender = sender;
+        this.times = times;
+        this.permissions = permissions;
+        this.audit = audit;
+        this.alerts = alerts;
+        this.alertStore = alertStore;
+        this.configs = configs;
+    }
+
+    // ------------------------------------------------------------------ outbox (called inside alert transaction)
+
+    /** 在告警状态转换事务内调用：为绑定渠道写 PENDING 通知记录；DEDUP 唯一防重复。 */
+    public void enqueueForEvent(AlertEvent e, String transition, Long configId) {
+        if (e == null || configId == null) {
+            return;
+        }
+        LocalDateTime now = times.now();
+        List<ChannelRow> channels = store.enabledChannelsForConfig(configId);
+        if (channels.isEmpty()) {
+            return;
+        }
+        if (store.isSilenced(e.resourceType(), e.resourceId(), configId, now)) {
+            return;
+        }
+        for (ChannelRow ch : channels) {
+            String dedup = "e:" + e.id() + ":c:" + ch.id() + ":" + transition;
+            if (store.existsDedup(dedup)) {
+                continue;
+            }
+            String payload = payloadJson(e, transition);
+            store.insertRecord(store.nextId(), e.id(), ch.id(), transition, "PENDING", 0, now, null, now,
+                null, null, dedup, payload);
+        }
+    }
+
+    private String payloadJson(AlertEvent e, String transition) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("type", "demx.alert");
+        p.put("transition", transition);
+        p.put("eventId", e.id());
+        p.put("ruleId", e.ruleId());
+        p.put("ruleName", e.ruleName());
+        p.put("severity", e.severity());
+        p.put("metric", e.metric());
+        p.put("compareOp", e.compareOp());
+        p.put("thresholdValue", e.thresholdValue());
+        p.put("currentValue", e.lastValue());
+        p.put("triggerValue", e.triggerValue());
+        p.put("resourceType", e.resourceType());
+        p.put("resourceId", e.resourceId());
+        try {
+            p.put("resourceName", alerts.resourceLabel(e.resourceType(), e.resourceId(), false));
+        } catch (RuntimeException ex) {
+            p.put("resourceName", e.resourceType() + "#" + e.resourceId());
+        }
+        p.put("status", e.status());
+        p.put("message", e.message());
+        p.put("startedAt", times.iso(e.startedAt()));
+        p.put("resolvedAt", times.iso(e.resolvedAt()));
+        p.put("occurredAt", times.isoNow());
+        try {
+            String s = json.writeValueAsString(p);
+            if (s.length() > 7900) {
+                Map<String, Object> small = new LinkedHashMap<>(p);
+                small.put("message", e.message() == null ? null
+                    : (e.message().length() > 500 ? e.message().substring(0, 500) : e.message()));
+                s = json.writeValueAsString(small);
+            }
+            return s.length() > 8000 ? s.substring(0, 8000) : s;
+        } catch (Exception ex) {
+            return "{\"type\":\"demx.alert\",\"eventId\":" + e.id() + ",\"transition\":\"" + transition + "\"}";
+        }
+    }
+
+    // ------------------------------------------------------------------ channel CRUD
+
+    public List<Map<String, Object>> listChannels() {
+        permissions.require("alert.view");
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (ChannelRow c : store.listChannels()) {
+            out.add(channelView(c));
+        }
+        return out;
+    }
+
+    public Map<String, Object> getChannel(long id) {
+        permissions.require("alert.view");
+        ChannelRow c = store.findChannel(id);
+        if (c == null) {
+            throw ApiException.notFound("通知渠道不存在: " + id);
+        }
+        return channelView(c);
+    }
+
+    public Map<String, Object> createChannel(NotifyChannelRequest req) {
+        permissions.require("alert.manage");
+        if (req == null) {
+            throw ApiException.badRequest("请求体不能为空");
+        }
+        String name = trim(req.name());
+        if (name == null || name.length() > 200) {
+            throw ApiException.badRequest("name 必填且不超过 200 字符");
+        }
+        if (store.findChannelByName(name) != null) {
+            throw ApiException.conflict("CHANNEL_NAME_CONFLICT", "通知渠道名称已存在: " + name);
+        }
+        String type = normalizeType(req.type());
+        Map<String, Object> cfg = normalizeConfig(type, req.config(), null);
+        String enc = seal(cfg);
+        long id = store.nextId();
+        NotificationService.CurrentInfo me = currentInfo();
+        store.insertChannel(id, name, type, enc, req.enabled() == null || req.enabled(), me.userId,
+            me.username, times.now());
+        auditSuccess("notify.channel.create", id, Map.of("name", name, "type", type));
+        return getChannel(id);
+    }
+
+    public Map<String, Object> updateChannel(long id, NotifyChannelRequest req) {
+        permissions.require("alert.manage");
+        ChannelRow existing = store.findChannel(id);
+        if (existing == null) {
+            throw ApiException.notFound("通知渠道不存在: " + id);
+        }
+        if (req == null) {
+            throw ApiException.badRequest("请求体不能为空");
+        }
+        String name = req.name() == null ? existing.name() : trim(req.name());
+        if (name == null || name.length() > 200) {
+            throw ApiException.badRequest("name 必填且不超过 200 字符");
+        }
+        ChannelRow sameName = store.findChannelByName(name);
+        if (sameName != null && sameName.id() != id) {
+            throw ApiException.conflict("CHANNEL_NAME_CONFLICT", "通知渠道名称已存在: " + name);
+        }
+        String type = req.type() == null || req.type().isBlank() ? existing.type() : normalizeType(req.type());
+        if (!type.equals(existing.type()) && req.config() == null) {
+            throw ApiException.badRequest("修改渠道类型必须同时提供新配置");
+        }
+        Map<String, Object> old = null;
+        if (req.config() == null) {
+            old = open(existing.configEnc());
+        }
+        Map<String, Object> cfg = normalizeConfig(type, req.config(), old == null ? (type.equals(existing.type())
+            ? open(existing.configEnc()) : null) : old);
+        boolean enabled = req.enabled() == null ? existing.enabled() : req.enabled();
+        store.updateChannel(id, name, type, seal(cfg), enabled, times.now());
+        auditSuccess("notify.channel.update", id, Map.of("name", name, "type", type, "enabled", enabled));
+        return getChannel(id);
+    }
+
+    public Map<String, Object> deleteChannel(long id) {
+        permissions.require("alert.manage");
+        ChannelRow existing = store.findChannel(id);
+        if (existing == null) {
+            throw ApiException.notFound("通知渠道不存在: " + id);
+        }
+        store.deleteChannel(id, times.now());
+        auditSuccess("notify.channel.delete", id, Map.of("name", existing.name()));
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("deleted", true);
+        m.put("id", id);
+        return m;
+    }
+
+    /** 同步测试发送（管理操作，不走后台队列）；结果同时写一条 NOTIFY_RECORD 便于查询。 */
+    public Map<String, Object> testChannel(long id) {
+        permissions.require("alert.manage");
+        ChannelRow ch = store.findChannel(id);
+        if (ch == null) {
+            throw ApiException.notFound("通知渠道不存在: " + id);
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "demx.test");
+        payload.put("message", "DEMX 通知渠道测试");
+        payload.put("channel", ch.name());
+        payload.put("occurredAt", times.isoNow());
+        String body;
+        try {
+            body = json.writeValueAsString(payload);
+        } catch (Exception e) {
+            body = "{\"type\":\"demx.test\"}";
+        }
+        long start = System.currentTimeMillis();
+        Map<String, Object> cfg;
+        try {
+            cfg = open(ch.configEnc());
+        } catch (RuntimeException e) {
+            Map<String, Object> fail = new LinkedHashMap<>();
+            fail.put("ok", false);
+            fail.put("message", "渠道配置无法解密");
+            fail.put("durationMs", 0);
+            return fail;
+        }
+        NotificationSender.SendResult res = sender.send(ch.type(), cfg, body);
+        LocalDateTime now = times.now();
+        boolean ok = res.ok();
+        long rid = store.nextId();
+        store.insertRecord(rid, null, ch.id(), "TEST", ok ? "SENT" : "FAILED", 1, now,
+            res.error() == null ? null : res.error().length() > 2000 ? res.error().substring(0, 2000) : res.error(),
+            now, ok ? now : null, res.durationMs(), "test:" + rid, body);
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("channelId", ch.id());
+        detail.put("type", ch.type());
+        detail.put("ok", ok);
+        if (audit != null) {
+            if (ok) {
+                audit.success("notify.channel.test", "NOTIFY_CHANNEL", ch.id(), detail);
+            } else {
+                audit.failure("notify.channel.test", "NOTIFY_CHANNEL", ch.id(), detail);
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>(detail);
+        out.put("message", ok ? "测试通知发送成功" : res.error());
+        out.put("durationMs", res.durationMs());
+        out.put("recordId", rid);
+        return out;
+    }
+
+    // ------------------------------------------------------------------ records / dispatch
+
+    public List<Map<String, Object>> listRecords(String status, Long channelId, Long eventId, Integer limit) {
+        permissions.require("alert.view");
+        int n = limit == null ? 100 : Math.max(1, Math.min(limit, 500));
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (RecordRow r : store.listRecords(status, channelId, eventId, n)) {
+            out.add(recordView(r));
+        }
+        return out;
+    }
+
+    public Map<String, Object> retryRecord(long id) {
+        permissions.require("alert.manage");
+        RecordRow r = store.findRecord(id);
+        if (r == null) {
+            throw ApiException.notFound("通知记录不存在: " + id);
+        }
+        if ("SENT".equals(r.status())) {
+            throw ApiException.conflict("NOTIFY_ALREADY_SENT", "通知已发送成功，无需重试");
+        }
+        int n = store.resetForRetry(id, times.now());
+        if (n != 1) {
+            throw ApiException.conflict("NOTIFY_RETRY_CONFLICT", "通知记录状态已变化，请刷新后重试");
+        }
+        auditSuccess("notify.record.retry", id, Map.of("channelId", r.channelId(), "transition", r.transition()));
+        return recordView(store.findRecord(id));
+    }
+
+    /**
+     * 领取到期记录并发送。调用方（W2Scheduler）已通过 JobLeaseService 获取 notify_dispatch 租约。
+     * 领取使用条件 UPDATE（PENDING 或已到期租约的 SENDING -> SENDING，attempts+1），发送失败按指数退避。
+     */
+    public DispatchResult dispatchDue(int maxRecords) {
+        LocalDateTime now = times.now();
+        int maxAttempts = Math.max(1, configs.systemConfigInt("notify_max_attempts", 5));
+        int baseSec = Math.max(1, configs.systemConfigInt("notify_retry_base_sec", 30));
+        int claimed = 0;
+        int sent = 0;
+        int failed = 0;
+        int retried = 0;
+        for (Long id : store.dueRecordIds(now, maxRecords)) {
+            LocalDateTime claimNow = times.now();
+            if (store.claimRecord(id, claimNow, claimNow.plusSeconds(90)) != 1) {
+                continue;
+            }
+            claimed++;
+            RecordRow r = store.findRecord(id);
+            if (r == null) {
+                continue;
+            }
+            ChannelRow ch = store.findChannel(r.channelId());
+            if (ch == null) {
+                store.markRetry(id, "FAILED", claimNow, "通知渠道已删除");
+                failed++;
+                continue;
+            }
+            if (!ch.enabled()) {
+                store.markRetry(id, "FAILED", claimNow, "通知渠道已停用");
+                failed++;
+                continue;
+            }
+            NotificationSender.SendResult res;
+            try {
+                Map<String, Object> cfg = open(ch.configEnc());
+                res = sender.send(ch.type(), cfg, r.payloadJson());
+            } catch (RuntimeException e) {
+                res = new NotificationSender.SendResult(false,
+                    e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "配置读取失败" : e.getMessage()), 0);
+            }
+            LocalDateTime done = times.now();
+            if (res.ok()) {
+                store.markSent(id, done, res.durationMs());
+                sent++;
+            } else if (r.attempts() >= maxAttempts) {
+                store.markRetry(id, "FAILED", done, res.error());
+                failed++;
+            } else {
+                int backoff = Math.min(3600, baseSec * (1 << Math.min(10, Math.max(0, r.attempts() - 1))));
+                store.markRetry(id, "PENDING", done.plusSeconds(backoff), res.error());
+                retried++;
+            }
+        }
+        if (claimed > 0) {
+            log.info("notify dispatch: claimed={} sent={} failed={} retried={}", claimed, sent, failed, retried);
+        }
+        return new DispatchResult(claimed, sent, failed, retried);
+    }
+
+    // ------------------------------------------------------------------ config normalize/seal/open
+
+    private Map<String, Object> open(String enc) {
+        String text = crypto.decryptPurpose(PURPOSE, enc);
+        try {
+            return json.readValue(text, new TypeReference<Map<String, Object>>() { });
+        } catch (Exception e) {
+            throw new IllegalStateException("通知渠道配置 JSON 损坏");
+        }
+    }
+
+    private String seal(Map<String, Object> cfg) {
+        try {
+            return crypto.encryptPurpose(PURPOSE, json.writeValueAsString(cfg));
+        } catch (Exception e) {
+            throw new IllegalStateException("通知渠道配置加密失败");
+        }
+    }
+
+    private Map<String, Object> normalizeConfig(String type, Map<String, Object> input,
+                                                 Map<String, Object> old) {
+        Map<String, Object> src = new LinkedHashMap<>();
+        if (old != null) {
+            src.putAll(old);
+        }
+        if (input != null) {
+            for (Map.Entry<String, Object> e : input.entrySet()) {
+                Object v = e.getValue();
+                if (v == null) {
+                    continue;
+                }
+                if ((e.getKey().equals("password") || e.getKey().equals("secret")) && SECRET_MASK.equals(v)) {
+                    continue;
+                }
+                src.put(e.getKey(), v);
+            }
+        }
+        boolean allowPrivate = bool(src.get("allowPrivate"));
+        if ("SMTP".equals(type)) {
+            String host = trimObj(src.get("host"));
+            int port = intVal(src.get("port"), 25);
+            String tls = src.get("tls") == null ? "NONE" : String.valueOf(src.get("tls")).trim().toUpperCase(Locale.ROOT);
+            String from = trimObj(src.get("from"));
+            String username = trimObj(src.get("username"));
+            String password = src.get("password") == null ? "" : String.valueOf(src.get("password"));
+            List<String> recipients = stringList(src.get("recipients"));
+            int timeout = intVal(src.get("timeoutSec"), 10);
+            if (host == null || port < 1 || port > 65535) {
+                throw ApiException.badRequest("SMTP host/port 配置无效");
+            }
+            if (!Set.of("NONE", "STARTTLS", "SSL").contains(tls)) {
+                throw ApiException.badRequest("SMTP tls 必须为 NONE/STARTTLS/SSL");
+            }
+            if (from == null || from.isBlank() || recipients.isEmpty()) {
+                throw ApiException.badRequest("SMTP from 必填且 recipients 至少一个");
+            }
+            if (recipsInvalid(recipients)) {
+                throw ApiException.badRequest("SMTP 收件人格式非法");
+            }
+            checkHostAllowed(host, allowPrivate);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("host", host);
+            out.put("port", port);
+            out.put("tls", tls);
+            out.put("from", from);
+            out.put("username", username == null ? "" : username);
+            out.put("password", password);
+            out.put("recipients", recipients);
+            out.put("timeoutSec", clamp(timeout, 1, 60));
+            out.put("allowPrivate", allowPrivate);
+            return out;
+        }
+        if ("WEBHOOK".equals(type)) {
+            String url = trimObj(src.get("url"));
+            if (url == null) {
+                throw ApiException.badRequest("Webhook url 必填");
+            }
+            URI uri;
+            try {
+                uri = URI.create(url);
+            } catch (RuntimeException e) {
+                throw ApiException.badRequest("Webhook url 非法");
+            }
+            if (uri.getScheme() == null || !(uri.getScheme().equalsIgnoreCase("http")
+                || uri.getScheme().equalsIgnoreCase("https")) || uri.getHost() == null) {
+                throw ApiException.badRequest("Webhook url 必须为 http/https 且包含主机");
+            }
+            if (uri.getUserInfo() != null) {
+                throw ApiException.badRequest("Webhook url 不允许包含用户信息（凭据请用 secret/headers）");
+            }
+            String method = src.get("method") == null ? "POST"
+                : String.valueOf(src.get("method")).trim().toUpperCase(Locale.ROOT);
+            if (!Set.of("POST", "PUT", "PATCH").contains(method)) {
+                throw ApiException.badRequest("Webhook method 必须为 POST/PUT/PATCH");
+            }
+            Map<String, String> headers = new LinkedHashMap<>();
+            if (src.get("headers") instanceof Map<?, ?> hm) {
+                if (hm.size() > 20) {
+                    throw ApiException.badRequest("Webhook headers 最多 20 个");
+                }
+                for (Map.Entry<?, ?> e : hm.entrySet()) {
+                    String k = String.valueOf(e.getKey());
+                    String v = String.valueOf(e.getValue());
+                    if (!k.matches("[A-Za-z0-9-]{1,64}") || v.contains("\r") || v.contains("\n") || v.length() > 1000) {
+                        throw ApiException.badRequest("Webhook header 名称/值非法");
+                    }
+                    headers.put(k, v);
+                }
+            } else if (src.get("headers") != null) {
+                throw ApiException.badRequest("Webhook headers 必须为对象");
+            }
+            checkHostAllowed(uri.getHost(), allowPrivate);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("url", url);
+            out.put("method", method);
+            out.put("headers", headers);
+            out.put("secret", src.get("secret") == null ? "" : String.valueOf(src.get("secret")));
+            out.put("timeoutSec", clamp(intVal(src.get("timeoutSec"), 10), 1, 60));
+            out.put("allowPrivate", allowPrivate);
+            return out;
+        }
+        throw ApiException.badRequest("type 必须为 SMTP 或 WEBHOOK");
+    }
+
+    private static boolean recipsInvalid(List<String> list) {
+        for (String s : list) {
+            if (s.length() > 320 || !s.matches("[^\\s@]+@[^\\s@]+")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void checkHostAllowed(String host, boolean allowPrivate) {
+        if (allowPrivate) {
+            return;
+        }
+        try {
+            for (InetAddress a : InetAddress.getAllByName(host)) {
+                if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
+                    || a.isSiteLocalAddress() || a.isMulticastAddress() || isUniqueLocal(a)
+                    || isCgnat(a)) {
+                    throw ApiException.badRequest("SSRF_GUARD",
+                        "目标主机属于本机/内网地址；如确认为受信任内网通知目标，请在渠道配置显式开启 allowPrivate");
+                }
+            }
+        } catch (ApiException e) {
+            throw e;
+        } catch (Exception e) {
+            throw ApiException.badRequest("无法解析通知目标主机: " + host);
+        }
+    }
+
+    private static boolean isUniqueLocal(InetAddress a) {
+        byte[] b = a.getAddress();
+        return b.length == 16 && (b[0] & 0xfe) == 0xfc;
+    }
+
+    private static boolean isCgnat(InetAddress a) {
+        byte[] b = a.getAddress();
+        return b.length == 4 && (b[0] & 0xff) == 100 && (b[1] & 0xc0) == 64;
+    }
+
+    private Map<String, Object> channelView(ChannelRow c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", c.id());
+        m.put("name", c.name());
+        m.put("type", c.type());
+        m.put("enabled", c.enabled());
+        m.put("createdAt", times.iso(c.createdAt()));
+        m.put("updatedAt", times.iso(c.updatedAt()));
+        Map<String, Object> safe = new LinkedHashMap<>();
+        try {
+            Map<String, Object> cfg = open(c.configEnc());
+            if ("SMTP".equals(c.type())) {
+                safe.put("host", cfg.get("host"));
+                safe.put("port", cfg.get("port"));
+                safe.put("tls", cfg.get("tls"));
+                safe.put("from", cfg.get("from"));
+                safe.put("username", cfg.get("username"));
+                safe.put("recipients", cfg.get("recipients"));
+                safe.put("timeoutSec", cfg.get("timeoutSec"));
+                safe.put("allowPrivate", cfg.get("allowPrivate"));
+                boolean set = cfg.get("password") != null && !String.valueOf(cfg.get("password")).isBlank();
+                safe.put("passwordSet", set);
+                safe.put("password", set ? SECRET_MASK : "");
+            } else {
+                String url = String.valueOf(cfg.get("url"));
+                safe.put("urlMasked", maskUrl(url));
+                safe.put("method", cfg.get("method"));
+                safe.put("timeoutSec", cfg.get("timeoutSec"));
+                safe.put("allowPrivate", cfg.get("allowPrivate"));
+                Object h = cfg.get("headers");
+                List<String> names = new ArrayList<>();
+                if (h instanceof Map<?, ?> hm) {
+                    for (Object k : hm.keySet()) {
+                        names.add(String.valueOf(k));
+                    }
+                }
+                safe.put("headerNames", names);
+                boolean set = cfg.get("secret") != null && !String.valueOf(cfg.get("secret")).isBlank();
+                safe.put("secretSet", set);
+                safe.put("secret", set ? SECRET_MASK : "");
+            }
+        } catch (RuntimeException e) {
+            safe.put("error", "配置无法读取");
+        }
+        m.put("config", safe);
+        return m;
+    }
+
+    private static String maskUrl(String url) {
+        try {
+            URI u = URI.create(url);
+            String path = u.getRawPath() == null ? "" : u.getRawPath();
+            if (path.length() > 80) {
+                path = path.substring(0, 80) + "…";
+            }
+            return u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "") + path
+                + (u.getQuery() != null ? "?***" : "");
+        } catch (RuntimeException e) {
+            return "***";
+        }
+    }
+
+    private Map<String, Object> recordView(RecordRow r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", r.id());
+        m.put("eventId", r.eventId());
+        m.put("channelId", r.channelId());
+        m.put("transition", r.transition());
+        m.put("status", r.status());
+        m.put("attempts", r.attempts());
+        m.put("nextAttemptAt", times.iso(r.nextAttemptAt()));
+        m.put("lastError", r.lastError());
+        m.put("createdAt", times.iso(r.createdAt()));
+        m.put("sentAt", times.iso(r.sentAt()));
+        m.put("durationMs", r.durationMs());
+        m.put("dedupKey", r.dedupKey());
+        try {
+            m.put("payload", json.readValue(r.payloadJson(), new TypeReference<Map<String, Object>>() { }));
+        } catch (Exception e) {
+            m.put("payload", null);
+        }
+        return m;
+    }
+
+    // ------------------------------------------------------------------ utils
+
+    private static final class CurrentInfo {
+        Long userId;
+        String username;
+    }
+
+    private CurrentInfo currentInfo() {
+        CurrentInfo i = new CurrentInfo();
+        PermissionService.CurrentUser u = permissions == null ? null : permissions.current();
+        i.userId = u == null ? null : u.id();
+        i.username = u == null ? "system" : u.username();
+        return i;
+    }
+
+    private void auditSuccess(String action, long id, Map<String, Object> detail) {
+        if (audit != null) {
+            audit.success(action, action.contains("notify") ? "NOTIFY_CHANNEL" : "NOTIFY_RECORD", id, detail);
+        }
+    }
+
+    private static String normalizeType(String t) {
+        String v = t == null ? "" : t.trim().toUpperCase(Locale.ROOT);
+        if (!TYPES.contains(v)) {
+            throw ApiException.badRequest("type 必须为 SMTP 或 WEBHOOK");
+        }
+        return v;
+    }
+
+    private static String trim(String s) {
+        return s == null ? null : s.trim();
+    }
+
+    private static String trimObj(Object v) {
+        if (v == null) {
+            return null;
+        }
+        String s = String.valueOf(v).trim();
+        return s.isEmpty() ? null : s;
+    }
+
+    private static int intVal(Object v, int fallback) {
+        if (v instanceof Number n) {
+            return n.intValue();
+        }
+        try {
+            return Integer.parseInt(String.valueOf(v).trim());
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private static boolean bool(Object v) {
+        return v instanceof Boolean b ? b : (v != null && "true".equalsIgnoreCase(String.valueOf(v)));
+    }
+
+    private static int clamp(int v, int lo, int hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    private static List<String> stringList(Object v) {
+        Set<String> out = new LinkedHashSet<>();
+        if (v instanceof Iterable<?> it) {
+            for (Object x : it) {
+                if (x != null && !String.valueOf(x).isBlank()) {
+                    out.add(String.valueOf(x).trim());
+                }
+            }
+        } else if (v != null) {
+            for (String s : String.valueOf(v).split("[,;\\n]")) {
+                if (!s.isBlank()) {
+                    out.add(s.trim());
+                }
+            }
+        }
+        return new ArrayList<>(out);
+    }
+}

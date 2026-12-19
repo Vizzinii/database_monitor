@@ -39,6 +39,9 @@ public final class MetricCatalog {
             "db.redo.total_mb", "db.redo.used_mb", "db.redo.free_mb", "db.redo.usage_percent"));
         FAMILIES.put("db.trx", List.of(
             "db.trx.active_count", "db.trx.deadlock_count"));
+        FAMILIES.put("process.stat", List.of(
+            "process.exists", "process.cpu.usage_percent", "process.memory.usage_percent",
+            "process.threads", "process.uptime_seconds"));
         info("host.cpu.usage_percent", "CPU 使用率", "%", "HOST");
         info("host.memory.usage_percent", "内存使用率", "%", "HOST");
         info("host.swap.usage_percent", "交换区使用率", "%", "HOST");
@@ -85,6 +88,11 @@ public final class MetricCatalog {
         info("db.redo.usage_percent", "重做日志使用率", "%", "DB");
         info("db.trx.active_count", "活跃事务数", "count", "DB");
         info("db.trx.deadlock_count", "死锁累计次数", "count", "DB");
+        info("process.exists", "受管进程是否存在", "bool", "PROCESS");
+        info("process.cpu.usage_percent", "进程 CPU 使用率", "%", "PROCESS");
+        info("process.memory.usage_percent", "进程内存占用率（RSS/主机内存）", "%", "PROCESS");
+        info("process.threads", "进程线程数", "count", "PROCESS");
+        info("process.uptime_seconds", "进程运行时长", "s", "PROCESS");
     }
 
     private static void info(String metric, String label, String unit, String targetType) {

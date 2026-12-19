@@ -97,6 +97,10 @@ export interface AgentNode {
 
 export interface AlertRule {
   id: number;
+  configId?: number | null;
+  targetResourceId?: number | null;
+  templateRuleId?: number | null;
+  source?: string | null;
   name: string;
   targetType: 'HOST' | 'DB' | string;
   metric: string;
@@ -381,4 +385,172 @@ export interface CommandPage {
   total: number;
   page: number;
   size: number;
+}
+
+// ============================================================================ W2 告警平台 / 通知 / 进程 / 深度监控
+
+export interface AlertTemplateRule {
+  id: number;
+  seq?: number;
+  metric: string;
+  targetType?: string | null;
+  compareOp: string;
+  thresholdValue: number;
+  windowSec: number;
+  aggFunc: string;
+  consecutiveTimes: number;
+  durationSec: number;
+  severity: string;
+  enabled: boolean;
+  description?: string | null;
+}
+
+export interface AlertTemplate {
+  id: number;
+  name: string;
+  description?: string | null;
+  enabled: boolean;
+  builtin?: boolean;
+  ruleCount?: number;
+  rules?: AlertTemplateRule[];
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface AlertConfig {
+  id: number;
+  name: string;
+  description?: string | null;
+  templateId: number;
+  templateName?: string | null;
+  targetType: string;
+  targetId: number;
+  targetName?: string | null;
+  enabled: boolean;
+  channelIds?: number[];
+  generatedRuleCount?: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface AlertSilence {
+  id: number;
+  name: string;
+  scopeType: string;
+  scopeId?: number | null;
+  resourceType?: string | null;
+  scopeName?: string | null;
+  startAt: string;
+  endAt: string;
+  reason?: string | null;
+  createdByName?: string | null;
+  createdAt?: string | null;
+  active?: boolean;
+  cancelledAt?: string | null;
+}
+
+export interface AlertEventAction {
+  id: number;
+  eventId: number;
+  action: string;
+  fromStatus?: string | null;
+  toStatus?: string | null;
+  actorName?: string | null;
+  note?: string | null;
+  createdAt?: string | null;
+}
+
+export interface NotifyChannel {
+  id: number;
+  name: string;
+  type: 'SMTP' | 'WEBHOOK' | string;
+  enabled: boolean;
+  config: Record<string, any>;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface NotifyRecord {
+  id: number;
+  eventId?: number | null;
+  channelId: number;
+  transition: string;
+  status: 'PENDING' | 'SENDING' | 'SENT' | 'FAILED' | string;
+  attempts: number;
+  nextAttemptAt?: string | null;
+  lastError?: string | null;
+  createdAt?: string | null;
+  sentAt?: string | null;
+  durationMs?: number | null;
+  dedupKey?: string | null;
+  payload?: Record<string, any> | null;
+}
+
+export interface ProcessDef {
+  id: number;
+  hostId: number;
+  hostName?: string | null;
+  name: string;
+  matchType: 'NAME' | 'COMMAND' | 'PID' | string;
+  matchValue: string;
+  argsFilter?: string | null;
+  description?: string | null;
+  enabled: boolean;
+  collectFreq: number;
+  status: 'RUNNING' | 'NOT_RUNNING' | 'UNKNOWN' | string;
+  hostStatus?: string | null;
+  latest: LatestMap;
+  activeAlerts: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface DeepSnapshot {
+  dbInstanceId?: number;
+  kind: string;
+  id?: number;
+  hasData?: boolean;
+  status?: string | null;
+  rowCount?: number;
+  collectedAt?: string | null;
+  error?: string | null;
+  message?: string | null;
+  rows: Record<string, any>[];
+}
+
+export interface ResourceMapNode {
+  resourceType: string;
+  resourceId: number;
+  name: string;
+  status: string;
+  activeAlerts: number;
+  hostId?: number | null;
+  hostName?: string | null;
+  enabled?: boolean | null;
+}
+
+export interface ResourceMapData {
+  generatedAt: string;
+  nodes: ResourceMapNode[];
+  total: number;
+}
+
+export interface OverviewDataW2 {
+  generatedAt: string;
+  hosts: { total: number; normal: number; warning: number; offline: number; unknown: number };
+  databases: { total: number; normal: number; warning: number; stopped: number; disabled: number; unknown: number };
+  processes: { total: number; running: number; stopped: number; unknown: number };
+  alerts: { activeTotal: number; bySeverity: Record<string, number>; hostActive: number; dbActive: number; processActive?: number };
+  activeAlertTotal?: number;
+  canViewHosts?: boolean;
+  canViewDatabases?: boolean;
+  canViewAlerts?: boolean;
+}
+
+export interface TopAlertItem {
+  resourceType: string;
+  resourceId: number;
+  resourceName: string;
+  count: number;
+  maxSeverity?: string | null;
 }

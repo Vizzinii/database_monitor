@@ -1,0 +1,105 @@
+{
+  "title": "W2 页面走查（W2 fresh 18085）",
+  "passed": 16,
+  "total": 16,
+  "results": [
+    {
+      "name": "首页加载：告警总览与进程总览卡片存在",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:51:40"
+    },
+    {
+      "name": "主题切换：点击后 data-theme=dark",
+      "ok": true,
+      "detail": "dark",
+      "at": "2026-12-19 15:51:41"
+    },
+    {
+      "name": "主题偏好持久化：刷新后仍为 dark",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:51:44"
+    },
+    {
+      "name": "可切回浅色主题",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:51:44"
+    },
+    {
+      "name": "基础大盘：资源总览卡片 + 告警 TOP + 资源云点图",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:51:48"
+    },
+    {
+      "name": "资源云点图渲染真实节点（主机/DB/进程）",
+      "ok": true,
+      "detail": "12",
+      "at": "2026-12-19 15:51:48"
+    },
+    {
+      "name": "告警模板页加载且显示模板列表",
+      "ok": true,
+      "detail": "11",
+      "at": "2026-12-19 15:51:52"
+    },
+    {
+      "name": "告警配置页加载",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:51:56"
+    },
+    {
+      "name": "告警静默页加载",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:52:00"
+    },
+    {
+      "name": "通知渠道页加载（渠道列表）",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:52:03"
+    },
+    {
+      "name": "通知记录页加载（含通知历史）",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 15:52:06"
+    },
+    {
+      "name": "进程监控页显示真实状态（运行中/未运行）与 CPU/内存/线程/时长",
+      "ok": true,
+      "detail": "名称\t主机\t匹配方式\t状态\tCPU%\t内存%\t线程\t运行时长\t活动告警\t采集频率\t操作\n\nW2自动化-DEMX服务-664908\nW2 E2E 真实进程\n\tkylin10\tCOMMAND w2-fresh/opt/app/southgrid-dem-server.jar\t\n运行中\n\t5.55%\t7.33%\t33\t1.1分钟\t—\t5s\t详情编辑删除\n\nW2自动化-不存在进程-664908\n\tkyli",
+      "at": "2026-12-19 15:52:10"
+    },
+    {
+      "name": "告警页 W2 页签含 告警模板/告警配置/静默 入口",
+      "ok": true,
+      "detail": "6\n活动告警\n4\n严重\n2\n一般\n0\n轻微\n0\n数据库告警\n5\n主机告警\n规则 11 条（启用 7 条）\n管理告警规则",
+      "at": "2026-12-19 15:52:13"
+    },
+    {
+      "name": "数据库详情 → INI 深度页签可打开并显示真实参数",
+      "ok": true,
+      "detail": "数据库\n/\nEXAMDB\n正常\n概览\nSQL 统计\nSQL 明细\nINI 参数\n运行日志\n备份\n作业\nINI 参数\nOK\n行数 857 · 采集时间 2026-12-19 15:52:16\n来源：V$DM_INI（最多 1000 个参数）\nPARA_NAME\tPARA_VALUE\tDEFAULT_VALUE\tDESCRIPTION\nCTL_PATH\t/dm/data/EXAMDB/dm.ctl\t—",
+      "at": "2026-12-19 15:52:19"
+    },
+    {
+      "name": "数据库详情深度页签有 SQL 统计/SQL 明细/运行日志/备份/作业 五个新增入口",
+      "ok": true,
+      "detail": "6",
+      "at": "2026-12-19 15:52:20"
+    },
+    {
+      "name": "页面无 console error / pageerror",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-19 15:52:20"
+    }
+  ],
+  "evidence": {},
+  "savedAt": "2026-12-19 15:52:20"
+}

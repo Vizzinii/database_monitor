@@ -13,6 +13,7 @@ import com.southgrid.demx.model.MetricCatalog;
 import com.southgrid.demx.store.AgentStore;
 import com.southgrid.demx.store.AlertStore;
 import com.southgrid.demx.store.ConfigStore;
+import com.southgrid.demx.store.ProcessStore;
 import java.util.Set;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -48,9 +49,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class AlertEngine {
     private static final Logger log = LoggerFactory.getLogger(AlertEngine.class);
-    public static final Set<String> TARGET_TYPES = Set.of("HOST", "DB");
+    public static final Set<String> TARGET_TYPES = Set.of("HOST", "DB", "PROCESS");
     public static final Set<String> COMPARE_OPS = Set.of(">", ">=", "<", "<=", "==", "!=");
     public static final Set<String> SEVERITIES = Set.of("CRITICAL", "WARN", "INFO");
+    public static final Set<String> OPEN_STATUSES = Set.of("ACTIVE", "ACKNOWLEDGED", "IGNORED");
 
     private final AlertStore alerts;
     private final AgentStore agents;
@@ -60,6 +62,9 @@ public class AlertEngine {
     /** W1 权限/审计（旧单测构造器为 null：不限制、不写审计）。 */
     private final PermissionService permissions;
     private final AuditService audit;
+    /** W2 可选依赖；旧单测构造器为 null（不处理 PROCESS/通知）。 */
+    private ProcessStore processStore;
+    private NotificationService notificationService;
 
     public AlertEngine(AlertStore alerts, AgentStore agents, ConfigStore configs, TimeService times,
                        org.springframework.transaction.PlatformTransactionManager txManager) {
@@ -79,9 +84,30 @@ public class AlertEngine {
         this.audit = audit;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setProcessStore(ProcessStore processStore) {
+        this.processStore = processStore;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setNotificationService(NotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
+
     /** 当前用户是否有告警查看权限点（用于仪表盘在无 alert.view 时不请求告警事件）。 */
     public boolean canViewAlerts() {
         return permissions == null || permissions.has("alert.view");
+    }
+
+    private void notifyTransition(AlertEvent e, String transition, Long configId) {
+        if (notificationService != null) {
+            try {
+                notificationService.enqueueForEvent(e, transition, configId);
+            } catch (RuntimeException ex) {
+                // 通知入队与评估同事务：异常必须向上抛出触发回滚（不能静默漏发）。
+                throw ex;
+            }
+        }
     }
 
     private boolean canViewEvent(AlertEvent e) {
@@ -102,6 +128,10 @@ public class AlertEngine {
         }
         if ("DB".equals(e.resourceType())) {
             Set<Long> vis = permissions.visibleDbIds();
+            return vis == null || vis.contains(e.resourceId());
+        }
+        if ("PROCESS".equals(e.resourceType())) {
+            Set<Long> vis = permissions.visibleProcessIds();
             return vis == null || vis.contains(e.resourceId());
         }
         return false;
@@ -151,12 +181,27 @@ public class AlertEngine {
         m.put("enabled", r.enabled());
         m.put("description", r.description());
         m.put("version", r.version());
+        m.put("configId", r.configId());
+        m.put("targetResourceId", r.targetResourceId());
+        m.put("templateRuleId", r.templateRuleId());
+        m.put("source", r.configId() == null ? "RULE" : "CONFIG");
         m.put("createdAt", times.iso(r.createdAt()));
         m.put("updatedAt", times.iso(r.updatedAt()));
         return m;
     }
 
     public Map<String, Object> createRule(AlertRuleRequest req) {
+        return createRuleInternal(req, null, null, null);
+    }
+
+    /** W2.1：由告警配置生成/同步规则；对调用方仍按 alert.manage 校验。 */
+    public Map<String, Object> createConfiguredRule(AlertRuleRequest req, long configId, long targetResourceId,
+                                                     long templateRuleId) {
+        return createRuleInternal(req, configId, targetResourceId, templateRuleId);
+    }
+
+    private Map<String, Object> createRuleInternal(AlertRuleRequest req, Long configId, Long targetResourceId,
+                                                    Long templateRuleId) {
         if (permissions != null) {
             permissions.require("alert.manage");
         }
@@ -166,7 +211,7 @@ public class AlertEngine {
             long newId = alerts.nextId();
             AlertRule saved = new AlertRule(newId, rule.name(), rule.targetType(), rule.metric(), rule.compareOp(),
                 rule.thresholdValue(), rule.consecutiveTimes(), rule.durationSec(), rule.severity(), rule.enabled(),
-                rule.description(), now, now, null, 1);
+                rule.description(), now, now, null, 1, configId, targetResourceId, templateRuleId);
             alerts.insertRule(saved);
             return newId;
         });
@@ -179,6 +224,15 @@ public class AlertEngine {
      * 与 evaluate 的 lockEnabledRules 互斥，不会丢失并发写入的计数或读到半套规则。
      */
     public Map<String, Object> updateRule(long id, AlertRuleRequest req) {
+        return updateRuleInternal(id, req, false);
+    }
+
+    /** W2：同步告警配置生成的规则（只允许配置同步内部调用；同样校验 alert.manage）。 */
+    public Map<String, Object> updateConfiguredRule(long id, AlertRuleRequest req) {
+        return updateRuleInternal(id, req, true);
+    }
+
+    private Map<String, Object> updateRuleInternal(long id, AlertRuleRequest req, boolean allowConfigured) {
         if (permissions != null) {
             permissions.require("alert.manage");
         }
@@ -188,10 +242,15 @@ public class AlertEngine {
             if (existing == null) {
                 throw ApiException.notFound("告警规则不存在: " + id);
             }
+            if (existing.configId() != null && !allowConfigured) {
+                throw ApiException.conflict("CONFIG_RULE_READONLY",
+                    "该规则由告警配置 #" + existing.configId() + " 管理，请通过告警配置修改或停用");
+            }
             AlertRule rule = validate(req, existing, now);
             AlertRule saved = new AlertRule(id, rule.name(), rule.targetType(), rule.metric(), rule.compareOp(),
                 rule.thresholdValue(), rule.consecutiveTimes(), rule.durationSec(), rule.severity(), rule.enabled(),
-                rule.description(), existing.createdAt(), now, null, existing.version() + 1);
+                rule.description(), existing.createdAt(), now, null, existing.version() + 1, existing.configId(),
+                existing.targetResourceId(), existing.templateRuleId());
             alerts.updateRule(saved);
             // 规则定义已变：清空连续命中状态（旧计数对应旧阈值/持续次数）；已有活动事件继续保留，
             // 由下一次 OK 样本按新阈值决定继续命中（更新同一事件）或恢复（RESOLVED）。
@@ -221,6 +280,10 @@ public class AlertEngine {
             if (existing == null) {
                 throw ApiException.notFound("告警规则不存在: " + id);
             }
+            if (existing.configId() != null) {
+                throw ApiException.conflict("CONFIG_RULE_READONLY",
+                    "该规则由告警配置 #" + existing.configId() + " 管理，请通过告警配置停用或删除");
+            }
             alerts.resolveActiveEventsForRule(id, now, "规则已删除，活动事件关闭");
             alerts.deleteStatesForRule(id);
             alerts.archiveRule(existing, now);
@@ -247,6 +310,9 @@ public class AlertEngine {
         m.put("durationSec", r.durationSec());
         m.put("severity", r.severity());
         m.put("enabled", r.enabled());
+        m.put("configId", r.configId());
+        m.put("targetResourceId", r.targetResourceId());
+        m.put("templateRuleId", r.templateRuleId());
         return m;
     }
 
@@ -269,7 +335,7 @@ public class AlertEngine {
             targetType = existing == null ? null : existing.targetType();
         }
         if (targetType == null || !TARGET_TYPES.contains(targetType)) {
-            throw ApiException.badRequest("targetType 必须为 HOST 或 DB");
+            throw ApiException.badRequest("targetType 必须为 HOST、DB 或 PROCESS");
         }
         String metric = trimToNull(req.metric());
         if (metric == null) {
@@ -279,7 +345,7 @@ public class AlertEngine {
         if (family == null) {
             throw ApiException.badRequest("未知指标: " + metric + "（允许的指标见 /api/metric-catalog）");
         }
-        if ("HOST".equals(targetType) != family.startsWith("host.")) {
+        if (!metricMatchesTarget(targetType, family)) {
             throw ApiException.badRequest("指标 " + metric + " 与 targetType " + targetType + " 不匹配");
         }
         String op = trimToNull(req.compareOp());
@@ -321,7 +387,26 @@ public class AlertEngine {
         }
         return new AlertRule(existing == null ? 0 : existing.id(), name, targetType, metric, op, threshold,
             consecutive, duration, severity, enabled, description, existing == null ? now : existing.createdAt(), now,
-            null, existing == null ? 0 : existing.version());
+            null, existing == null ? 0 : existing.version(), existing == null ? null : existing.configId(),
+            existing == null ? null : existing.targetResourceId(),
+            existing == null ? null : existing.templateRuleId());
+    }
+
+    /** W2：指标族与 targetType 的固定映射。 */
+    public static boolean metricMatchesTarget(String targetType, String family) {
+        if (targetType == null || family == null) {
+            return false;
+        }
+        switch (targetType) {
+            case "HOST":
+                return family.startsWith("host.");
+            case "DB":
+                return family.startsWith("db.");
+            case "PROCESS":
+                return family.startsWith("process.");
+            default:
+                return false;
+        }
     }
 
     // ------------------------------------------------------------------ evaluation
@@ -379,6 +464,11 @@ public class AlertEngine {
                     continue;
                 }
                 for (AlertRule rule : rules) {
+                    // W2.1：告警配置生成的规则只评估其绑定的资源；旧独立规则 targetResourceId=null 评估全部。
+                    if (rule.targetResourceId() != null
+                        && rule.targetResourceId().longValue() != s.resourceId().longValue()) {
+                        continue;
+                    }
                     evaluateOne(rule, s.resourceType(), s.resourceId(), s.value(), evalAt);
                     evaluated[0]++;
                 }
@@ -409,6 +499,11 @@ public class AlertEngine {
         long stateId = state == null ? alerts.nextId() : state.id();
         boolean hit = compare(value, rule.compareOp(), rule.thresholdValue());
         if (hit) {
+            // W2：「已关闭」是当前事件的终态，但条件恢复正常后新一轮连续命中应能产生新事件。
+            // 判定“新一轮”的依据是持久化状态在恢复时已清零（oldCount==0）；失败/无数据不清零。
+            if (active != null && "CLOSED".equals(active.status()) && oldCount == 0) {
+                active = null;
+            }
             int count = oldCount + 1;
             LocalDateTime first = oldCount == 0 || oldFirst == null ? evalAt : oldFirst;
             long elapsed = first == null ? 0 : Math.max(0L, Duration.between(first, evalAt).getSeconds());
@@ -426,15 +521,18 @@ public class AlertEngine {
                     AlertEvent created = new AlertEvent(alerts.nextId(), rule.id(), resourceType, resourceId, "ACTIVE",
                         evalAt, null, value, value, count, evalAt, msg, now, now).withSnapshots(rule);
                     alerts.insertEvent(created);
+                    notifyTransition(created, "TRIGGER", rule.configId());
                     String subject = resourceLabel(resourceType, resourceId, true);
                     log.info("Alert triggered: ruleId={} rule={} resource={} value={} consecutive={}", rule.id(),
                         rule.name(), subject, value, count);
                 }
             } else {
-                // 重复命中合并到同一条 ACTIVE：不新建事件，只更新最后值/次数/最后评估时间；快照保持不变
+                // W2：同一未恢复事件（ACTIVE/ACKNOWLEDGED/IGNORED/CLOSED）继续命中只更新运行值，
+                // 不新建 ACTIVE，也不回退人工处置状态；CLOSED 后在条件恢复前不会重新报警。
+                String status = active.status();
                 AlertEvent updated = new AlertEvent(active.id(), active.ruleId(), active.resourceType(),
-                    active.resourceId(), "ACTIVE", active.startedAt(), null, active.triggerValue(), value, count,
-                    evalAt, active.message(), active.createdAt(), now, active.ruleName(), active.targetType(),
+                    active.resourceId(), status, active.startedAt(), active.resolvedAt(), active.triggerValue(), value,
+                    count, evalAt, active.message(), active.createdAt(), now, active.ruleName(), active.targetType(),
                     active.metric(), active.compareOp(), active.thresholdValue(), active.severity(),
                     active.durationSec(), active.consecutiveTimes());
                 alerts.updateEvent(updated);
@@ -448,6 +546,10 @@ public class AlertEngine {
                 alerts.updateState(newState);
             }
             if (active != null) {
+                if ("CLOSED".equals(active.status())) {
+                    // 人工关闭是终态；条件恢复只清零连续计数，不把 CLOSED 改回 RESOLVED。
+                    return;
+                }
                 String msg = active.message();
                 String note = "已恢复正常：当前值 " + fmt(value) + " 不满足 " + rule.compareOp() + " " + fmt(rule.thresholdValue());
                 msg = msg == null ? note : (msg.length() + note.length() + 1 > 1000 ? msg : msg + "；" + note);
@@ -457,6 +559,7 @@ public class AlertEngine {
                     active.compareOp(), active.thresholdValue(), active.severity(), active.durationSec(),
                     active.consecutiveTimes());
                 alerts.updateEvent(resolved);
+                notifyTransition(resolved, "RESOLVED", rule.configId());
                 log.info("Alert resolved: ruleId={} resource={} value={} after={}s", rule.id(),
                     resourceType + ":" + resourceId, value, active.startedAt() == null ? 0
                         : Duration.between(active.startedAt(), evalAt).getSeconds());
@@ -544,6 +647,9 @@ public class AlertEngine {
         if ("DB".equals(resourceType)) {
             return configs.findDb(resourceId) != null;
         }
+        if ("PROCESS".equals(resourceType)) {
+            return processStore != null && processStore.find(resourceId) != null;
+        }
         return false;
     }
 
@@ -580,6 +686,7 @@ public class AlertEngine {
         m.put("consecutiveCount", e.consecutiveCount());
         m.put("lastEvaluatedAt", times.iso(e.lastEvaluatedAt()));
         m.put("message", e.message());
+        m.put("open", OPEN_STATUSES.contains(e.status()));
         return m;
     }
 
@@ -602,6 +709,7 @@ public class AlertEngine {
         bySeverity.put("INFO", 0);
         int host = 0;
         int db = 0;
+        int process = 0;
         int total = 0;
         for (AlertEvent ev : alerts.listActiveEvents()) {
             if (!canViewEvent(ev)) {
@@ -619,12 +727,15 @@ public class AlertEngine {
                 host++;
             } else if ("DB".equals(ev.resourceType())) {
                 db++;
+            } else if ("PROCESS".equals(ev.resourceType())) {
+                process++;
             }
         }
         summary.put("activeTotal", total);
         summary.put("bySeverity", bySeverity);
         summary.put("hostActive", host);
         summary.put("dbActive", db);
+        summary.put("processActive", process);
         return summary;
     }
 
@@ -642,6 +753,13 @@ public class AlertEngine {
                 return "数据库#" + resourceId;
             }
             return forLog ? "DB[" + d.id() + "] " + d.name() : d.name();
+        }
+        if ("PROCESS".equals(resourceType)) {
+            com.southgrid.demx.model.W2Models.ProcessDef p = processStore == null ? null : processStore.find(resourceId);
+            if (p == null) {
+                return "进程#" + resourceId;
+            }
+            return forLog ? "PROCESS[" + p.id() + "] " + p.name() : p.name();
         }
         return resourceType + "#" + resourceId;
     }

@@ -478,3 +478,104 @@ select.input { padding-right: 24px; }
   .perm-grid { grid-template-columns: 1fr; }
   .audit-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
++
+/* ==========================================================================
+   W2：深浅主题 token（亮色已在 :root 定义；暗色用 data-theme=dark 覆盖）
+   ========================================================================== */
+:root[data-theme="dark"] {
+  --blue: #5b8cff;
+  --blue-dark: #3f72eb;
+  --blue-soft: #1b2a4a;
+  --cyan: #3fb6dd;
+  --cyan-soft: #16323e;
+  --bg: #0d131f;
+  --card: #151e2d;
+  --border: #263248;
+  --line: #202b3d;
+  --text: #dbe4f3;
+  --text-2: #a9b7cd;
+  --muted: #7d8ca4;
+  --ok: #4ac486;
+  --ok-soft: #123326;
+  --orange: #f0a04b;
+  --orange-soft: #3a2a15;
+  --red: #f26b70;
+  --red-soft: #3a1c22;
+  --purple: #a58bf0;
+  --yellow: #e7b93d;
+}
+:root[data-theme="dark"] body { background: var(--bg); color: var(--text); }
+:root[data-theme="dark"] .rail, :root[data-theme="dark"] .topbar, :root[data-theme="dark"] .page-tabs,
+:root[data-theme="dark"] .detail-head, :root[data-theme="dark"] .modal, :root[data-theme="dark"] .user-menu,
+:root[data-theme="dark"] .drop-menu, :root[data-theme="dark"] .login-card, :root[data-theme="dark"] .table th,
+:root[data-theme="dark"] .toast, :root[data-theme="dark"] .stat-box, :root[data-theme="dark"] .metric-tile,
+:root[data-theme="dark"] .grant-col { background: var(--card); color: var(--text); }
+:root[data-theme="dark"] .input, :root[data-theme="dark"] .btn, :root[data-theme="dark"] .chip,
+:root[data-theme="dark"] .search-box { background: #1a2435; color: var(--text); border-color: var(--border); }
+:root[data-theme="dark"] code { background: #202c40; }
+:root[data-theme="dark"] .rail-item { color: #a7b4c9; }
+:root[data-theme="dark"] .rail-item:hover, :root[data-theme="dark"] .rail-item.active { background: #1b2a44; }
+:root[data-theme="dark"] .page-tab:hover, :root[data-theme="dark"] .page-tab.active { background: #1b2a44; }
+:root[data-theme="dark"] .table td, :root[data-theme="dark"] .table th { border-bottom-color: var(--line); }
+:root[data-theme="dark"] .table th { color: var(--text-2); }
+:root[data-theme="dark"] .table tbody tr:hover { background: #1a2537; }
+:root[data-theme="dark"] .table .group-row td { background: #182233; color: var(--text); }
+:root[data-theme="dark"] .card-title, :root[data-theme="dark"] .toolbar-title { color: var(--text); }
+:root[data-theme="dark"] a { color: var(--blue); }
+:root[data-theme="dark"] .error-banner { color: #ffb0b2; border-color: #5a2d33; }
+:root[data-theme="dark"] .form-error { color: #ffb0b2; border-color: #5a2d33; }
+:root[data-theme="dark"] .sev-info { background: #1b2b50; color: var(--blue); }
+:root[data-theme="dark"] .res-db { background: #1b2b50; }
+:root[data-theme="dark"] .type-db { background: #16323e; color: var(--cyan); }
+:root[data-theme="dark"] .audit-detail-row td, :root[data-theme="dark"] .grant-col { background: #162031; }
+:root[data-theme="dark"] .audit-detail-json { background: #111a29; }
+:root[data-theme="dark"] .login-page { background: radial-gradient(1100px 600px at 30% 46%, #17253f 0%, #0e1626 60%, #0b111c 100%); }
+:root[data-theme="dark"] .login-title, :root[data-theme="dark"] .login-logo-text { color: var(--text); }
+:root[data-theme="dark"] .login-field { background: #111a29; border-color: var(--border); }
+:root[data-theme="dark"] .login-field:focus-within { background: #172235; }
+:root[data-theme="dark"] .login-card { box-shadow: 0 18px 50px -16px rgba(0, 0, 0, 0.6); }
+:root[data-theme="dark"] .modal-overlay { background: rgba(3, 7, 14, 0.65); }
+:root[data-theme="dark"] .stat-box { border-color: var(--border); }
+:root[data-theme="dark"] .content, :root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="dark"] .empty, :root[data-theme="dark"] .muted { color: var(--muted); }
+
+/* ==========================================================================
+   W2 新页面样式：告警平台 / 通知 / 进程 / 大盘 / 资源云点图 / 深度监控
+   ========================================================================== */
+.theme-toggle { display: inline-flex; align-items: center; gap: 4px; }
+.w2-subtabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.w2-subtab { border: 0; background: transparent; padding: 7px 14px; color: var(--text-2); border-bottom: 2px solid transparent; font-size: 13px; }
+.w2-subtab.active { color: var(--blue); border-bottom-color: var(--blue); font-weight: 600; }
+.w2-chip { display: inline-block; padding: 1px 7px; border-radius: 9px; background: var(--blue-soft); color: var(--blue); font-size: 11px; }
+.w2-chip-ok { background: var(--ok-soft); color: var(--ok); }
+.w2-chip-warn { background: var(--orange-soft); color: var(--orange); }
+.w2-chip-err { background: var(--red-soft); color: var(--red); }
+.w2-chip-muted { background: var(--line); color: var(--muted); }
+.w2-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.w2-card { padding: 12px 14px; }
+.w2-stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.w2-stat { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; cursor: pointer; background: var(--card); text-align: left; }
+.w2-stat:hover { border-color: var(--blue); }
+.w2-stat-num { font-size: 26px; font-weight: 700; }
+.w2-stat-label { font-size: 12px; color: var(--muted); }
+.w2-map-wrap { position: relative; border: 1px solid var(--border); border-radius: 8px; padding: 12px; background: radial-gradient(circle at 50% 40%, var(--blue-soft), transparent 70%); min-height: 280px; }
+.w2-map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.w2-map-node { display: block; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; background: var(--card); cursor: pointer; text-align: left; }
+.w2-map-node:hover { border-color: var(--blue); }
+.w2-map-node.active { box-shadow: inset 0 0 0 2px var(--blue); }
+.w2-map-node .nm { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w2-map-node .meta { font-size: 11px; color: var(--muted); }
+.w2-map-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 11.5px; margin-top: 8px; }
+.w2-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.w2-dot-ok { background: var(--ok); }
+.w2-dot-warn { background: var(--orange); }
+.w2-dot-err { background: var(--red); }
+.w2-dot-unknown { background: var(--muted); }
+.w2-rule-list { margin: 0; padding: 0; list-style: none; }
+.w2-rule-item { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+.w2-deep-table td { vertical-align: top; font-size: 12px; }
+.w2-sql { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; white-space: pre-wrap; word-break: break-all; max-width: 540px; }
+.w2-notify-note { font-size: 11px; color: var(--muted); }
+.w2-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.w2-action-log { margin: 8px 0 0; padding-left: 16px; font-size: 12px; line-height: 1.8; color: var(--text-2); }
+.w2-theme-label { font-size: 11px; color: var(--muted); }

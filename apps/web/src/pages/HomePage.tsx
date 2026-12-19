@@ -1,15 +1,16 @@
 import React, { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
-import type { AlertEvent, DashboardData } from '../types';
+import type { AlertEvent, DashboardData, OverviewDataW2 } from '../types';
 import { useAsync, EmptyState, ErrorBanner, SeverityBadge, Spinner } from '../ui';
 import { useRefreshOnTick, useShell, PageTabs } from '../Shell';
-import { fmtTime } from '../format';
+import { fmtTime, isOpenEvent } from '../format';
 import { IconArrowRight, IconDatabase, IconHome, IconHost } from '../Icons';
 
 interface HomeData {
   dash: DashboardData;
   active: AlertEvent[];
+  ov: OverviewDataW2 | null;
 }
 
 export default function HomePage() {
@@ -18,14 +19,15 @@ export default function HomePage() {
   const canAlertView = can('alert.view');
   const { data, loading, error, reload } = useAsync<HomeData>(async () => {
     // 无 alert.view 权限的账号不请求告警事件（避免整页 403）；告警总览仅显示 dashboard 返回的汇总数字。
-    const [dash, active] = await Promise.all([
+    const [dash, active, ov] = await Promise.all([
       api<DashboardData>('/api/dashboard'),
       canAlertView
         ? api<{ items: AlertEvent[] }>('/api/alert-events?status=ACTIVE&limit=500').catch(() => ({ items: [] as AlertEvent[] }))
         : Promise.resolve({ items: [] as AlertEvent[] }),
+      api<OverviewDataW2>('/api/dashboard/overview').catch(() => null),
     ]);
     markUpdated();
-    return { dash, active: active.items || [] };
+    return { dash, active: active.items || [], ov };
   }, [canAlertView]);
   useRefreshOnTick(reload);
 
@@ -37,7 +39,7 @@ export default function HomePage() {
     const host = empty();
     const db = empty();
     for (const e of active) {
-      if (e.status !== 'ACTIVE') continue;
+      if (!isOpenEvent(e.status)) continue;
       const target = e.resourceType === 'HOST' ? host : e.resourceType === 'DB' ? db : null;
       if (!target) continue;
       target.total++;
@@ -53,10 +55,12 @@ export default function HomePage() {
   const hostCard = dash?.hosts;
   const dbEmpty = !dbCard || dbCard.total === 0;
   const hostEmpty = !hostCard || hostCard.total === 0;
+  const procCard = data?.ov?.processes;
 
   return (
     <>
-      <PageTabs items={[{ label: '首页', to: '/', icon: <IconHome size={16} /> }]} />
+      <PageTabs items={[{ label: '首页', to: '/', icon: <IconHome size={16} /> },
+        { label: '基础大盘', to: '/dashboard', icon: <IconHome size={16} /> }]} />
       <div className="content-inner">
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !dash && <div className="card loading-card"><Spinner /> 加载中…</div>}
@@ -90,7 +94,7 @@ export default function HomePage() {
                 </div>
                 <div className="alert-overview-note">
                   <div>仅统计<strong>活动</strong>告警事件（ACTIVE），已恢复事件不计入。</div>
-                  <div>进程告警不在 W0-B 范围。</div>
+                  <div>活动告警含已认领/已忽略未恢复事件；进程告警按目标类型 PROCESS 统计。</div>
                   {canAlertView && <button type="button" className="link-btn" onClick={() => navigate('/alerts')}>查看全部告警 <IconArrowRight size={13} /></button>}
                 </div>
               </div>
@@ -122,6 +126,20 @@ export default function HomePage() {
                 <StatBox label="未知" value={hostEmpty ? '--' : hostCard!.unknown} tone="normal" testId="home-host-unknown" onClick={() => navigate('/hosts')} />
               </div>
               {hostEmpty && <EmptyState>当前没有管理任何主机。</EmptyState>}
+            </section>
+
+            <section className="card overview-block" data-testid="home-process-overview">
+              <div className="overview-head">
+                <div className="card-title">进程总览</div>
+                <div className="overview-total">受管进程总数：{procCard ? procCard.total : '--'}</div>
+                <button type="button" className="link-btn" onClick={() => navigate('/processes')}>查看进程 <IconArrowRight size={13} /></button>
+              </div>
+              <div className="stat-box-row">
+                <StatBox label="运行中" value={procCard ? procCard.running : '--'} tone="normal" testId="home-process-running" onClick={() => navigate('/processes')} />
+                <StatBox label="未运行" value={procCard ? procCard.stopped : '--'} tone="normal" testId="home-process-stopped" onClick={() => navigate('/processes')} />
+                <StatBox label="未知" value={procCard ? procCard.unknown : '--'} tone="normal" testId="home-process-unknown" onClick={() => navigate('/processes')} />
+              </div>
+              {procCard && procCard.total === 0 && <EmptyState>尚未登记受管进程。前往“监控 → 进程”登记；仅监控，不提供启停。</EmptyState>}
             </section>
 
             <section className="card latest-alerts-card" data-testid="home-latest-alerts">

@@ -38,6 +38,7 @@ public class CryptoDomainMigrator implements ApplicationRunner {
         migrate("AGENT_NODE", "ID", "AGENT_KEY_ENC", CryptoService.PURPOSE_AGENT_KEY);
         migrate("DB_CREDENTIAL", "ID", "PASSWORD_ENC", CryptoService.PURPOSE_DB_CREDENTIAL);
         migrate("PROBE_TASK", "PROBE_ID", "PASSWORD_ENC", CryptoService.PURPOSE_PROBE_TASK);
+        migrate("NOTIFY_CHANNEL", "ID", "CONFIG_ENC", CryptoService.PURPOSE_NOTIFY_CHANNEL);
     }
 
     private void migrate(String table, String idColumn, String valueColumn, String purpose) {

@@ -43,6 +43,53 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
   const [config, setConfig] = useState<SystemConfigItem[]>([]);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [userMenu, setUserMenu] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+    (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark') ? 'dark' : 'light');
+  const sseSig = useRef('');
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { window.localStorage.setItem('demx.theme', theme); } catch { /* ignore */ }
+  }, [theme]);
+
+  // W2.5：SSE 只推有变化的摘要；收到变化时触发既有局部刷新钩子。不支持/断开时仍保留定时轮询降级。
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    let es: EventSource | null = null;
+    let timer: number | null = null;
+    let closed = false;
+    const connect = () => {
+      if (closed) return;
+      try {
+        es = new EventSource('/api/events/stream');
+        es.addEventListener('snapshot', (ev: any) => {
+          try {
+            const d = JSON.parse(ev.data);
+            const sig = String(d.signature || '');
+            if (sig && sig !== sseSig.current) {
+              const first = sseSig.current === '';
+              sseSig.current = sig;
+              if (!first) setRefreshTick((n) => n + 1);
+            }
+          } catch { /* ignore malformed */ }
+        });
+        es.onerror = () => {
+          es?.close();
+          es = null;
+          if (!closed) timer = window.setTimeout(connect, 8000);
+        };
+      } catch { /* EventSource unavailable: polling remains */ }
+    };
+    // 延迟 2.5s 再连接 SSE：避免首屏加载期间 EventSource 长连接让“网络空闲”判定永远不成立
+    // （W1 页面走查等使用 wait_until=networkidle 的自动化依赖这一点）；实时刷新在首屏后自动建立。
+    const startTimer = window.setTimeout(connect, 2500);
+    return () => {
+      closed = true;
+      window.clearTimeout(startTimer);
+      es?.close();
+      if (timer) window.clearTimeout(timer);
+    };
+  }, []);
 
   const can = useCallback((permission: string) => hasPermission(me, permission), [me]);
 
@@ -174,6 +221,11 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
               <span className="refresh-time" data-testid="refresh-time">刷新时间：{timeText}</span>
               <button type="button" className="btn btn-sm" onClick={manualRefresh} title="立即刷新当前页数据">
                 <IconRefresh size={14} /> 刷新
+              </button>
+              <button type="button" className="btn btn-sm theme-toggle" data-testid="theme-toggle"
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                title={theme === 'dark' ? '切换到浅色主题' : '切换到深色主题'}>
+                {theme === 'dark' ? '浅色' : '深色'}
               </button>
               <button type="button" className={`btn btn-sm auto-btn ${auto ? 'auto-on' : ''}`} onClick={() => setAuto(!auto)}
                 title={auto ? '点击暂停自动刷新' : '点击继续自动刷新'}>

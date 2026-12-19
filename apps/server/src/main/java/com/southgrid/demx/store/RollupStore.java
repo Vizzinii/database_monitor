@@ -143,6 +143,8 @@ public class RollupStore {
             count = jdbc.queryForObject("SELECT COUNT(*) FROM HOST WHERE ID=?", Integer.class, resourceId);
         } else if ("DB".equals(resourceType)) {
             count = jdbc.queryForObject("SELECT COUNT(*) FROM DB_INSTANCE WHERE ID=?", Integer.class, resourceId);
+        } else if ("PROCESS".equals(resourceType)) {
+            count = jdbc.queryForObject("SELECT COUNT(*) FROM PROCESS WHERE ID=?", Integer.class, resourceId);
         } else {
             return false;
         }

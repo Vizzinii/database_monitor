@@ -68,13 +68,23 @@ public final class Models {
     public record AlertRule(long id, String name, String targetType, String metric, String compareOp,
                             double thresholdValue, int consecutiveTimes, int durationSec, String severity,
                             boolean enabled, String description, LocalDateTime createdAt, LocalDateTime updatedAt,
-                            LocalDateTime deletedAt, int version) {
+                            LocalDateTime deletedAt, int version, Long configId, Long targetResourceId,
+                            Long templateRuleId) {
+        /** W1 兼容构造（独立规则：不属于告警配置/模板）。 */
+        public AlertRule(long id, String name, String targetType, String metric, String compareOp,
+                         double thresholdValue, int consecutiveTimes, int durationSec, String severity,
+                         boolean enabled, String description, LocalDateTime createdAt, LocalDateTime updatedAt,
+                         LocalDateTime deletedAt, int version) {
+            this(id, name, targetType, metric, compareOp, thresholdValue, consecutiveTimes, durationSec, severity,
+                enabled, description, createdAt, updatedAt, deletedAt, version, null, null, null);
+        }
+
         /** W0-B 兼容构造（未删除、版本 0）。 */
         public AlertRule(long id, String name, String targetType, String metric, String compareOp,
                          double thresholdValue, int consecutiveTimes, int durationSec, String severity,
                          boolean enabled, String description, LocalDateTime createdAt, LocalDateTime updatedAt) {
             this(id, name, targetType, metric, compareOp, thresholdValue, consecutiveTimes, durationSec, severity,
-                enabled, description, createdAt, updatedAt, null, 0);
+                enabled, description, createdAt, updatedAt, null, 0, null, null, null);
         }
     }
 

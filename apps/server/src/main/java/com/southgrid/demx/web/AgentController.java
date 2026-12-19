@@ -6,6 +6,8 @@ import com.southgrid.demx.model.Models.ProbeResultRequest;
 import com.southgrid.demx.model.Models.RegisterRequest;
 import com.southgrid.demx.model.Models.ReportRequest;
 import com.southgrid.demx.service.AgentService;
+import com.southgrid.demx.service.DeepSnapshotService;
+import com.southgrid.demx.model.W2Models.DeepSnapshotBatch;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/agent")
 public class AgentController {
     private final AgentService agentService;
+    private final DeepSnapshotService deepSnapshots;
 
-    public AgentController(AgentService agentService) {
+    public AgentController(AgentService agentService, DeepSnapshotService deepSnapshots) {
         this.agentService = agentService;
+        this.deepSnapshots = deepSnapshots;
     }
 
     @PostMapping("/register")
@@ -77,5 +81,15 @@ public class AgentController {
         @RequestBody(required = false) ProbeResultRequest request) {
         AgentNode agent = agentService.authenticate(agentId, agentKey);
         return agentService.probeResult(agent, request);
+    }
+
+    /** W2.7：Agent 上报数据库深度结构化快照（SQL/INI/日志/备份/作业），按 Agent 所属主机范围校验。 */
+    @PostMapping("/deep-snapshots")
+    public Map<String, Object> deepSnapshots(
+        @RequestHeader(value = "X-Agent-Id", required = false) String agentId,
+        @RequestHeader(value = "X-Agent-Key", required = false) String agentKey,
+        @RequestBody(required = false) DeepSnapshotBatch request) {
+        AgentNode agent = agentService.authenticate(agentId, agentKey);
+        return deepSnapshots.acceptFromAgent(agent, request);
     }
 }

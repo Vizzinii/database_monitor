@@ -21,7 +21,8 @@ import org.springframework.stereotype.Repository;
 public class AlertStore {
     private static final String RULE_COLS =
         "ID, NAME, TARGET_TYPE, METRIC, COMPARE_OP, THRESHOLD_VALUE, CONSECUTIVE_TIMES, DURATION_SEC, SEVERITY, "
-            + "ENABLED, DESCRIPTION, CREATED_AT, UPDATED_AT, DELETED_AT, RULE_VERSION";
+            + "ENABLED, DESCRIPTION, CREATED_AT, UPDATED_AT, DELETED_AT, RULE_VERSION, CONFIG_ID, "
+            + "TARGET_RESOURCE_ID, TEMPLATE_RULE_ID";
     private static final String EVENT_COLS =
         "ID, RULE_ID, RESOURCE_TYPE, RESOURCE_ID, STATUS, STARTED_AT, RESOLVED_AT, TRIGGER_VALUE, LAST_VALUE, "
             + "CONSECUTIVE_COUNT, LAST_EVALUATED_AT, MESSAGE, CREATED_AT, UPDATED_AT, RULE_NAME, TARGET_TYPE, "
@@ -53,7 +54,8 @@ public class AlertStore {
             rs.getString("COMPARE_OP"), rs.getDouble("THRESHOLD_VALUE"), rs.getInt("CONSECUTIVE_TIMES"),
             rs.getInt("DURATION_SEC"), rs.getString("SEVERITY"), Rows.bool(rs, "ENABLED"),
             rs.getString("DESCRIPTION"), Rows.ldt(rs, "CREATED_AT"), Rows.ldt(rs, "UPDATED_AT"),
-            Rows.ldt(rs, "DELETED_AT"), rs.getInt("RULE_VERSION"));
+            Rows.ldt(rs, "DELETED_AT"), rs.getInt("RULE_VERSION"), Rows.longObj(rs, "CONFIG_ID"),
+            Rows.longObj(rs, "TARGET_RESOURCE_ID"), Rows.longObj(rs, "TEMPLATE_RULE_ID"));
     }
 
     public static AlertEvent mapEvent(ResultSet rs, int rowNum) throws SQLException {
@@ -92,6 +94,18 @@ public class AlertStore {
             + "AND TARGET_TYPE=? AND METRIC=? ORDER BY ID", AlertStore::mapRule, targetType, metric);
     }
 
+    /** W2：某告警配置生成的未删除规则（含停用的），用于配置同步/停用/删除。 */
+    public List<AlertRule> listRulesByConfig(long configId) {
+        return jdbc.query("SELECT " + RULE_COLS + " FROM ALERT_RULE WHERE CONFIG_ID=? AND DELETED_AT IS NULL "
+            + "ORDER BY ID", AlertStore::mapRule, configId);
+    }
+
+    public List<AlertRule> findConfiguredRule(long configId, long templateRuleId, String targetType, long targetId) {
+        return jdbc.query("SELECT " + RULE_COLS + " FROM ALERT_RULE WHERE CONFIG_ID=? AND TEMPLATE_RULE_ID=? "
+            + "AND TARGET_TYPE=? AND TARGET_RESOURCE_ID=? AND DELETED_AT IS NULL ORDER BY ID",
+            AlertStore::mapRule, configId, templateRuleId, targetType, targetId);
+    }
+
     /**
      * W1 审批整改 P0-5：评估前先以全局确定顺序（ID 升序）取候选启用规则，再逐行 FOR UPDATE 加锁，
      * 避免按样本输入顺序交叉加锁导致数据库 AB-BA 死锁（本方法本身不加锁）。
@@ -120,19 +134,22 @@ public class AlertStore {
     public void insertRule(AlertRule r) {
         jdbc.update("INSERT INTO ALERT_RULE (ID, NAME, TARGET_TYPE, METRIC, COMPARE_OP, THRESHOLD_VALUE, "
                 + "CONSECUTIVE_TIMES, DURATION_SEC, SEVERITY, ENABLED, DESCRIPTION, CREATED_AT, UPDATED_AT, "
-                + "RULE_VERSION) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                + "RULE_VERSION, CONFIG_ID, TARGET_RESOURCE_ID, TEMPLATE_RULE_ID) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             r.id(), r.name(), r.targetType(), r.metric(), r.compareOp(), r.thresholdValue(), r.consecutiveTimes(),
             r.durationSec(), r.severity(), r.enabled() ? 1 : 0, r.description(), Rows.ts(r.createdAt()),
-            Rows.ts(r.updatedAt()), r.version());
+            Rows.ts(r.updatedAt()), r.version(), r.configId(), r.targetResourceId(), r.templateRuleId());
     }
 
     /** 更新未删除规则并原子递增版本；返回值 0 表示规则已被删除/不存在。 */
     public int updateRule(AlertRule r) {
         return jdbc.update("UPDATE ALERT_RULE SET NAME=?, TARGET_TYPE=?, METRIC=?, COMPARE_OP=?, THRESHOLD_VALUE=?, "
                 + "CONSECUTIVE_TIMES=?, DURATION_SEC=?, SEVERITY=?, ENABLED=?, DESCRIPTION=?, UPDATED_AT=?, "
-                + "RULE_VERSION=COALESCE(RULE_VERSION,0)+1 WHERE ID=? AND DELETED_AT IS NULL",
+                + "RULE_VERSION=COALESCE(RULE_VERSION,0)+1, CONFIG_ID=?, TARGET_RESOURCE_ID=?, TEMPLATE_RULE_ID=? "
+                + "WHERE ID=? AND DELETED_AT IS NULL",
             r.name(), r.targetType(), r.metric(), r.compareOp(), r.thresholdValue(), r.consecutiveTimes(),
-            r.durationSec(), r.severity(), r.enabled() ? 1 : 0, r.description(), Rows.ts(r.updatedAt()), r.id());
+            r.durationSec(), r.severity(), r.enabled() ? 1 : 0, r.description(), Rows.ts(r.updatedAt()),
+            r.configId(), r.targetResourceId(), r.templateRuleId(), r.id());
     }
 
     /** 兼容旧调用：物理删除（W1 引擎已改用 archiveRule + softDeleteRule；保留用于测试替身）。 */
@@ -144,10 +161,12 @@ public class AlertStore {
     public void archiveRule(AlertRule r, LocalDateTime now) {
         jdbc.update("INSERT INTO ALERT_RULE_ARCHIVE (ID, NAME, TARGET_TYPE, METRIC, COMPARE_OP, THRESHOLD_VALUE, "
                 + "CONSECUTIVE_TIMES, DURATION_SEC, SEVERITY, ENABLED, DESCRIPTION, CREATED_AT, UPDATED_AT, "
-                + "RULE_VERSION, DELETED_AT, ARCHIVED_AT) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                + "RULE_VERSION, DELETED_AT, ARCHIVED_AT, CONFIG_ID, TARGET_RESOURCE_ID, TEMPLATE_RULE_ID) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             r.id(), r.name(), r.targetType(), r.metric(), r.compareOp(), r.thresholdValue(), r.consecutiveTimes(),
             r.durationSec(), r.severity(), r.enabled() ? 1 : 0, r.description(), Rows.ts(r.createdAt()),
-            Rows.ts(r.updatedAt()), r.version(), Rows.ts(now), Rows.ts(now));
+            Rows.ts(r.updatedAt()), r.version(), Rows.ts(now), Rows.ts(now), r.configId(), r.targetResourceId(),
+            r.templateRuleId());
     }
 
     /** W1.5：逻辑删除未删除规则并递增版本；历史事件保留快照。 */
@@ -173,7 +192,8 @@ public class AlertStore {
 
     public AlertEvent findActiveEvent(long ruleId, String resourceType, long resourceId) {
         List<AlertEvent> list = jdbc.query("SELECT " + EVENT_COLS + " FROM ALERT_EVENT WHERE RULE_ID=? "
-            + "AND RESOURCE_TYPE=? AND RESOURCE_ID=? AND STATUS='ACTIVE' ORDER BY ID", AlertStore::mapEvent,
+            + "AND RESOURCE_TYPE=? AND RESOURCE_ID=? AND STATUS IN ('ACTIVE','ACKNOWLEDGED','IGNORED','CLOSED') "
+            + "ORDER BY CASE WHEN STATUS='CLOSED' THEN 1 ELSE 0 END, ID", AlertStore::mapEvent,
             ruleId, resourceType, resourceId);
         return list.isEmpty() ? null : list.get(0);
     }
@@ -183,8 +203,15 @@ public class AlertStore {
         StringBuilder sql = new StringBuilder("SELECT * FROM (SELECT " + EVENT_COLS + " FROM ALERT_EVENT WHERE 1=1");
         List<Object> args = new ArrayList<>();
         if (status != null && !status.isBlank()) {
-            sql.append(" AND STATUS=?");
-            args.add(status.trim());
+            String st = status.trim().toUpperCase(java.util.Locale.ROOT);
+            if ("ACTIVE".equals(st) || "OPEN".equals(st)) {
+                // W2：活动告警 = 尚未恢复/关闭的事件（ACTIVE / ACKNOWLEDGED / IGNORED）。
+                // 与 AlertEngine.activeSummary 的 total 口径保持一致（W1 之前只有 ACTIVE，语义兼容）。
+                sql.append(" AND STATUS IN ('ACTIVE','ACKNOWLEDGED','IGNORED')");
+            } else {
+                sql.append(" AND STATUS=?");
+                args.add(st);
+            }
         }
         if (ruleId != null) {
             sql.append(" AND RULE_ID=?");
@@ -224,7 +251,7 @@ public class AlertStore {
 
     public void resolveActiveEventsForRule(long ruleId, LocalDateTime now, String note) {
         List<AlertEvent> active = jdbc.query("SELECT " + EVENT_COLS + " FROM ALERT_EVENT WHERE RULE_ID=? "
-            + "AND STATUS='ACTIVE'", AlertStore::mapEvent, ruleId);
+            + "AND STATUS IN ('ACTIVE','ACKNOWLEDGED','IGNORED')", AlertStore::mapEvent, ruleId);
         for (AlertEvent e : active) {
             String msg = e.message() == null ? note : e.message() + "；" + note;
             if (msg.length() > 1000) {
@@ -238,7 +265,8 @@ public class AlertStore {
     /** W1 审批整改 P0-5：资源（主机/数据库）删除或规则适用范围变更时关闭其仍为 ACTIVE 的事件。 */
     public void resolveActiveEventsForResource(String resourceType, long resourceId, LocalDateTime now, String note) {
         List<AlertEvent> active = jdbc.query("SELECT " + EVENT_COLS + " FROM ALERT_EVENT WHERE RESOURCE_TYPE=? "
-            + "AND RESOURCE_ID=? AND STATUS='ACTIVE'", AlertStore::mapEvent, resourceType, resourceId);
+            + "AND RESOURCE_ID=? AND STATUS IN ('ACTIVE','ACKNOWLEDGED','IGNORED')", AlertStore::mapEvent,
+            resourceType, resourceId);
         for (AlertEvent e : active) {
             String msg = e.message() == null ? note : e.message() + "；" + note;
             if (msg.length() > 1000) {
@@ -277,7 +305,8 @@ public class AlertStore {
     }
 
     public List<AlertEvent> listActiveEvents() {
-        return jdbc.query("SELECT " + EVENT_COLS + " FROM ALERT_EVENT WHERE STATUS='ACTIVE' ORDER BY ID",
-            AlertStore::mapEvent);
+        return jdbc.query("SELECT " + EVENT_COLS + " FROM ALERT_EVENT "
+                + "WHERE STATUS IN ('ACTIVE','ACKNOWLEDGED','IGNORED') ORDER BY ID",
+                AlertStore::mapEvent);
     }
 }

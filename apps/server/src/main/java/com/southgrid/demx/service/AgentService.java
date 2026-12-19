@@ -22,6 +22,7 @@ import com.southgrid.demx.model.Models.SampleInput;
 import com.southgrid.demx.store.AgentStore;
 import com.southgrid.demx.store.ConfigStore;
 import com.southgrid.demx.store.IngestStore;
+import com.southgrid.demx.store.ProcessStore;
 import com.southgrid.demx.store.ProbeStore;
 import java.time.Duration;
 import java.time.Instant;
@@ -56,6 +57,12 @@ public class AgentService {
     private final DemxProperties props;
     private final AlertEngine alerts;
     private final TransactionTemplate tx;
+    private ProcessStore processStore;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setProcessStore(ProcessStore processStore) {
+        this.processStore = processStore;
+    }
 
     public AgentService(AgentStore agents, ConfigStore configs, IngestStore ingest, ProbeStore probes,
                         CryptoService crypto, TimeService times, DemxProperties props, AlertEngine alerts,
@@ -272,6 +279,20 @@ public class AgentService {
             databases.add(m);
         }
         resp.put("databases", databases);
+        if (processStore != null) {
+            List<Map<String, Object>> processes = new ArrayList<>();
+            for (com.southgrid.demx.model.W2Models.ProcessDef p : processStore.listEnabledByHost(host.id())) {
+                Map<String, Object> pm = new LinkedHashMap<>();
+                pm.put("id", p.id());
+                pm.put("name", p.name());
+                pm.put("matchType", p.matchType());
+                pm.put("matchValue", p.matchValue());
+                pm.put("argsFilter", p.argsFilter());
+                pm.put("collectFreq", p.collectFreq());
+                processes.add(pm);
+            }
+            resp.put("processes", processes);
+        }
         return resp;
     }
 
@@ -364,6 +385,10 @@ public class AgentService {
         for (DbInstance db : configs.listDbsByHost(host.id())) {
             dbIds.add(db.id());
         }
+        Set<Long> processIds = new LinkedHashSet<>();
+        if (processStore != null) {
+            processIds.addAll(processStore.idsByHost(host.id()));
+        }
         Set<String> seen = new LinkedHashSet<>();
         List<SampleInput> normalized = new ArrayList<>(samples.size());
         for (int i = 0; i < samples.size(); i++) {
@@ -379,8 +404,8 @@ public class AgentService {
             if (!MetricCatalog.families().contains(family)) {
                 throw ApiException.badRequest("INVALID_BATCH", where + "family 非法: " + family);
             }
-            if (!"HOST".equals(rt) && !"DB".equals(rt)) {
-                throw ApiException.badRequest("INVALID_BATCH", where + "resourceType 必须为 HOST 或 DB");
+            if (!"HOST".equals(rt) && !"DB".equals(rt) && !"PROCESS".equals(rt)) {
+                throw ApiException.badRequest("INVALID_BATCH", where + "resourceType 必须为 HOST、DB 或 PROCESS");
             }
             if (s.resourceId() == null) {
                 throw ApiException.badRequest("INVALID_BATCH", where + "resourceId 必填");
@@ -389,8 +414,11 @@ public class AgentService {
                 if (s.resourceId() != host.id()) {
                     throw ApiException.badRequest("INVALID_RESOURCE", where + "HOST 资源不属于本 Agent");
                 }
-            } else if (!dbIds.contains(s.resourceId())) {
+            } else if ("DB".equals(rt) && !dbIds.contains(s.resourceId())) {
                 throw ApiException.badRequest("INVALID_RESOURCE", where + "DB 资源不属于本 Agent: " + s.resourceId());
+            }
+            if ("PROCESS".equals(rt) && (processIds == null || !processIds.contains(s.resourceId()))) {
+                throw ApiException.badRequest("INVALID_RESOURCE", where + "PROCESS 资源不属于本 Agent: " + s.resourceId());
             }
             if (isBlank(metric) || metric.length() > 96) {
                 throw ApiException.badRequest("INVALID_BATCH", where + "metric 必填且长度不超过 96");
@@ -403,7 +431,8 @@ public class AgentService {
                 throw ApiException.badRequest("INVALID_BATCH", where + "metric " + metric + " 不属于 family " + family);
             }
             if ("HOST".equals(rt) && !"host.stat".equals(family)
-                || "DB".equals(rt) && "host.stat".equals(family)) {
+                || "DB".equals(rt) && !family.startsWith("db.")
+                || "PROCESS".equals(rt) && !"process.stat".equals(family)) {
                 throw ApiException.badRequest("INVALID_BATCH", where + "resourceType 与 family 不匹配");
             }
             if (!"OK".equals(st) && !"ERROR".equals(st) && !"NO_DATA".equals(st)) {

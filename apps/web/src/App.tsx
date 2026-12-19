@@ -19,6 +19,13 @@ import SystemUsersPage from './pages/SystemUsersPage';
 import SystemRolesPage from './pages/SystemRolesPage';
 import SystemGroupsPage from './pages/SystemGroupsPage';
 import SystemAuditPage from './pages/SystemAuditPage';
+import DashboardPage from './pages/DashboardPage';
+import AlertTemplatesPage from './pages/AlertTemplatesPage';
+import AlertConfigsPage from './pages/AlertConfigsPage';
+import AlertSilencesPage from './pages/AlertSilencesPage';
+import NotifyChannelsPage from './pages/NotifyChannelsPage';
+import NotifyRecordsPage from './pages/NotifyRecordsPage';
+import ProcessesPage from './pages/ProcessesPage';
 
 function NotFound() {
   return (
@@ -114,6 +121,7 @@ function AuthGate() {
       <Route path="/login" element={<Navigate to="/" replace />} />
       <Route element={<Shell me={me} onLogout={load} />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/hosts" element={<RequirePerm perm="host.view"><HostsPage /></RequirePerm>} />
         <Route path="/hosts/:id" element={<RequirePerm perm="host.view"><HostDetailPage /></RequirePerm>} />
         <Route path="/hosts/:id/commands" element={<RequirePerm perm="command.view"><HostCommandsPage /></RequirePerm>} />
@@ -121,6 +129,12 @@ function AuthGate() {
         <Route path="/databases/:id" element={<RequirePerm perm="db.view"><DatabaseDetailPage /></RequirePerm>} />
         <Route path="/alerts" element={<RequirePerm perm="alert.view"><AlertsPage /></RequirePerm>} />
         <Route path="/alerts/rules" element={<RequirePerm perm="alert.view"><AlertRulesPage /></RequirePerm>} />
+        <Route path="/alerts/templates" element={<RequirePerm perm="alert.view"><AlertTemplatesPage /></RequirePerm>} />
+        <Route path="/alerts/configs" element={<RequirePerm perm="alert.view"><AlertConfigsPage /></RequirePerm>} />
+        <Route path="/alerts/silences" element={<RequirePerm perm="alert.view"><AlertSilencesPage /></RequirePerm>} />
+        <Route path="/alerts/notify-channels" element={<RequirePerm perm="alert.view"><NotifyChannelsPage /></RequirePerm>} />
+        <Route path="/alerts/notify-records" element={<RequirePerm perm="alert.view"><NotifyRecordsPage /></RequirePerm>} />
+        <Route path="/processes" element={<RequirePerm perm="host.view"><ProcessesPage /></RequirePerm>} />
         <Route path="/system" element={<RequirePerm perm="system.config"><SystemConfigPage /></RequirePerm>} />
   <Route path="/system/users" element={<RequirePerm perm="user.manage" adminOnly><SystemUsersPage /></RequirePerm>} />
   <Route path="/system/roles" element={<RequirePerm perm="role.manage" adminOnly><SystemRolesPage /></RequirePerm>} />

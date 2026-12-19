@@ -3,7 +3,8 @@
 import type {
   AgentCommand, AuditLogPage, ChangePasswordResult, CommandPage, LoginResult, Me, MetricInfo,
   MetricQueryResult, MetricStep, PageResult, PermissionInfo, ResourceGrant, ResourceGroup, Role,
-  UserAccount,
+  UserAccount, AlertTemplate, AlertConfig, AlertSilence, AlertEventAction, NotifyChannel, NotifyRecord,
+  ProcessDef, DeepSnapshot, ResourceMapData, OverviewDataW2, TopAlertItem,
 } from './types';
 
 export class ApiError extends Error {
@@ -349,3 +350,60 @@ export const commandsApi = {
 };
 
 export type { PageResult };
+
+// ============================================================================ W2 告警平台 / 通知 / 进程 / 深度监控
+
+export const alertPlatformApi = {
+  templates: async (): Promise<AlertTemplate[]> => itemsOf<AlertTemplate>(await api('/api/alert-templates')),
+  template: (id: number) => api<AlertTemplate>(`/api/alert-templates/${id}`),
+  createTemplate: (body: any) => api<AlertTemplate>('/api/alert-templates', { method: 'POST', body }),
+  updateTemplate: (id: number, body: any) => api<AlertTemplate>(`/api/alert-templates/${id}`, { method: 'PUT', body }),
+  copyTemplate: (id: number) => api<AlertTemplate>(`/api/alert-templates/${id}/copy`, { method: 'POST' }),
+  deleteTemplate: (id: number) => api<any>(`/api/alert-templates/${id}`, { method: 'DELETE' }),
+  configs: async (): Promise<AlertConfig[]> => itemsOf<AlertConfig>(await api('/api/alert-configs')),
+  config: (id: number) => api<AlertConfig>(`/api/alert-configs/${id}`),
+  createConfig: (body: any) => api<AlertConfig>('/api/alert-configs', { method: 'POST', body }),
+  updateConfig: (id: number, body: any) => api<AlertConfig>(`/api/alert-configs/${id}`, { method: 'PUT', body }),
+  deleteConfig: (id: number) => api<any>(`/api/alert-configs/${id}`, { method: 'DELETE' }),
+  silences: async (): Promise<AlertSilence[]> => itemsOf<AlertSilence>(await api('/api/alert-silences')),
+  createSilence: (body: any) => api<AlertSilence>('/api/alert-silences', { method: 'POST', body }),
+  cancelSilence: (id: number) => api<any>(`/api/alert-silences/${id}/cancel`, { method: 'POST' }),
+  actions: async (eventId: number): Promise<AlertEventAction[]> =>
+    itemsOf<AlertEventAction>(await api(`/api/alert-events/${eventId}/actions`)),
+  dispose: (eventId: number, action: 'acknowledge' | 'ignore' | 'close', note?: string) =>
+    api<any>(`/api/alert-events/${eventId}/${action}`, { method: 'POST', body: { note: note || '' } }),
+};
+
+export const notifyApi = {
+  channels: async (): Promise<NotifyChannel[]> => itemsOf<NotifyChannel>(await api('/api/notify-channels')),
+  createChannel: (body: any) => api<NotifyChannel>('/api/notify-channels', { method: 'POST', body }),
+  updateChannel: (id: number, body: any) => api<NotifyChannel>(`/api/notify-channels/${id}`, { method: 'PUT', body }),
+  deleteChannel: (id: number) => api<any>(`/api/notify-channels/${id}`, { method: 'DELETE' }),
+  testChannel: (id: number) => api<any>(`/api/notify-channels/${id}/test`, { method: 'POST' }),
+  records: async (p: { status?: string; channelId?: number; eventId?: number; limit?: number } = {}):
+    Promise<NotifyRecord[]> => itemsOf<NotifyRecord>(await api(`/api/notify-records${qs(p)}`)),
+  retryRecord: (id: number) => api<NotifyRecord>(`/api/notify-records/${id}/retry`, { method: 'POST' }),
+};
+
+export const processApi = {
+  list: async (hostId?: number): Promise<ProcessDef[]> =>
+    itemsOf<ProcessDef>(await api(`/api/processes${qs({ hostId })}`)),
+  get: (id: number) => api<ProcessDef>(`/api/processes/${id}`),
+  create: (body: any) => api<ProcessDef>('/api/processes', { method: 'POST', body }),
+  update: (id: number, body: any) => api<ProcessDef>(`/api/processes/${id}`, { method: 'PUT', body }),
+  remove: (id: number) => api<any>(`/api/processes/${id}`, { method: 'DELETE' }),
+};
+
+export const deepApi = {
+  summary: async (dbId: number) => itemsOf<any>(await api(`/api/db-instances/${dbId}/deep-snapshots`)),
+  latest: (dbId: number, kind: string) => api<DeepSnapshot>(`/api/db-instances/${dbId}/deep-snapshots/${kind}`),
+  history: async (dbId: number, kind?: string, limit?: number) =>
+    itemsOf<any>(await api(`/api/db-instances/${dbId}/deep-history${qs({ kind, limit })}`)),
+};
+
+export const overviewApi = {
+  overview: () => api<OverviewDataW2>('/api/dashboard/overview'),
+  topAlerts: async (limit = 10): Promise<TopAlertItem[]> =>
+    itemsOf<TopAlertItem>(await api(`/api/dashboard/top-alerts${qs({ limit })}`)),
+  resourceMap: () => api<ResourceMapData>('/api/dashboard/resource-map'),
+};

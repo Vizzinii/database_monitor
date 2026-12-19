@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import type { AlertEvent, DbInstance, OverviewData } from '../types';
@@ -7,6 +7,7 @@ import { useRefreshOnTick, useShell, PageTabs } from '../Shell';
 import { fmtTime, dbStatus, metricLabel, metricNumber, metricText } from '../format';
 import { IconDatabase, IconMonitor } from '../Icons';
 import { DB_LEGACY_METRICS, NewMetricsTable, SampleStatus, TrendCard, TrendSection } from '../MetricViews';
+import { DbDeepPanel, DEEP_KINDS, DeepKind } from './DbDeepTabs';
 
 interface DbOverview extends OverviewData {
   alerts?: AlertEvent[];
@@ -26,6 +27,7 @@ export default function DatabaseDetailPage() {
     return { ...ov, alerts: ov.alerts || [], host: ov.host || null };
   }, [id]);
   useRefreshOnTick(reload);
+  const [deepTab, setDeepTab] = useState<DeepKind | ''>('');
 
   const db: DbInstance | undefined = data?.database;
   const live = !!db && db.enabled && db.status === 'ONLINE';
@@ -42,7 +44,34 @@ export default function DatabaseDetailPage() {
   const monitorTabs = [
     ...(can('host.view') ? [{ label: '主机', to: '/hosts', icon: <IconMonitor size={16} /> }] : []),
     ...(can('db.view') ? [{ label: '数据库', to: '/databases', icon: <IconDatabase size={16} /> }] : []),
+    ...(can('host.view') ? [{ label: '进程', to: '/processes', icon: <IconMonitor size={16} /> }] : []),
   ];
+
+  if (deepTab) {
+    return (
+      <>
+        <PageTabs items={monitorTabs} />
+        <div className="content-inner" data-testid="db-detail-deep">
+          <div className="detail-head">
+            <div className="detail-title">
+              <button type="button" className="link-btn" onClick={() => navigate('/databases')}>数据库</button>
+              <span className="crumb-sep">/</span>
+              <h2>{db.name}</h2>
+              <StatusBadge tone={st.tone} text={st.text} />
+            </div>
+            <div className="detail-tabs">
+              <button type="button" className="detail-subtab" onClick={() => setDeepTab('')}>概览</button>
+              {DEEP_KINDS.map((k) => (
+                <button key={k.kind} type="button" className={'detail-subtab' + (deepTab === k.kind ? ' active' : '')}
+                  onClick={() => setDeepTab(k.kind)} data-testid={'deep-tab-' + k.kind}>{k.label}</button>
+              ))}
+            </div>
+          </div>
+          <DbDeepPanel dbId={db.id} kind={deepTab} />
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -58,6 +87,10 @@ export default function DatabaseDetailPage() {
           </div>
           <div className="detail-tabs">
             <span className="detail-subtab active">概览</span>
+            {DEEP_KINDS.map((k) => (
+              <button key={k.kind} type="button" className="detail-subtab" onClick={() => setDeepTab(k.kind)}
+                data-testid={'deep-tab-' + k.kind}>{k.label}</button>
+            ))}
           </div>
         </div>
 

@@ -33,8 +33,10 @@ public class CryptoService {
     public static final String PURPOSE_DB_CREDENTIAL = "db-credential";
     public static final String PURPOSE_AGENT_KEY = "agent-key";
     public static final String PURPOSE_PROBE_TASK = "probe-task";
+    public static final String PURPOSE_NOTIFY_CHANNEL = "notify-channel";
     public static final String PURPOSE_PREFIX = "enc:p1:";
-    private static final Set<String> PURPOSES = Set.of(PURPOSE_DB_CREDENTIAL, PURPOSE_AGENT_KEY, PURPOSE_PROBE_TASK);
+    private static final Set<String> PURPOSES = Set.of(PURPOSE_DB_CREDENTIAL, PURPOSE_AGENT_KEY, PURPOSE_PROBE_TASK,
+        PURPOSE_NOTIFY_CHANNEL);
 
     private final SecretKeySpec masterKey;
     private final SecureRandom random = new SecureRandom();

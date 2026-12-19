@@ -340,6 +340,29 @@ public class IdentityStore {
             Long.class, values.toArray());
     }
 
+    /** W2：指定主机下的全部 PROCESS 资源 ID（主机授权/组授权自动覆盖其进程）。 */
+    public List<Long> processIdsOfHosts(Collection<Long> hostIds) {
+        if (hostIds == null || hostIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> values = new ArrayList<>(new LinkedHashSet<>(hostIds));
+        String placeholders = String.join(",", Collections.nCopies(values.size(), "?"));
+        return jdbc.queryForList("SELECT ID FROM PROCESS WHERE HOST_ID IN (" + placeholders + ")",
+            Long.class, values.toArray());
+    }
+
+    /** W2：明确以 PROCESS 类型加入资源组的成员。 */
+    public List<Long> processIdsInGroups(Collection<Long> groupIds) {
+        if (groupIds == null || groupIds.isEmpty()) {
+            return List.of();
+        }
+        List<Long> values = new ArrayList<>(new LinkedHashSet<>(groupIds));
+        String placeholders = String.join(",", Collections.nCopies(values.size(), "?"));
+        return jdbc.queryForList("SELECT DISTINCT RESOURCE_ID FROM RESOURCE_GROUP_MEMBER "
+            + "WHERE RESOURCE_TYPE = 'PROCESS' AND GROUP_ID IN (" + placeholders + ")", Long.class,
+            values.toArray());
+    }
+
     /** 指定主机对应的 Agent 业务 ID（HOST.AGENT_ID，字符串）。 */
     public List<String> agentIdsOfHosts(Collection<Long> hostIds) {
         if (hostIds == null || hostIds.isEmpty()) {
@@ -358,6 +381,11 @@ public class IdentityStore {
 
     public boolean dbExists(long id) {
         Long n = jdbc.queryForObject("SELECT COUNT(*) FROM DB_INSTANCE WHERE ID = ?", Long.class, id);
+        return n != null && n > 0;
+    }
+
+    public boolean processExists(long id) {
+        Long n = jdbc.queryForObject("SELECT COUNT(*) FROM PROCESS WHERE ID = ?", Long.class, id);
         return n != null && n > 0;
     }
 

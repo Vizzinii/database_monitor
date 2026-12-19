@@ -49,6 +49,9 @@ public class SystemConfigService implements ApplicationRunner {
         DEFAULTS.put("metric_1h_retention_days", "365");
         DEFAULTS.put("metric_12h_retention_days", "1095");
         DEFAULTS.put("service_key", MASK);
+        DEFAULTS.put("notify_max_attempts", "5");
+        DEFAULTS.put("notify_retry_base_sec", "30");
+        DEFAULTS.put("snapshot_retention_days", "30");
         NUMERIC_BOUNDS.put("mf_invalid_time", new int[] {10, 86400});
         NUMERIC_BOUNDS.put("db_invalid_time", new int[] {10, 86400});
         NUMERIC_BOUNDS.put("process_invalid_time", new int[] {10, 86400});
@@ -58,6 +61,12 @@ public class SystemConfigService implements ApplicationRunner {
         NUMERIC_BOUNDS.put("metric_5m_retention_days", new int[] {1, 3650});
         NUMERIC_BOUNDS.put("metric_1h_retention_days", new int[] {1, 3650});
         NUMERIC_BOUNDS.put("metric_12h_retention_days", new int[] {1, 3650});
+        NUMERIC_BOUNDS.put("notify_max_attempts", new int[] {1, 20});
+        NUMERIC_BOUNDS.put("notify_retry_base_sec", new int[] {1, 3600});
+        NUMERIC_BOUNDS.put("snapshot_retention_days", new int[] {1, 3650});
+        GROUP.put("notify_max_attempts", "通知与深度监控");
+        GROUP.put("notify_retry_base_sec", "通知与深度监控");
+        GROUP.put("snapshot_retention_days", "通知与深度监控");
         GROUP.put("service_key", "8.其他功能");
         for (String k : List.of("mf_invalid_time", "db_invalid_time", "process_invalid_time", "dem_page_refresh_freq",
             "dashboard_refresh_freq", "metric_raw_retention_days", "metric_5m_retention_days",

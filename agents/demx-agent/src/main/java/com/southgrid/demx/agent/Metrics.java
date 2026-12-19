@@ -7,6 +7,9 @@ import java.util.Map;
 /** Agent 侧指标清单（与平台端 com.southgrid.demx.model.MetricCatalog、docs/metrics/metric-dictionary.md 一致）。 */
 public final class Metrics {
     public static final String HOST_FAMILY = "host.stat";
+    public static final String PROCESS_FAMILY = "process.stat";
+    public static final List<String> PROCESS_METRICS = List.of("process.exists",
+        "process.cpu.usage_percent", "process.memory.usage_percent", "process.threads", "process.uptime_seconds");
     public static final List<String> DB_FAMILIES = List.of("db.info", "db.stat", "db.tablespace", "db.arch",
         "db.memory", "db.redo", "db.trx");
 
@@ -38,6 +41,7 @@ public final class Metrics {
             "db.redo.total_mb", "db.redo.used_mb", "db.redo.free_mb", "db.redo.usage_percent"));
         FAMILY_METRICS.put("db.trx", List.of(
             "db.trx.active_count", "db.trx.deadlock_count"));
+        FAMILY_METRICS.put(PROCESS_FAMILY, PROCESS_METRICS);
     }
 
     private static final Map<String, String> UNITS = new LinkedHashMap<>();
@@ -89,6 +93,11 @@ public final class Metrics {
         UNITS.put("db.redo.usage_percent", "%");
         UNITS.put("db.trx.active_count", "count");
         UNITS.put("db.trx.deadlock_count", "count");
+        UNITS.put("process.exists", "bool");
+        UNITS.put("process.cpu.usage_percent", "%");
+        UNITS.put("process.memory.usage_percent", "%");
+        UNITS.put("process.threads", "count");
+        UNITS.put("process.uptime_seconds", "s");
     }
 
     private Metrics() {
@@ -96,6 +105,10 @@ public final class Metrics {
 
     public static String unitOf(String metric) {
         return UNITS.getOrDefault(metric, "");
+    }
+
+    public static boolean isProcessMetric(String metric) {
+        return PROCESS_METRICS.contains(metric);
     }
 
     public static List<String> metricsOf(String family) {
