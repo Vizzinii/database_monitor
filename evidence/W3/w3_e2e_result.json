@@ -1,8 +1,8 @@
 {
   "suite": "w3_e2e",
   "base": "http://127.0.0.1:18086",
-  "passed": 112,
-  "total": 112,
+  "passed": 122,
+  "total": 122,
   "results": [
     {
       "name": "admin login",
@@ -32,12 +32,12 @@
     {
       "name": "W3.1 config out-of-range 400",
       "pass": true,
-      "detail": "(400, {'code': 'INVALID_REQUEST', 'message': 'agent_script_enabled 取值范围 0-1', 'timestamp': '2026-12-19T23:07:38.690945941+08:00'})"
+      "detail": "(400, {'code': 'INVALID_REQUEST', 'message': 'agent_script_enabled 取值范围 0-1', 'timestamp': '2026-12-20T01:11:13.429700723+08:00'})"
     },
     {
       "name": "W3.1 config valid update",
       "pass": true,
-      "detail": "(200, {'configKey': 'dem_page_refresh_freq', 'configValue': 61, 'saved': True, 'updatedAt': '2026-12-19T23:07:38.700915994+08:00'})"
+      "detail": "(200, {'configKey': 'dem_page_refresh_freq', 'configValue': 61, 'saved': True, 'updatedAt': '2026-12-20T01:11:13.4364809+08:00'})"
     },
     {
       "name": "hosts list",
@@ -62,17 +62,17 @@
     {
       "name": "W3.2 template create with write SQL rejected 400",
       "pass": true,
-      "detail": "(400, {'code': 'INVALID_REQUEST', 'message': '仅允许只读 SELECT/WITH 查询；DML/DDL/存储过程不在 W3 范围', 'timestamp': '2026-12-19T23:07:38.83437861+08:00'})"
+      "detail": "(400, {'code': 'INVALID_REQUEST', 'message': '仅允许只读 SELECT/WITH 查询；DML/DDL/存储过程不在 W3 范围', 'timestamp': '2026-12-20T01:11:13.512697587+08:00'})"
     },
     {
       "name": "W3.2 template create valid",
       "pass": true,
-      "detail": "(201, {'id': 22412, 'name': 'W3-E2E-巡检模板-1797692858', 'description': 'e2e', 'enabled': True, 'builtin': False, 'createdBy': 'admin', 'createdAt': '2026-12-19T23:07:38+08:00', 'updatedAt': '2026-12-19T23:07:38+08:00', 'itemCount': 4, 'items': [{'id': 22413, 'templateId': 22412, 'seq': 1, 'name': '安全常量', 'itemType': 'SQL', 'sql': 'SELECT 1 FROM DUAL', 'expectType': 'EQ', 'expectValue': '1', 'severity': 'FAIL', 'timeoutMs': 5000, 'enabled': True}, {'id': 22414, 'templateId': 22412, 'seq': 2, 'name'"
+      "detail": "(201, {'id': 46686, 'name': 'W3-E2E-巡检模板-1797700273', 'description': 'e2e', 'enabled': True, 'builtin': False, 'createdBy': 'admin', 'createdAt': '2026-12-20T01:11:13+08:00', 'updatedAt': '2026-12-20T01:11:13+08:00', 'itemCount': 4, 'items': [{'id': 46687, 'templateId': 46686, 'seq': 1, 'name': '安全常量', 'itemType': 'SQL', 'sql': 'SELECT 1 FROM DUAL', 'expectType': 'EQ', 'expectValue': '1', 'severity': 'FAIL', 'timeoutMs': 5000, 'enabled': True}, {'id': 46688, 'templateId': 46686, 'seq': 2, 'name'"
     },
     {
       "name": "W3.2 create plan",
       "pass": true,
-      "detail": "(201, {'id': 22418, 'name': 'W3-E2E-巡检计划-1797692858', 'templateId': 22412, 'templateName': 'W3-E2E-巡检模板-1797692858', 'targetType': 'DB', 'targetId': 2971, 'targetName': 'W3_EXAMDB', 'cron': '0 0 3 * * ?', 'enabled': True, 'nextRunAt': '2026-12-20T03:00:00+08:00', 'lastRunAt': None, 'runningRunId': None, 'createdBy': 'admin', 'createdAt': '2026-12-19T23:07:38+08:00', 'updatedAt': '2026-12-19T23:07:38+08:00'})"
+      "detail": "(201, {'id': 46692, 'name': 'W3-E2E-巡检计划-1797700273', 'templateId': 46686, 'templateName': 'W3-E2E-巡检模板-1797700273', 'targetType': 'DB', 'targetId': 2971, 'targetName': 'W3_EXAMDB', 'cron': '0 0 3 * * ?', 'enabled': True, 'nextRunAt': '2026-12-20T03:00:00+08:00', 'lastRunAt': None, 'runningRunId': None, 'createdBy': 'admin', 'createdAt': '2026-12-20T01:11:13+08:00', 'updatedAt': '2026-12-20T01:11:13+08:00'})"
     },
     {
       "name": "W3.2 manual run 200",
@@ -107,7 +107,7 @@
     {
       "name": "W3.2 report download attachment",
       "pass": true,
-      "detail": "attachment; filename=\"inspection-22420.html\""
+      "detail": "attachment; filename=\"inspection-46694.html\""
     },
     {
       "name": "W3.2 report escapes XSS payload",
@@ -122,27 +122,27 @@
     {
       "name": "W3.3 create custom monitor SQL 201",
       "pass": true,
-      "detail": "(201, {'id': 22429, 'name': 'W3-E2E-自定义SQL-1797692858', 'monitorType': 'SQL', 'targetType': 'DB', 'targetId': 2971, 'targetName': 'W3_EXAMDB', 'definition': 'SELECT 42 FROM DUAL', 'intervalSec': 10, 'timeoutMs': 5000, 'enabled': True, 'version': 1, 'createdBy': 'admin', 'createdAt': '2026-12-19T23:07:38+08:00', 'updatedAt': '2026-12-19T23:07:38+08:00', 'lastRunAt': None})"
+      "detail": "(201, {'id': 46703, 'name': 'W3-E2E-自定义SQL-1797700273', 'monitorType': 'SQL', 'targetType': 'DB', 'targetId': 2971, 'targetName': 'W3_EXAMDB', 'definition': 'SELECT 42 FROM DUAL', 'intervalSec': 10, 'timeoutMs': 5000, 'enabled': True, 'version': 1, 'createdBy': 'admin', 'createdAt': '2026-12-20T01:11:13+08:00', 'updatedAt': '2026-12-20T01:11:13+08:00', 'lastRunAt': None})"
     },
     {
       "name": "W3.3 agent EXECUTED custom SQL and reported result",
       "pass": true,
-      "detail": "{'id': 22459, 'monitorId': 22429, 'monitorName': 'W3-E2E-自定义SQL-1797692858', 'executionId': '22429-1-1797692874130-0cec02b1', 'monitorVersion': 1, 'startedAt': '2026-12-19T23:07:54.126+08:00', 'finishedAt': '2026-12-19T23:07:54.13+08:00', 'status': 'SUCCESS', 'value': 42.0, 'resultText': '42\\n', 'errorText': None, 'elapsedMs': 4, 'receivedAt': '2026-12-19T23:07:54+08:00'}"
+      "detail": "{'id': 46831, 'monitorId': 46703, 'monitorName': 'W3-E2E-自定义SQL-1797700273', 'executionId': '46703-1-1797700288002-a9001b42', 'monitorVersion': 1, 'startedAt': '2026-12-20T01:11:27.999+08:00', 'finishedAt': '2026-12-20T01:11:28.002+08:00', 'status': 'SUCCESS', 'value': 42.0, 'resultText': '42\\n', 'errorText': None, 'elapsedMs': 2, 'receivedAt': '2026-12-20T01:11:28+08:00'}"
     },
     {
       "name": "W3.3 custom result value 42",
       "pass": true,
-      "detail": "{'id': 22459, 'monitorId': 22429, 'monitorName': 'W3-E2E-自定义SQL-1797692858', 'executionId': '22429-1-1797692874130-0cec02b1', 'monitorVersion': 1, 'startedAt': '2026-12-19T23:07:54.126+08:00', 'finishedAt': '2026-12-19T23:07:54.13+08:00', 'status': 'SUCCESS', 'value': 42.0, 'resultText': '42\\n', 'errorText': None, 'elapsedMs': 4, 'receivedAt': '2026-12-19T23:07:54+08:00'}"
+      "detail": "{'id': 46831, 'monitorId': 46703, 'monitorName': 'W3-E2E-自定义SQL-1797700273', 'executionId': '46703-1-1797700288002-a9001b42', 'monitorVersion': 1, 'startedAt': '2026-12-20T01:11:27.999+08:00', 'finishedAt': '2026-12-20T01:11:28.002+08:00', 'status': 'SUCCESS', 'value': 42.0, 'resultText': '42\\n', 'errorText': None, 'elapsedMs': 2, 'receivedAt': '2026-12-20T01:11:28+08:00'}"
     },
     {
       "name": "W3.4 create batch task SQL",
       "pass": true,
-      "detail": "(201, {'id': 22460, 'name': 'W3-E2E-批量SQL-1797692858', 'taskType': 'SQL', 'content': 'SELECT 1 FROM DUAL', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 15000, 'enabled': True, 'description': 'e2e', 'createdBy': 'admin', 'createdAt': '2026-12-19T23:07:55+08:00', 'updatedAt': '2026-12-19T23:07:55+08:00'})"
+      "detail": "(201, {'id': 46832, 'name': 'W3-E2E-批量SQL-1797700273', 'taskType': 'SQL', 'content': 'SELECT 1 FROM DUAL', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 15000, 'enabled': True, 'description': 'e2e', 'createdBy': 'admin', 'createdAt': '2026-12-20T01:11:29+08:00', 'updatedAt': '2026-12-20T01:11:29+08:00'})"
     },
     {
       "name": "W3.4 start batch run 200",
       "pass": true,
-      "detail": "(200, {'id': 22462, 'taskId': 22460, 'taskName': 'W3-E2E-批量SQL-1797692858', 'taskType': 'SQL', 'taskContent': 'SELECT 1 FROM DUAL', 'status': 'RUNNING', 'startedAt': '2026-12-19T23:07:55+08:00', 'finishedAt': None, 'createdBy': 'admin', 'totalItems': 1, 'okCount': 0, 'failCount': 0, 'cancelRequested': False, 'errorText': None, 'createdAt': '2026-12-19T23:07:55+08:00', 'items': [{'id': 22463, 'runId': 22462, 'resourceType': 'DB', 'resourceId': 2971, 'resourceName': 'W3_EXAMDB', 'status': 'PENDING"
+      "detail": "(200, {'id': 46834, 'taskId': 46832, 'taskName': 'W3-E2E-批量SQL-1797700273', 'taskType': 'SQL', 'taskContent': 'SELECT 1 FROM DUAL', 'status': 'RUNNING', 'startedAt': '2026-12-20T01:11:29+08:00', 'finishedAt': None, 'createdBy': 'admin', 'totalItems': 1, 'okCount': 0, 'failCount': 0, 'cancelRequested': False, 'errorText': None, 'createdAt': '2026-12-20T01:11:29+08:00', 'items': [{'id': 46835, 'runId': 46834, 'resourceType': 'DB', 'resourceId': 2971, 'resourceName': 'W3_EXAMDB', 'status': 'PENDING"
     },
     {
       "name": "W3.4 batch SQL run SUCCESS",
@@ -152,7 +152,7 @@
     {
       "name": "W3.4 batch item result visible",
       "pass": true,
-      "detail": "[{'id': 22463, 'runId': 22462, 'resourceType': 'DB', 'resourceId': 2971, 'resourceName': 'W3_EXAMDB', 'status': 'SUCCESS', 'startedAt': '2026-12-19T23:07:55+08:00', 'finishedAt': '2026-12-19T23:07:55+08:00', 'exitCode': 0, 'resultText': '1\\n1\\n', 'errorText': None, 'elapsedMs': 11, 'commandId': None}]"
+      "detail": "[{'id': 46835, 'runId': 46834, 'resourceType': 'DB', 'resourceId': 2971, 'resourceName': 'W3_EXAMDB', 'status': 'SUCCESS', 'startedAt': '2026-12-20T01:11:29+08:00', 'finishedAt': '2026-12-20T01:11:29+08:00', 'exitCode': 0, 'resultText': '1\\n1\\n', 'errorText': None, 'elapsedMs': 4, 'commandId': None}]"
     },
     {
       "name": "W3.4 SSH without credential fails explicitly (no fake success)",
@@ -167,12 +167,12 @@
     {
       "name": "W3.4 ssh credential view masks password",
       "pass": true,
-      "detail": "{'hostId': 1052, 'configured': True, 'port': 2222, 'username': 'w3ssh', 'hostKeyFingerprint': None, 'updatedAt': '2026-12-19T23:07:57+08:00'}"
+      "detail": "{'hostId': 1052, 'configured': True, 'port': 2222, 'username': 'w3ssh', 'hostKeyFingerprint': None, 'updatedAt': '2026-12-20T01:11:31+08:00'}"
     },
     {
       "name": "W3.4 create SSH task",
       "pass": true,
-      "detail": "(201, {'id': 22479, 'name': 'W3-E2E-SSH成功-1797692858', 'taskType': 'SSH', 'content': 'echo w3-ssh-test', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 10000, 'enabled': True, 'description': None, 'createdBy': 'admin', 'createdAt': '2026-12-19T23:07:57+08:00', 'updatedAt': '2026-12-19T23:07:57+08:00'})"
+      "detail": "(201, {'id': 46848, 'name': 'W3-E2E-SSH成功-1797700273', 'taskType': 'SSH', 'content': 'echo w3-ssh-test', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 10000, 'enabled': True, 'description': None, 'createdBy': 'admin', 'createdAt': '2026-12-20T01:11:31+08:00', 'updatedAt': '2026-12-20T01:11:31+08:00'})"
     },
     {
       "name": "W3.4 SSH success path run SUCCESS",
@@ -207,12 +207,12 @@
     {
       "name": "W3.4 script task blocked while agent_script_enabled=0",
       "pass": true,
-      "detail": "(400, {'code': 'SCRIPT_DISABLED', 'message': '脚本批量未开启（需管理员先置 agent_script_enabled=1）', 'timestamp': '2026-12-19T23:08:02.331278963+08:00'})"
+      "detail": "(400, {'code': 'SCRIPT_DISABLED', 'message': '脚本批量未开启（需管理员先置 agent_script_enabled=1）', 'timestamp': '2026-12-20T01:11:36.903377155+08:00'})"
     },
     {
       "name": "W3.4 script task create when enabled",
       "pass": true,
-      "detail": "(201, {'id': 22523, 'name': 'W3-E2E-批量脚本-1797692858', 'taskType': 'SCRIPT', 'content': 'echo w3-script-ok', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 15000, 'enabled': True, 'description': None, 'createdBy': 'admin', 'createdAt': '2026-12-19T23:08:02+08:00', 'updatedAt': '2026-12-19T23:08:02+08:00'})"
+      "detail": "(201, {'id': 46881, 'name': 'W3-E2E-批量脚本-1797700273', 'taskType': 'SCRIPT', 'content': 'echo w3-script-ok', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 15000, 'enabled': True, 'description': None, 'createdBy': 'admin', 'createdAt': '2026-12-20T01:11:36+08:00', 'updatedAt': '2026-12-20T01:11:36+08:00'})"
     },
     {
       "name": "W3.4 SCRIPT via Agent succeeded",
@@ -227,7 +227,7 @@
     {
       "name": "W3.5 upload resource package",
       "pass": true,
-      "detail": "(201, {'id': 22540, 'name': 'w3-e2e-pack-1797692858', 'version': '1.0.0', 'platform': 'LINUX', 'arch': 'X86_64', 'filename': 'w3-e2e-pack-1797692858.tar.gz', 'sha256': '893a37c1c2cd235478b14a6d6d3f87a10c6fbed364f6398f8685a5ffcfa76030', 'sizeBytes': 37, 'description': 'e2e package', 'uploadedBy': 'admin', 'createdAt': '2026-12-19T23:08:08+08:00', 'downloads': 0, 'uploadedFilename': 'w3-e2e-pack-1797692858.tar.gz'})"
+      "detail": "(201, {'id': 46910, 'name': 'w3-e2e-pack-1797700273', 'version': '1.0.0', 'platform': 'LINUX', 'arch': 'X86_64', 'filename': 'w3-e2e-pack-1797700273.tar.gz', 'sha256': '893a37c1c2cd235478b14a6d6d3f87a10c6fbed364f6398f8685a5ffcfa76030', 'sizeBytes': 37, 'description': 'e2e package', 'uploadedBy': 'admin', 'createdAt': '2026-12-20T01:11:40+08:00', 'downloads': 0, 'uploadedFilename': 'w3-e2e-pack-1797700273.tar.gz'})"
     },
     {
       "name": "W3.5 upload sha256 matches",
@@ -242,7 +242,27 @@
     {
       "name": "W3.5 delete resource package",
       "pass": true,
-      "detail": "(200, {'deleted': True, 'id': 22540})"
+      "detail": "(200, {'deleted': True, 'id': 46910})"
+    },
+    {
+      "name": "W3.5 >1MB (1.5MB) resource package upload accepted (spring.servlet.multipart effective)",
+      "pass": true,
+      "detail": "(201, None)"
+    },
+    {
+      "name": "W3.5 >1MB upload sha256 matches",
+      "pass": true,
+      "detail": "e3813c5fc8501d5c232bdf7e823fb4a4d7086b015d721791903e8e6118f4161a"
+    },
+    {
+      "name": "W3.5 >1MB download stream bytes equal",
+      "pass": true,
+      "detail": "(200, 1500000)"
+    },
+    {
+      "name": "W3.5 >1MB package delete",
+      "pass": true,
+      "detail": "(200, {'deleted': True, 'id': 46914})"
     },
     {
       "name": "W3.6 hosts CSV with UTF-8 BOM",
@@ -322,7 +342,7 @@
     {
       "name": "W3 create viewer user",
       "pass": true,
-      "detail": "(201, {'id': 22548, 'username': 'w3viewer692858', 'displayName': 'W3 Viewer', 'status': 'ACTIVE', 'mustChangePassword': True, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': None, 'createdAt': '2026-12-19T23:08:08.69+08:00', 'updatedAt': '2026-12-19T23:08:08.69+08:00', 'roleIds': [3], 'roles': [{'id': 3, 'code': 'VIEWER', 'name': '只读查看员'}]})"
+      "detail": "(201, {'id': 46922, 'username': 'w3viewer700273', 'displayName': 'W3 Viewer', 'status': 'ACTIVE', 'mustChangePassword': True, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': None, 'createdAt': '2026-12-20T01:11:41.212+08:00', 'updatedAt': '2026-12-20T01:11:41.212+08:00', 'roleIds': [3], 'roles': [{'id': 3, 'code': 'VIEWER', 'name': '只读查看员'}]})"
     },
     {
       "name": "viewer login",
@@ -352,12 +372,12 @@
     {
       "name": "remediation create scope-only operator role",
       "pass": true,
-      "detail": "(201, {'id': 22559, 'code': 'W3SCOPE1797692858', 'name': 'W3 scope e2e 1797692858', 'description': 'scope-only operator for W3 remediation e2e', 'builtin': False, 'permissions': ['inspect.view', 'inspect.manage', 'custom.view', 'batch.view', 'batch.manage'], 'grants': [], 'userCount': 0, 'createdAt': '2026-12-19T23:08:09.078+08:00', 'updatedAt': '2026-12-19T23:08:09.078+08:00'})"
+      "detail": "(201, {'id': 46933, 'code': 'W3SCOPE1797700273', 'name': 'W3 scope e2e 1797700273', 'description': 'scope-only operator for W3 remediation e2e', 'builtin': False, 'permissions': ['inspect.view', 'inspect.manage', 'custom.view', 'batch.view', 'batch.manage'], 'grants': [], 'userCount': 0, 'createdAt': '2026-12-20T01:11:41.577+08:00', 'updatedAt': '2026-12-20T01:11:41.577+08:00'})"
     },
     {
       "name": "remediation create scope-only user",
       "pass": true,
-      "detail": "(201, {'id': 22566, 'username': 'w3scope692858', 'displayName': 'W3 Scope', 'status': 'ACTIVE', 'mustChangePassword': True, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': None, 'createdAt': '2026-12-19T23:08:09.106+08:00', 'updatedAt': '2026-12-19T23:08:09.106+08:00', 'roleIds': [22559], 'roles': [{'id': 22559, 'code': 'W3SCOPE1797692858', 'name': 'W3 scope e2e 1797692858'}]})"
+      "detail": "(201, {'id': 46940, 'username': 'w3scope700273', 'displayName': 'W3 Scope', 'status': 'ACTIVE', 'mustChangePassword': True, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': None, 'createdAt': '2026-12-20T01:11:41.594+08:00', 'updatedAt': '2026-12-20T01:11:41.594+08:00', 'roleIds': [46933], 'roles': [{'id': 46933, 'code': 'W3SCOPE1797700273', 'name': 'W3 scope e2e 1797700273'}]})"
     },
     {
       "name": "remediation scope-only user login",
@@ -427,7 +447,7 @@
     {
       "name": "P0-2 revoke own token",
       "pass": true,
-      "detail": "(200, {'revoked': True, 'id': 22586})"
+      "detail": "(200, {'revoked': True, 'id': 46959})"
     },
     {
       "name": "P0-2 revoked token -> 401",
@@ -487,7 +507,7 @@
     {
       "name": "P0-5 getAuditRecords timestamp numeric (not null)",
       "pass": true,
-      "detail": "(200, 1797692890000)"
+      "detail": "(200, 1797700302000)"
     },
     {
       "name": "P0-5 unknown domain -> 400 INVALID_DOMAIN",
@@ -507,22 +527,22 @@
     {
       "name": "W3.2 create scheduled plan (*/5)",
       "pass": true,
-      "detail": "(201, {'id': 22602, 'name': 'W3-E2E-定时巡检-1797692858', 'templateId': 22412, 'templateName': 'W3-E2E-巡检模板-1797692858', 'targetType': 'DB', 'targetId': 2971, 'targetName': 'W3_EXAMDB', 'cron': '*/5 * * * * ?', 'enabled': True, 'nextRunAt': '2026-12-19T23:08:15+08:00', 'lastRunAt': None, 'runningRunId': None, 'createdBy': 'admin', 'createdAt': '2026-12-19T23:08:10+08:00', 'updatedAt': '2026-12-19T23:08:10+08:00'})"
+      "detail": "(201, {'id': 46973, 'name': 'W3-E2E-定时巡检-1797700273', 'templateId': 46686, 'templateName': 'W3-E2E-巡检模板-1797700273', 'targetType': 'DB', 'targetId': 2971, 'targetName': 'W3_EXAMDB', 'cron': '*/5 * * * * ?', 'enabled': True, 'nextRunAt': '2026-12-20T01:11:45+08:00', 'lastRunAt': None, 'runningRunId': None, 'createdBy': 'admin', 'createdAt': '2026-12-20T01:11:42+08:00', 'updatedAt': '2026-12-20T01:11:42+08:00'})"
     },
     {
       "name": "W3.2 scheduler executes due plan (triggerType SCHEDULE)",
       "pass": true,
-      "detail": "22722"
+      "detail": "46994"
     },
     {
       "name": "W3.4 create cancel-test script task",
       "pass": true,
-      "detail": "(201, {'id': 22731, 'name': 'W3-E2E-取消测试-1797692858', 'taskType': 'SCRIPT', 'content': 'sleep 40', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 15000, 'enabled': True, 'description': None, 'createdBy': 'admin', 'createdAt': '2026-12-19T23:08:25+08:00', 'updatedAt': '2026-12-19T23:08:25+08:00'})"
+      "detail": "(201, {'id': 47003, 'name': 'W3-E2E-取消测试-1797700273', 'taskType': 'SCRIPT', 'content': 'sleep 40', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 15000, 'enabled': True, 'description': None, 'createdBy': 'admin', 'createdAt': '2026-12-20T01:11:51+08:00', 'updatedAt': '2026-12-20T01:11:51+08:00'})"
     },
     {
       "name": "W3.4 cancel running batch run 200",
       "pass": true,
-      "detail": "(200, {'id': 22733, 'taskId': 22731, 'taskName': 'W3-E2E-取消测试-1797692858', 'taskType': 'SCRIPT', 'taskContent': 'sleep 40', 'status': 'RUNNING', 'startedAt': '2026-12-19T23:08:25+08:00', 'finishedAt': None, 'createdBy': 'admin', 'totalItems': 1, 'okCount': 0, 'failCount': 0, 'cancelRequested': True, 'errorText': None, 'createdAt': '2026-12-19T23:08:25+08:00', 'items': [{'id': 22734, 'runId': 22733, 'resourceType': 'HOST', 'resourceId': 1052, 'resourceName': 'kylin10', 'status': 'RUNNING', 'start"
+      "detail": "(200, {'id': 47005, 'taskId': 47003, 'taskName': 'W3-E2E-取消测试-1797700273', 'taskType': 'SCRIPT', 'taskContent': 'sleep 40', 'status': 'RUNNING', 'startedAt': '2026-12-20T01:11:51+08:00', 'finishedAt': None, 'createdBy': 'admin', 'totalItems': 1, 'okCount': 0, 'failCount': 0, 'cancelRequested': True, 'errorText': None, 'createdAt': '2026-12-20T01:11:51+08:00', 'items': [{'id': 47006, 'runId': 47005, 'resourceType': 'HOST', 'resourceId': 1052, 'resourceName': 'kylin10', 'status': 'RUNNING', 'start"
     },
     {
       "name": "W3.4 cancelled run ends CANCELLED (not SUCCESS)",
@@ -532,7 +552,7 @@
     {
       "name": "W3.4 cancelled item not SUCCESS",
       "pass": true,
-      "detail": "[{'id': 22734, 'runId': 22733, 'resourceType': 'HOST', 'resourceId': 1052, 'resourceName': 'kylin10', 'status': 'CANCELLED', 'startedAt': '2026-12-19T23:08:25+08:00', 'finishedAt': '2026-12-19T23:08:27+08:00', 'exitCode': None, 'resultText': None, 'errorText': '命令已取消', 'elapsedMs': 2007, 'commandId': '4fabc766-1ebf-479f-85c2-d2de7ffa9647'}]"
+      "detail": "[{'id': 47006, 'runId': 47005, 'resourceType': 'HOST', 'resourceId': 1052, 'resourceName': 'kylin10', 'status': 'CANCELLED', 'startedAt': '2026-12-20T01:11:51+08:00', 'finishedAt': '2026-12-20T01:11:53+08:00', 'exitCode': None, 'resultText': None, 'errorText': '命令已取消', 'elapsedMs': 2011, 'commandId': 'fbfa872a-b171-4a49-a60d-9a96bd62104e'}]"
     },
     {
       "name": "W3.4 global batch concurrency limit -> 429 TOO_MANY_RUNS",
@@ -540,9 +560,39 @@
       "detail": "(200, 200, 429)"
     },
     {
+      "name": "W3 二轮: job_run_log_retention_days 出现在 system-config 列表",
+      "pass": true,
+      "detail": "20"
+    },
+    {
+      "name": "W3 二轮: job_run_log_retention_days 更新 200",
+      "pass": true,
+      "detail": "(200, {'configKey': 'job_run_log_retention_days', 'configValue': 8, 'saved': True, 'updatedAt': '2026-12-20T01:11:57.363577098+08:00'})"
+    },
+    {
+      "name": "W3 二轮: job_run_log_retention_days 更新已持久（读到 8）",
+      "pass": true,
+      "detail": "8"
+    },
+    {
+      "name": "W3 二轮: job_run_log_retention_days 恢复 7",
+      "pass": true,
+      "detail": "(200, {'configKey': 'job_run_log_retention_days', 'configValue': 7, 'saved': True, 'updatedAt': '2026-12-20T01:11:57.386441527+08:00'})"
+    },
+    {
+      "name": "W3 二轮: batch.run.item 审计操作人为真实发起人（非 system）",
+      "pass": true,
+      "detail": "['admin', 'admin', 'admin', 'admin', 'admin']"
+    },
+    {
+      "name": "W3 二轮: 批量脚本命令 command.create 审计操作人非 system",
+      "pass": true,
+      "detail": "['admin', 'admin', 'admin', 'admin']"
+    },
+    {
       "name": "audit records include inspect.run",
       "pass": true,
-      "detail": "['system.config.update', 'batch.run.finish', 'batch.run.item', 'batch.run.finish', 'batch.run.item', 'batch.run.cancel', 'command.cancel', 'batch.run.cancel', 'command.cancel', 'command.create', 'batch.run.create', 'command.create', 'batch.run.create', 'batch.task.create', 'batch.run.finish', 'batch.run.item', 'batch.run.cancel', 'command.cancel', 'command.claim', 'command.create']"
+      "detail": "['system.config.update', 'system.config.update', 'system.config.update', 'batch.run.finish', 'batch.run.item', 'batch.run.finish', 'batch.run.item', 'batch.run.cancel', 'command.cancel', 'batch.run.cancel', 'command.cancel', 'command.create', 'batch.run.create', 'command.create', 'batch.run.create', 'batch.task.create', 'batch.run.finish', 'batch.run.item', 'batch.run.cancel', 'command.cancel']"
     },
     {
       "name": "audit records include custom.monitor.create",

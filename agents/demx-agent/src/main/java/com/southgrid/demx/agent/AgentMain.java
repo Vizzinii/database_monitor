@@ -70,7 +70,7 @@ public final class AgentMain {
             Thread t = new Thread(r, "demx-custom-exec");
             t.setDaemon(true);
             return t;
-        }, (r, ex) -> Log.warn("Custom monitor queue full; execution dropped"));
+        }, new java.util.concurrent.ThreadPoolExecutor.AbortPolicy()); // 必须抛 RejectedExecutionException，由 submit 处 catch 释放 customInFlight
     private final Set<Long> customInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static final class PendingReport {

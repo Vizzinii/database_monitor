@@ -99,6 +99,7 @@ def ensure_admin():
 
 
 def main():
+    run_started = time.strftime("%Y-%m-%dT%H:%M:%S")
     api = ensure_admin()
     s, me = api.get("/api/auth/me")
     check("admin me superAdmin", s == 200 and me.get("superAdmin") is True, me)
@@ -355,6 +356,26 @@ def main():
     if pkg_id:
         s, dd = api.delete("/api/resource-packages/%s" % pkg_id)
         check("W3.5 delete resource package", s == 200 and dd.get("deleted") is True, (s, dd))
+
+    # ---- W3 审计整改二轮：multipart 配置真实生效（>1MB 资源包上传）----
+    big_bytes = (b"DEMX-BIG-PACKAGE-" + str(int(time.time())).encode() + b"\n") * 55000
+    big_bytes = big_bytes[:1500000]
+    boundary2 = "----W3BigBoundary" + str(int(time.time()))
+    def field2(name, value):
+        return ("--" + boundary2 + "\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n" + value + "\r\n").encode("utf-8")
+    body2 = field2("name", "w3-big-pack-" + TAG) + field2("version", "1.5.0") + field2("platform", "LINUX") + field2("arch", "X86_64") + field2("description", "1.5MB upload test")
+    body2 += ("--" + boundary2 + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"w3-big-pack-" + TAG + ".tar.gz\"\r\nContent-Type: application/gzip\r\n\r\n").encode("utf-8")
+    body2 += big_bytes + ("\r\n--" + boundary2 + "--\r\n").encode("utf-8")
+    s, bigpkg = api.req("/api/resource-packages", "POST", body2, headers={"Content-Type": "multipart/form-data; boundary=" + boundary2}, timeout=120)
+    check("W3.5 >1MB (1.5MB) resource package upload accepted (spring.servlet.multipart effective)",
+          s == 201 and isinstance(bigpkg, dict) and bigpkg.get("sizeBytes") == len(big_bytes), (s, bigpkg.get("message") if isinstance(bigpkg, dict) else bigpkg))
+    bigpkg_id = bigpkg.get("id") if isinstance(bigpkg, dict) else None
+    if bigpkg_id:
+        check("W3.5 >1MB upload sha256 matches", bigpkg.get("sha256") == hashlib.sha256(big_bytes).hexdigest(), bigpkg.get("sha256"))
+        s, rawb, rhb = api.req("/api/resource-packages/%s/download" % bigpkg_id, raw=True, timeout=120)
+        check("W3.5 >1MB download stream bytes equal", s == 200 and rawb == big_bytes, (s, len(rawb or b"")))
+        s, dbg = api.delete("/api/resource-packages/%s" % bigpkg_id)
+        check("W3.5 >1MB package delete", s == 200 and dbg.get("deleted") is True, (s, dbg))
 
     # ---------- W3.6 csv / config export import ----------
     s, raw, rh = api.req("/api/export/hosts.csv", raw=True)
@@ -617,6 +638,33 @@ def main():
                 if cd.get("status") not in ("RUNNING", "PENDING"):
                     break
                 time.sleep(2)
+
+    # ---- W3 审计整改二轮：job_run_log_retention_days 落库且 PUT 持久生效 ----
+    s, cfgs_all = api.get("/api/system-config")
+    ckeys = [c.get("configKey") for c in cfgs_all.get("items", [])] if isinstance(cfgs_all, dict) else []
+    check("W3 二轮: job_run_log_retention_days 出现在 system-config 列表", s == 200 and "job_run_log_retention_days" in ckeys, len(ckeys))
+    s, jr = api.put("/api/system-config/job_run_log_retention_days", {"value": "8"})
+    check("W3 二轮: job_run_log_retention_days 更新 200", s == 200 and jr.get("configValue") == 8, (s, jr))
+    s, cfgs_all2 = api.get("/api/system-config")
+    jv = next((c.get("configValue") for c in cfgs_all2.get("items", []) if c.get("configKey") == "job_run_log_retention_days"), None)
+    check("W3 二轮: job_run_log_retention_days 更新已持久（读到 8）", str(jv) == "8", jv)
+    s, jr = api.put("/api/system-config/job_run_log_retention_days", {"value": "7"})
+    check("W3 二轮: job_run_log_retention_days 恢复 7", s == 200 and jr.get("configValue") == 7, (s, jr))
+
+    # ---- W3 审计整改二轮：批量子线程审计操作人（不是 system）----
+    s, au_items = api.get("/api/audit-logs?action=batch.run.item&page=1&size=50")
+    AI_ALL = au_items.get("items", []) if isinstance(au_items, dict) else []
+    # 仅看本次运行开始后的记录（历史在修复前的记录为 system，属旧数据）
+    AI = [a for a in AI_ALL if str(a.get("eventTime", "")) >= run_started]
+    check("W3 二轮: batch.run.item 审计操作人为真实发起人（非 system）",
+          s == 200 and len(AI) >= 1 and all(a.get("actorName") not in (None, "", "system") for a in AI),
+          [a.get("actorName") for a in AI[:5]])
+    s, au_cmd = api.get("/api/audit-logs?action=command.create&page=1&size=50")
+    AC = au_cmd.get("items", []) if isinstance(au_cmd, dict) else []
+    AC = [a for a in AC if str(a.get("eventTime", "")) >= run_started]
+    bc = [a for a in AC if "script.run" == str((a.get("detail") or {}).get("type"))]
+    check("W3 二轮: 批量脚本命令 command.create 审计操作人非 system",
+          len(bc) >= 1 and all(a.get("actorName") not in (None, "", "system") for a in bc), [a.get("actorName") for a in bc[:5]])
 
     api.put("/api/system-config/agent_script_enabled", {"value": "0"})
 

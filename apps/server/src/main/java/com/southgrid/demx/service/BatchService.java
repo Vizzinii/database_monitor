@@ -275,15 +275,41 @@ public class BatchService {
 
     public Map<String, Object> listRuns(Long taskId, Integer limit) {
         permissions.require(PermissionCatalog.BATCH_VIEW);
+        int lim = limit == null ? 30 : Math.max(1, Math.min(limit, 200));
         List<Map<String, Object>> items = new ArrayList<>();
-        for (Map<String, Object> r : ops.listBatchRuns(taskId, limit)) {
-            // W3 审计整改 P0-1：批量运行列表必须逐项按对象范围过滤（不能只验 batch.view 权限点）。
-            if (!canViewRun(r)) {
-                continue;
+        boolean scoped = permissions.visibleDbIds() != null || permissions.visibleHostIds() != null;
+        if (!scoped) {
+            for (Map<String, Object> r : ops.listBatchRuns(taskId, lim)) {
+                Map<String, Object> v = view(r, "startedAt", "finishedAt", "createdAt");
+                v.remove("taskContent");
+                items.add(v);
             }
-            Map<String, Object> v = view(r, "startedAt", "finishedAt", "createdAt");
-            v.remove("taskContent");
-            items.add(v);
+        } else {
+            // W3 审计整改二轮：受限用户按分页扫描，直到凑满 limit 或全量扫完（避免全局前 N 条全不可见时漏记录）。
+            int offset = 0;
+            final int page = 100;
+            while (items.size() < lim) {
+                List<Map<String, Object>> batch = ops.listBatchRuns(taskId, page, offset);
+                if (batch.isEmpty()) {
+                    break;
+                }
+                for (Map<String, Object> r : batch) {
+                    // W3 审计整改 P0-1：批量运行列表必须逐项按对象范围过滤（不能只验 batch.view 权限点）。
+                    if (!canViewRun(r)) {
+                        continue;
+                    }
+                    Map<String, Object> v = view(r, "startedAt", "finishedAt", "createdAt");
+                    v.remove("taskContent");
+                    items.add(v);
+                    if (items.size() >= lim) {
+                        break;
+                    }
+                }
+                if (batch.size() < page) {
+                    break;
+                }
+                offset += page;
+            }
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
@@ -353,7 +379,7 @@ public class BatchService {
                 if (actorUser != null) {
                     AuthContext.set(new AuthContext.Session(actorUser, -1L, null));
                 }
-                executeRun(finalRunId, task, targets);
+                executeRun(finalRunId, task, targets, actorUser);
             } catch (RuntimeException e) {
                 log.error("batch run {} failed: {}", finalRunId, e.getMessage(), e);
                 ops.finishBatchRunIfActive(finalRunId, "FAILED", now(), "批量运行异常：" + e.getMessage());
@@ -430,7 +456,8 @@ public class BatchService {
         return new ArrayList<>(uniq);
     }
 
-    private void executeRun(long runId, Map<String, Object> task, List<Long> targets) {
+    private void executeRun(long runId, Map<String, Object> task, List<Long> targets,
+                            PermissionService.CurrentUser actorUser) {
         String type = String.valueOf(task.get("taskType"));
         String content = String.valueOf(task.get("content"));
         int parallelism = Math.max(1, Math.min(8, ((Number) task.get("parallelism")).intValue()));
@@ -441,7 +468,18 @@ public class BatchService {
             List<Future<Map<String, Object>>> futures = new ArrayList<>();
             List<Long> futureItemIds = new ArrayList<>();
             for (Map<String, Object> item : items) {
-                futures.add(pool.submit(() -> executeItem(runId, task, item, type, content, timeoutMs)));
+                // W3 审计整改二轮：AuthContext 是普通 ThreadLocal，coordinator 线程的设置不会传给子线程池；
+                // 每个执行项线程同样恢复发起人上下文（命令 CREATED_BY / batch.run.item 审计的真实操作人）。
+                futures.add(pool.submit(() -> {
+                    if (actorUser != null) {
+                        AuthContext.set(new AuthContext.Session(actorUser, -1L, null));
+                    }
+                    try {
+                        return executeItem(runId, task, item, type, content, timeoutMs);
+                    } finally {
+                        AuthContext.clear();
+                    }
+                }));
                 futureItemIds.add(((Number) item.get("id")).longValue());
             }
             for (int i = 0; i < futures.size(); i++) {

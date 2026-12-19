@@ -127,10 +127,40 @@ public class SystemConfigService implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         try {
             ensureSealed();
+            ensureConfigDefaults();
         } catch (RuntimeException e) {
             log.error("service_key bootstrap failed: {}", e.getMessage());
             throw new IllegalStateException("service_key 加密/迁移失败，拒绝以明文状态继续启动: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * W3 审计整改二轮：启动时幂等补齐 DEFAULTS 中尚未落库的已知配置键（如 job_run_log_retention_days 新增时
+     * 没有对应迁移行）。否则 GET /api/system-config 看不到它，PUT 走纯 UPDATE 命中 0 行却返回 200。
+     */
+    private void ensureConfigDefaults() {
+        LocalDateTime now = times.now();
+        int inserted = 0;
+        for (Map.Entry<String, String> e : DEFAULTS.entrySet()) {
+            String key = e.getKey();
+            if ("service_key".equals(key)) {
+                continue;
+            }
+            if (configs.systemConfig(key) == null) {
+                configs.insertSystemConfig(key, e.getValue(), false, defaultDescription(key), now);
+                inserted++;
+            }
+        }
+        if (inserted > 0) {
+            log.info("System config defaults seeded: {} missing keys inserted (values=defaults)", inserted);
+        }
+    }
+
+    private static String defaultDescription(String key) {
+        if ("job_run_log_retention_days".equals(key)) {
+            return "JOB_RUN_LOG 后台任务执行日志保留天数（默认 7）";
+        }
+        return key + "（默认 " + DEFAULTS.get(key) + "）";
     }
 
     private void ensureSealed() {
@@ -275,6 +305,7 @@ public class SystemConfigService implements ApplicationRunner {
             if (value.length() < 8 || value.length() > 128) {
                 throw ApiException.badRequest("service_key 长度需为 8-128 字符");
             }
+            // service_key 行由启动时 ensureSealed() 保证存在；既有单测（rotation...）断言走 updateSystemConfig，保持原语义。
             configs.updateSystemConfig(key, seal(value), now);
             Map<String, Object> resp = new LinkedHashMap<>();
             resp.put("configKey", key);
@@ -300,7 +331,12 @@ public class SystemConfigService implements ApplicationRunner {
         if (number < bounds[0] || number > bounds[1]) {
             throw ApiException.badRequest(key + " 取值范围 " + bounds[0] + "-" + bounds[1]);
         }
-        configs.updateSystemConfig(key, Integer.toString(number), now);
+        if (configs.systemConfig(key) == null) {
+            // 健壮性：万一运行期内键缺失，用 insert 而非纯 UPDATE（否则 0 行静默成功）。
+            configs.insertSystemConfig(key, Integer.toString(number), false, defaultDescription(key), now);
+        } else {
+            configs.updateSystemConfig(key, Integer.toString(number), now);
+        }
         if ("agent_script_enabled".equals(key)) {
             // W3 审计整改 P0-3：脚本总开关变化必须 bump configVersion，Agent 下一次心跳即重取配置。
             configs.bumpConfigVersion(now);

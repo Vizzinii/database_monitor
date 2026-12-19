@@ -68,7 +68,7 @@ class W3RemediationTest {
         BatchService svc = new BatchService(ops, mock(AgentStore.class), mock(ConfigStore.class),
             mock(DirectQueryExecutor.class), mock(AgentCommandService.class), mock(SshExecutor.class),
             permissions, audit, mock(SystemConfigProxy.class), times);
-        when(ops.listBatchRuns(null, 30)).thenReturn(List.of(runMap(1, "SQL"), runMap(2, "SQL")));
+        when(ops.listBatchRuns(null, 100, 0)).thenReturn(List.of(runMap(1, "SQL"), runMap(2, "SQL")));
         when(ops.listBatchItems(1)).thenReturn(List.of(itemMap(1, 10)));
         when(ops.listBatchItems(2)).thenReturn(List.of(itemMap(2, 20)));
         // 受限用户仅可见 DB 10，不可见 DB 20
@@ -79,6 +79,32 @@ class W3RemediationTest {
         List<Map<String, Object>> items = (List<Map<String, Object>>) out.get("items");
         assertEquals(1, items.size(), "仅应列出对象范围内的运行");
         assertEquals(1L, items.get(0).get("id"));
+    }
+
+    @Test
+    void batchListRunsPagesThroughInvisibleRunsUntilLimitReached() {
+        // W3 二轮：全局前 100 条均不可见时，受限用户仍应扫描后续页并看到落到 limit 的可见记录。
+        OpsStore ops = mock(OpsStore.class);
+        PermissionService permissions = mock(PermissionService.class);
+        BatchService svc = new BatchService(ops, mock(AgentStore.class), mock(ConfigStore.class),
+            mock(DirectQueryExecutor.class), mock(AgentCommandService.class), mock(SshExecutor.class),
+            permissions, mock(AuditService.class), mock(SystemConfigProxy.class), times);
+        when(permissions.visibleDbIds()).thenReturn(Set.of(10L));
+        List<Map<String, Object>> page0 = new ArrayList<>();
+        for (long i = 1; i <= 100; i++) {
+            page0.add(runMap(i, "SQL"));
+        }
+        when(ops.listBatchRuns(null, 100, 0)).thenReturn(page0);
+        when(ops.listBatchRuns(null, 100, 100)).thenReturn(List.of(runMap(101, "SQL")));
+        when(ops.listBatchItems(anyLong())).thenAnswer(inv -> {
+            long id = ((Number) inv.getArgument(0)).longValue();
+            return List.of(itemMap(id, id == 101L ? 10L : 20L));
+        });
+        Map<String, Object> out = svc.listRuns(null, 5);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) out.get("items");
+        assertEquals(1, items.size(), "应继续扫描第 2 页找到可见运行");
+        assertEquals(101L, items.get(0).get("id"));
     }
 
     @Test

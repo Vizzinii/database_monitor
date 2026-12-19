@@ -11,8 +11,10 @@ const tone = (s: string) => s === 'SUCCESS' ? 'ok' : (s === 'RUNNING' || s === '
 
 export default function BatchPage() {
   const toast = useToast();
-  const { can, markUpdated } = useShell();
+  const { can, me, markUpdated } = useShell();
   const canManage = can('batch.manage');
+  // 全局批量任务定义仅超管可写；运行/取消仍归有 batch.manage 且对象范围内的用户。
+  const canManageTasks = canManage && !!me.superAdmin;
   const [tab, setTab] = useState<'tasks' | 'runs'>('tasks');
   const [editing, setEditing] = useState<BatchTask | null | undefined>(undefined);
   const [runTask, setRunTask] = useState<BatchTask | null>(null);
@@ -44,7 +46,7 @@ export default function BatchPage() {
           <div className="toolbar-spacer" />
           <button type="button" className="btn btn-sm" onClick={() => setTab('tasks')}>任务</button>
           <button type="button" className="btn btn-sm" onClick={() => setTab('runs')}>运行记录</button>
-          {canManage && tab === 'tasks' && <button type="button" className="btn btn-primary" data-testid="batch-add-btn" onClick={() => setEditing(null)}>新建任务</button>}
+          {canManageTasks && tab === 'tasks' && <button type="button" className="btn btn-primary" data-testid="batch-add-btn" onClick={() => setEditing(null)}>新建任务</button>}
         </div>
         <div className="form-hint" style={{ marginBottom: 10 }}>
           三路径共用任务/运行/明细/审计：SQL 走中心直连 DB（只读 SELECT/WITH）；SCRIPT 走 Agent 受控命令 script.run（默认脚本开关关闭，需 sha256）；
@@ -62,8 +64,8 @@ export default function BatchPage() {
               <td>{t.targetSelector || '（运行时指定）'}</td><td>{t.parallelism}</td><td>{t.timeoutMs}</td><td>{t.enabled ? '启用' : '停用'}</td>
               <td className="ops-cell">
                 {canManage && <button type="button" className="link-btn" onClick={() => setRunTask(t)}>运行</button>}
-                {canManage && <button type="button" className="link-btn" onClick={() => setEditing(t)}>编辑</button>}
-                {canManage && <button type="button" className="link-btn" onClick={() => void remove(t)}>删除</button>}
+                {canManageTasks && <button type="button" className="link-btn" onClick={() => setEditing(t)}>编辑</button>}
+                {canManageTasks && <button type="button" className="link-btn" onClick={() => void remove(t)}>删除</button>}
               </td>
             </tr>)}
           </tbody>

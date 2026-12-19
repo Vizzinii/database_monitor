@@ -169,6 +169,13 @@ public class ResourcePackageService {
             try {
                 ops.insertPackage(id, n, v, pf, ar, safeName, relPath, sha, size,
                     description == null ? null : description.trim(), actor(permissions), now);
+            } catch (org.springframework.dao.DuplicateKeyException dup) {
+                // W3 审计整改二轮 P2：并发同版本上传唯一索引冲突 → 409（此前落入外层 500）。
+                try {
+                    Files.deleteIfExists(target);
+                } catch (IOException ignored) {
+                }
+                throw ApiException.conflict("PACKAGE_VERSION_EXISTS", "同 name/version/platform/arch 的资源包已存在");
             } catch (RuntimeException dup) {
                 try {
                     Files.deleteIfExists(target);

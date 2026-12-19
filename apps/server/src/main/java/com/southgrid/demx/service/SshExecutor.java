@@ -245,7 +245,7 @@ public class SshExecutor {
         }
 
         @Override
-        public void write(int b) {
+        public synchronized void write(int b) {
             if (buf.size() < limit) {
                 buf.write(b);
             } else {
@@ -254,7 +254,7 @@ public class SshExecutor {
         }
 
         @Override
-        public void write(byte[] b, int off, int len) {
+        public synchronized void write(byte[] b, int off, int len) {
             int room = limit - buf.size();
             if (room <= 0) {
                 truncated = true;
@@ -267,7 +267,7 @@ public class SshExecutor {
             }
         }
 
-        String asString() {
+        synchronized String asString() {
             String s = buf.toString(StandardCharsets.UTF_8);
             return truncated ? s + "…[truncated]" : s;
         }

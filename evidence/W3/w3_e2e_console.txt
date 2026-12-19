@@ -46,6 +46,10 @@ PASS W3.5 upload resource package
 PASS W3.5 upload sha256 matches
 PASS W3.5 download content equals upload
 PASS W3.5 delete resource package
+PASS W3.5 >1MB (1.5MB) resource package upload accepted (spring.servlet.multipart effective)
+PASS W3.5 >1MB upload sha256 matches
+PASS W3.5 >1MB download stream bytes equal
+PASS W3.5 >1MB package delete
 PASS W3.6 hosts CSV with UTF-8 BOM
 PASS W3.6 config export schema
 PASS W3.6 config export no secrets
@@ -105,9 +109,15 @@ PASS W3.4 cancel running batch run 200
 PASS W3.4 cancelled run ends CANCELLED (not SUCCESS)
 PASS W3.4 cancelled item not SUCCESS
 PASS W3.4 global batch concurrency limit -> 429 TOO_MANY_RUNS
+PASS W3 二轮: job_run_log_retention_days 出现在 system-config 列表
+PASS W3 二轮: job_run_log_retention_days 更新 200
+PASS W3 二轮: job_run_log_retention_days 更新已持久（读到 8）
+PASS W3 二轮: job_run_log_retention_days 恢复 7
+PASS W3 二轮: batch.run.item 审计操作人为真实发起人（非 system）
+PASS W3 二轮: 批量脚本命令 command.create 审计操作人非 system
 PASS audit records include inspect.run
 PASS audit records include custom.monitor.create
 PASS audit records include batch.run.create
 PASS audit records include package.upload
 PASS audit records include system.config.update
-W3_E2E 112/112
+W3_E2E 122/122

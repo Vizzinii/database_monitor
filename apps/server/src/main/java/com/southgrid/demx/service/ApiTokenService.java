@@ -137,6 +137,14 @@ public class ApiTokenService {
         }
         long uid = ((Number) row.get("userId")).longValue();
         if (!permissions.isSuperAdmin() && permissions.currentUserId() != uid) {
+            // W3 审计整改二轮 P2：越权吊销写 DENIED 审计。
+            long actor = permissions.currentUserId();
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("permission", "api.token.revoke");
+            d.put("tokenId", tokenId);
+            d.put("ownerUserId", uid);
+            d.put("actorUserId", actor);
+            audit.denied("api.token.revoke", "API_TOKEN", tokenId, d);
             throw ApiException.forbidden("FORBIDDEN", "不能吊销他人的 API token");
         }
         int n = tokens.revoke(tokenId, times.now());

@@ -314,16 +314,23 @@ public class OpsStore {
     }
 
     public List<Map<String, Object>> listBatchRuns(Long taskId, Integer limit) {
+        return listBatchRuns(taskId, limit, 0);
+    }
+
+    /** W3 审计整改二轮：支持 offset 分页（让受限用户可在全量运行中继续扫描到可见记录）。 */
+    public List<Map<String, Object>> listBatchRuns(Long taskId, Integer limit, int offset) {
         int lim = limit == null ? 30 : Math.max(1, Math.min(limit, 200));
+        int off = Math.max(0, offset);
         List<Object> args = new ArrayList<>();
         String where = "";
         if (taskId != null) {
             where = "WHERE TASK_ID = ? ";
             args.add(taskId);
         }
-        args.add(lim);
+        args.add(off + lim);
+        args.add(off);
         String sql = "SELECT * FROM (SELECT ROWNUM RN, T.* FROM (SELECT * FROM BATCH_RUN " + where
-            + "ORDER BY ID DESC) T WHERE ROWNUM <= ?) WHERE RN > 0";
+            + "ORDER BY ID DESC) T WHERE ROWNUM <= ?) WHERE RN > ?";
         return jdbc.query(sql, OpsStore::batchRun, args.toArray());
     }
 

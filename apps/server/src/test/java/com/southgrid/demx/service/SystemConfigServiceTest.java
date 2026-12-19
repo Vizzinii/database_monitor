@@ -88,4 +88,23 @@ class SystemConfigServiceTest {
         doThrow(new RuntimeException("db down")).when(configs).updateSystemConfig(anyString(), anyString(), any());
         assertThrows(IllegalStateException.class, () -> service.run(null));
     }
+
+    @Test
+    void missingDefaultKeysAreSeededOnStartupAndUpdateUpserts() {
+        when(configs.systemConfig("service_key")).thenReturn("enc:v2:" + crypto.encryptSystemConfig("current-key-12345"));
+        service.run(null);
+        // W3 二轮：DEFAULTS 中缺失的键（job_run_log_retention_days）启动时幂等落库
+        verify(configs, org.mockito.Mockito.atLeastOnce()).insertSystemConfig(eq("job_run_log_retention_days"),
+            eq("7"), eq(false), anyString(), any(LocalDateTime.class));
+
+        ConfigStore missing = mock(ConfigStore.class);
+        SystemConfigService svc2 = new SystemConfigService(missing, new TimeService(new DemxProperties()),
+            new DemxProperties(), crypto);
+        svc2.update("job_run_log_retention_days", new SystemConfigUpdateRequest("9"));
+        // 键缺失时用 insert（不能纯 UPDATE 命中 0 行却返回 200）
+        verify(missing).insertSystemConfig(eq("job_run_log_retention_days"), eq("9"), eq(false), anyString(),
+            any(LocalDateTime.class));
+        verify(missing, never()).updateSystemConfig(eq("job_run_log_retention_days"), anyString(),
+            any(LocalDateTime.class));
+    }
 }

@@ -8,8 +8,9 @@ interface ResourcePackage { id: number; name: string; version: string; platform:
 
 export default function PackagesPage() {
   const toast = useToast();
-  const { can, markUpdated } = useShell();
-  const canManage = can('package.manage');
+  const { can, me, markUpdated } = useShell();
+  // 资源包是全局资产（W4 升级消费），后端写操作 requireSuperAdmin → 前端只对超管显示写按钮。
+  const canManage = can('package.manage') && !!me.superAdmin;
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState('demx-agent');

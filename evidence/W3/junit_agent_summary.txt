@@ -1,8 +1,8 @@
-Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.148 s -- in com.southgrid.demx.agent.AgentCommandHandlerTest
-Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.186 s -- in com.southgrid.demx.agent.AgentMainTest
-Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.southgrid.demx.agent.AgentSqlGateTest
-Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.southgrid.demx.agent.AgentUnitTest
-Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.910 s -- in com.southgrid.demx.agent.CollectionSchedulerTest
-Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.383 s -- in com.southgrid.demx.agent.HostCollectorTest
-Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.southgrid.demx.agent.ProbeExecutorTest
-Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.167 s -- in com.southgrid.demx.agent.ProcessCollectorTest
+Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.200 s -- in com.southgrid.demx.agent.AgentCommandHandlerTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.184 s -- in com.southgrid.demx.agent.AgentMainTest
+Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.southgrid.demx.agent.AgentSqlGateTest
+Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in com.southgrid.demx.agent.AgentUnitTest
+Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.896 s -- in com.southgrid.demx.agent.CollectionSchedulerTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.382 s -- in com.southgrid.demx.agent.HostCollectorTest
+Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.southgrid.demx.agent.ProbeExecutorTest
+Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.168 s -- in com.southgrid.demx.agent.ProcessCollectorTest

@@ -14,8 +14,10 @@ const stText: Record<string, string> = { SUCCESS: '通过', PASS: '通过', WARN
 
 export default function InspectPage() {
   const toast = useToast();
-  const { can, refreshTick, markUpdated } = useShell();
+  const { can, me, refreshTick, markUpdated } = useShell();
   const canManage = can('inspect.manage');
+  // 全局巡检模板为超管写资产（后端 requireSuperAdmin）；计划仍按对象范围授权给 inspect.manage。
+  const canManageTemplates = canManage && !!me.superAdmin;
   const [tab, setTab] = useState<'templates' | 'plans' | 'runs'>('templates');
   const [editing, setEditing] = useState<InspectTemplate | null | undefined>(undefined);
   const [planEditing, setPlanEditing] = useState<InspectPlan | null | undefined>(undefined);
@@ -63,7 +65,7 @@ export default function InspectPage() {
           <button type="button" className="btn btn-sm" data-testid="inspect-tab-templates" onClick={() => setTab('templates')}>模板</button>
           <button type="button" className="btn btn-sm" data-testid="inspect-tab-plans" onClick={() => setTab('plans')}>计划</button>
           <button type="button" className="btn btn-sm" data-testid="inspect-tab-runs" onClick={() => setTab('runs')}>运行记录</button>
-          {canManage && tab === 'templates' && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>新建模板</button>}
+          {canManageTemplates && tab === 'templates' && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>新建模板</button>}
           {canManage && tab === 'plans' && <button type="button" className="btn btn-primary" onClick={() => setPlanEditing(null)}>新建计划</button>}
         </div>
         <div className="form-hint" style={{ marginBottom: 10 }}>
@@ -82,12 +84,12 @@ export default function InspectPage() {
                 <td>{t.builtin ? '是' : '否'}</td>
                 <td>{t.enabled ? '启用' : '停用'}</td>
                 <td className="ops-cell">
-                  {canManage && <button type="button" className="link-btn" onClick={() => setEditing(t)}>编辑</button>}
-                  {canManage && <button type="button" className="link-btn" onClick={async () => {
+                  {canManageTemplates && <button type="button" className="link-btn" onClick={() => setEditing(t)}>编辑</button>}
+                  {canManageTemplates && <button type="button" className="link-btn" onClick={async () => {
                     try { await api('/api/inspect-templates/' + t.id + '/copy', { method: 'POST', body: {} }); toast('已复制', 'ok'); await reload(true); }
                     catch (e) { toast(errorMessage(e), 'error'); }
                   }}>复制</button>}
-                  {canManage && !t.builtin && <button type="button" className="link-btn" onClick={() => void removeTemplate(t.id)}>删除</button>}
+                  {canManageTemplates && !t.builtin && <button type="button" className="link-btn" onClick={() => void removeTemplate(t.id)}>删除</button>}
                 </td>
               </tr>)}
             </tbody>

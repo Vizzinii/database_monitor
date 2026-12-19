@@ -7,622 +7,622 @@
       "name": "管理员会话有效，me 返回角色/权限/CSRF 令牌",
       "ok": true,
       "detail": "admin",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "匿名访问 /api/hosts 被拒 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "匿名访问 /api/db-instances 被拒 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "匿名访问 /api/alert-rules 被拒 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "匿名访问 /api/users 被拒 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "匿名访问 /api/roles 被拒 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "匿名访问 /api/audit-logs 被拒 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "匿名访问 /api/resource-groups 被拒 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "匿名访问 /api/metrics/query?resourceType=HOST&resourceId=1&metric=x 被拒 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "编码路径 /%61pi/hosts 被拒 400（W0-B 回归）",
       "ok": true,
-      "detail": "(400, {'code': 'INVALID_PATH', 'message': '请求路径不合法', 'timestamp': '2026-12-19T23:01:31.607408783+08:00'})",
-      "at": "2026-12-19 23:01:31"
+      "detail": "(400, {'code': 'INVALID_PATH', 'message': '请求路径不合法', 'timestamp': '2026-12-20T01:20:01.213999192+08:00'})",
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "未登录 /api/auth/me 返回 200 authenticated=false",
       "ok": true,
       "detail": "{'authEnabled': True, 'authenticated': False}",
-      "at": "2026-12-19 23:01:31"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "错误口令登录 401 BAD_CREDENTIALS",
       "ok": true,
-      "detail": "(401, {'code': 'BAD_CREDENTIALS', 'message': '账号或密码错误', 'timestamp': '2026-12-19T23:01:31.666786563+08:00'})",
-      "at": "2026-12-19 23:01:31"
+      "detail": "(401, {'code': 'BAD_CREDENTIALS', 'message': '账号或密码错误', 'timestamp': '2026-12-20T01:20:01.270923628+08:00'})",
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "登录失败写入审计（auth.login FAILURE，无口令明文）",
       "ok": true,
-      "detail": "62",
-      "at": "2026-12-19 23:01:31"
+      "detail": "86",
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "管理员新口令登录成功（旧引导口令已失效）",
       "ok": true,
       "detail": "['ADMIN']",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "引导口令改密后不能再次登录",
       "ok": true,
       "detail": "False",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "CSRF：缺少 X-CSRF-Token 的写请求 403 CSRF_INVALID",
       "ok": true,
-      "detail": "(403, '{\"code\":\"CSRF_INVALID\",\"message\":\"CSRF 校验失败（缺少/错误令牌或非同一来源）\",\"timestamp\":\"2026-12-19T23:01:32.1050731')",
-      "at": "2026-12-19 23:01:32"
+      "detail": "(403, '{\"code\":\"CSRF_INVALID\",\"message\":\"CSRF 校验失败（缺少/错误令牌或非同一来源）\",\"timestamp\":\"2026-12-20T01:20:01.6985476')",
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "CSRF：错误头令牌 403 CSRF_INVALID",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "CSRF：跨源 Origin 403 CSRF_INVALID",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "GET 读请求无需 CSRF 头（同一会话仍有效）",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:01"
     },
     {
       "name": "CSRF 拒绝写入 DENIED 审计（action=csrf.rejected）",
       "ok": true,
-      "detail": "16",
-      "at": "2026-12-19 23:01:32"
+      "detail": "20",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "夹具 SQL 执行（第二主机 900001 / 第二 DB 900002）",
       "ok": true,
       "detail": "REATED_AT, UPDATED_AT) VALUES (900002, 900001, 'W1-B-DB', 'DM8', '10.99.0.1', 5238, 'W1BDB', 'DB', 'agent', 0, 'UNKNOWN',\n CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);\nSQL> COMMIT;\nSQL> \n",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "管理员可见真实主机与夹具主机",
       "ok": true,
       "detail": "[1052, 900001]",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "管理员可见真实 EXAMDB 与夹具 DB",
       "ok": true,
       "detail": "[1102, 2971, 900002]",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "创建自定义角色 201",
       "ok": true,
-      "detail": "(201, {'id': 21302, 'code': 'W1VIEW692491', 'name': 'W1 受限只读角色', 'description': 'W1 E2E', 'builtin': False, 'permissions': ['host.view', 'db.view', 'alert.view', 'command.view', 'export'], 'grants': [], 'userCount': 0, 'createdAt': '2026-12-19T23:01:32.548+08:00', 'updatedAt': '2026-12-19T23:01:32.548+08:00'})",
-      "at": "2026-12-19 23:01:32"
+      "detail": "(201, {'id': 48781, 'code': 'W1VIEW700801', 'name': 'W1 受限只读角色', 'description': 'W1 E2E', 'builtin': False, 'permissions': ['host.view', 'db.view', 'alert.view', 'command.view', 'export'], 'grants': [], 'userCount': 0, 'createdAt': '2026-12-20T01:20:02.228+08:00', 'updatedAt': '2026-12-20T01:20:02.228+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "创建普通用户 201（MUST_CHANGE_PASSWORD=true，响应无口令哈希）",
       "ok": true,
-      "detail": "(201, {'id': 21309, 'username': 'w1user692491', 'displayName': 'W1 受限用户', 'status': 'ACTIVE', 'mustChangePassword': True, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': None, 'createdAt': '2026-12-19T23:01:32.558+08:00', 'updatedAt': '2026-12-19T23:01:32.558+08:00', 'roleIds': [21302], 'roles': [{'id': 21302, 'code': 'W1VIEW692491', 'name': 'W1 受限只读角色'}]})",
-      "at": "2026-12-19 23:01:32"
+      "detail": "(201, {'id': 48788, 'username': 'w1user700801', 'displayName': 'W1 受限用户', 'status': 'ACTIVE', 'mustChangePassword': True, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': None, 'createdAt': '2026-12-20T01:20:02.235+08:00', 'updatedAt': '2026-12-20T01:20:02.235+08:00', 'roleIds': [48781], 'roles': [{'id': 48781, 'code': 'W1VIEW700801', 'name': 'W1 受限只读角色'}]})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "用户列表不泄露 PASSWORD_HASH",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "普通用户首次登录成功且 mustChangePassword=true",
       "ok": true,
-      "detail": "w1user692491",
-      "at": "2026-12-19 23:01:32"
+      "detail": "w1user700801",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "首次改密前访问业务接口 403 PASSWORD_CHANGE_REQUIRED",
       "ok": true,
-      "detail": "(403, {'code': 'PASSWORD_CHANGE_REQUIRED', 'message': '首次登录或口令被重置后必须先修改密码', 'timestamp': '2026-12-19T23:01:32.691367073+08:00'})",
-      "at": "2026-12-19 23:01:32"
+      "detail": "(403, {'code': 'PASSWORD_CHANGE_REQUIRED', 'message': '首次登录或口令被重置后必须先修改密码', 'timestamp': '2026-12-20T01:20:02.35623542+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "首次改密成功 200 changed=true/reloginRequired=true",
       "ok": true,
       "detail": "(200, {'changed': True, 'reloginRequired': True})",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "改密后旧会话立即失效（401）",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "旧口令不能再登录",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "新口令登录成功且不再强制改密",
       "ok": true,
-      "detail": "['W1VIEW692491']",
-      "at": "2026-12-19 23:01:32"
+      "detail": "['W1VIEW700801']",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "普通用户权限列表无 host.manage/audit.view/user.manage",
       "ok": true,
       "detail": "['host.view', 'db.view', 'alert.view', 'command.view', 'export']",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "未授予任何对象时主机列表为空（不是全部可见）",
       "ok": true,
       "detail": "{'items': [], 'total': 0}",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "未授予任何对象时 DB 列表为空",
       "ok": true,
       "detail": "{'items': [], 'total': 0}",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "角色授权 HOST-A（PUT 200）",
       "ok": true,
       "detail": "[{'resourceType': 'HOST', 'resourceId': 1052}]",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "普通用户主机列表只含被授权主机 A（不含主机 B）",
       "ok": true,
       "detail": "[1052]",
-      "at": "2026-12-19 23:01:32"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "未授权主机详情被拒 403 并写 DENIED 审计",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.view（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:32.999854178+08:00'})",
-      "at": "2026-12-19 23:01:32"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.view（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.659102948+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "已授权主机详情可读（含其 latest，无秘密字段）",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "DB 列表：主机授权带出 EXAMDB，未授权主机 B 的 DB 不出现",
       "ok": true,
       "detail": "[1102, 2971]",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "未授权 DB 详情 403",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 db.view（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.04378759+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 db.view（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.697069216+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "已授权 DB 详情可读",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "未授权主机指标查询 403（权限过滤在服务端）",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.view（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.074299548+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.view（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.74846772+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "已授权主机指标查询 200 有数据点",
       "ok": true,
       "detail": "(200, 1)",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "未授权主机 /api/samples 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "不限资源的 /api/samples 仅返回已授权主机样本",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "普通用户可读告警事件（alert.view）",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "未授权主机 overview 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "首页统计对受限用户只统计授权对象（主机 total=1）",
       "ok": true,
       "detail": "{'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 POST /api/hosts/1052/commands 被拒 403",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 command.execute（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.170154413+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 command.execute（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.89403166+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 PUT /api/hosts/1052/network 被拒 403",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.177405473+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.manage（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.901385164+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 DELETE /api/hosts/900001 被拒 403",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.183791426+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.manage（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.907417092+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 POST /api/roles 被拒 403",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 role.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.189295758+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 role.manage（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.913133419+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 POST /api/users 被拒 403",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 user.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.193138381+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 user.manage（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.921181804+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 PUT /api/system-config/mf_invalid_time 被拒 403",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 system.config（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.1981414+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 system.config（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.926058783+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 POST /api/alert-rules 被拒 403",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.204093089+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.93152502+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 POST /api/probes 被拒 403",
       "ok": true,
-      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 db.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T23:01:33.209787216+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 db.manage（或对象不在授权范围）', 'timestamp': '2026-12-20T01:20:02.93681833+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 GET /api/users 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户 GET /api/audit-logs 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户查看未授权主机命令 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "受限用户改主机分组 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "拒绝审计可按操作人查询，含 host.view/HOST-A 等权限点与对象",
       "ok": true,
       "detail": "17",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "DENIED 审计记录 actorName=普通用户",
       "ok": true,
-      "detail": "['w1user692491', 'w1user692491', 'w1user692491']",
-      "at": "2026-12-19 23:01:33"
+      "detail": "['w1user700801', 'w1user700801', 'w1user700801']",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "角色授权改为 HOST-B 后下一次请求立即只看到主机 B（无需重登）",
       "ok": true,
       "detail": "[900001]",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "创建资源组并添加 HOST-A 成员 201",
       "ok": true,
-      "detail": "(201, {'id': 21340, 'name': 'W1组-692491', 'description': 'E2E 动态组', 'members': [{'resourceType': 'HOST', 'resourceId': 1052}], 'hostIds': [1052], 'dbIds': [], 'createdAt': '2026-12-19T23:01:33.246+08:00', 'updatedAt': '2026-12-19T23:01:33.246+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(201, {'id': 48818, 'name': 'W1组-700801', 'description': 'E2E 动态组', 'members': [{'resourceType': 'HOST', 'resourceId': 1052}], 'hostIds': [1052], 'dbIds': [], 'createdAt': '2026-12-20T01:20:02.973+08:00', 'updatedAt': '2026-12-20T01:20:02.973+08:00'})",
+      "at": "2026-12-20 01:20:02"
     },
     {
       "name": "组授权：当前成员 HOST-A 可见",
       "ok": true,
       "detail": "[1052]",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "组新增 HOST-B 成员后立即可见两台主机",
       "ok": true,
       "detail": "[1052, 900001]",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "组移除 HOST-B 成员后立即不再可见",
       "ok": true,
       "detail": "[1052]",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "管理员改用户显示名 200",
       "ok": true,
-      "detail": "(200, {'id': 21309, 'username': 'w1user692491', 'displayName': 'W1 受限用户-改', 'status': 'ACTIVE', 'mustChangePassword': False, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': '2026-12-19T23:01:32.912+08:00', 'createdAt': '2026-12-19T23:01:32.558+08:00', 'updatedAt': '2026-12-19T23:01:33.31+08:00', 'roleIds': [21302], 'roles': [{'id': 21302, 'code': 'W1VIEW692491', 'name': 'W1 受限只读角色'}]})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(200, {'id': 48788, 'username': 'w1user700801', 'displayName': 'W1 受限用户-改', 'status': 'ACTIVE', 'mustChangePassword': False, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': '2026-12-20T01:20:02.575+08:00', 'createdAt': '2026-12-20T01:20:02.235+08:00', 'updatedAt': '2026-12-20T01:20:03.047+08:00', 'roleIds': [48781], 'roles': [{'id': 48781, 'code': 'W1VIEW700801', 'name': 'W1 受限只读角色'}]})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "移除最后管理员 ADMIN 角色被拒 409 LAST_ADMIN_PROTECTED",
       "ok": true,
-      "detail": "(409, {'code': 'LAST_ADMIN_PROTECTED', 'message': '不能禁用或降级最后一个启用的管理员', 'timestamp': '2026-12-19T23:01:33.319591891+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(409, {'code': 'LAST_ADMIN_PROTECTED', 'message': '不能禁用或降级最后一个启用的管理员', 'timestamp': '2026-12-20T01:20:03.053937972+08:00'})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "禁用最后管理员被拒 409（LAST_ADMIN_PROTECTED/CANNOT_DISABLE_SELF）",
       "ok": true,
-      "detail": "(409, {'code': 'CANNOT_DISABLE_SELF', 'message': '不能禁用当前登录的自己', 'timestamp': '2026-12-19T23:01:33.323155001+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(409, {'code': 'CANNOT_DISABLE_SELF', 'message': '不能禁用当前登录的自己', 'timestamp': '2026-12-20T01:20:03.065195685+08:00'})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "内置 ADMIN 角色不可删除 409",
       "ok": true,
-      "detail": "(409, {'code': 'BUILTIN_ROLE_PROTECTED', 'message': '内置角色不可删除', 'timestamp': '2026-12-19T23:01:33.325723477+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(409, {'code': 'BUILTIN_ROLE_PROTECTED', 'message': '内置角色不可删除', 'timestamp': '2026-12-20T01:20:03.068643261+08:00'})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "仍被用户引用的角色不可删除 409 ROLE_IN_USE",
       "ok": true,
-      "detail": "(409, {'code': 'ROLE_IN_USE', 'message': '角色仍被用户引用，不能删除', 'timestamp': '2026-12-19T23:01:33.328063409+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(409, {'code': 'ROLE_IN_USE', 'message': '角色仍被用户引用，不能删除', 'timestamp': '2026-12-20T01:20:03.07437835+08:00'})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "禁用普通用户 200",
       "ok": true,
-      "detail": "(200, {'id': 21309, 'username': 'w1user692491', 'displayName': 'W1 受限用户-改', 'status': 'DISABLED', 'mustChangePassword': False, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': '2026-12-19T23:01:32.912+08:00', 'createdAt': '2026-12-19T23:01:32.558+08:00', 'updatedAt': '2026-12-19T23:01:33.33+08:00', 'roleIds': [21302], 'roles': [{'id': 21302, 'code': 'W1VIEW692491', 'name': 'W1 受限只读角色'}]})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(200, {'id': 48788, 'username': 'w1user700801', 'displayName': 'W1 受限用户-改', 'status': 'DISABLED', 'mustChangePassword': False, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': '2026-12-20T01:20:02.575+08:00', 'createdAt': '2026-12-20T01:20:02.235+08:00', 'updatedAt': '2026-12-20T01:20:03.077+08:00', 'roleIds': [48781], 'roles': [{'id': 48781, 'code': 'W1VIEW700801', 'name': 'W1 受限只读角色'}]})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "禁用后该用户已有会话立即失效 401",
       "ok": true,
-      "detail": "(401, {'code': 'UNAUTHENTICATED', 'message': '未登录或会话已过期，请重新登录', 'timestamp': '2026-12-19T23:01:33.333452935+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(401, {'code': 'UNAUTHENTICATED', 'message': '未登录或会话已过期，请重新登录', 'timestamp': '2026-12-20T01:20:03.080972895+08:00'})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "被禁用用户不能登录（401 BAD_CREDENTIALS）",
       "ok": true,
-      "detail": "(401, {'code': 'BAD_CREDENTIALS', 'message': '账号或密码错误', 'timestamp': '2026-12-19T23:01:33.388402661+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(401, {'code': 'BAD_CREDENTIALS', 'message': '账号或密码错误', 'timestamp': '2026-12-20T01:20:03.140489229+08:00'})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "重新启用后可登录",
       "ok": true,
       "detail": "ACTIVE",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "管理员重置普通用户口令 200，mustChangePassword=true",
       "ok": true,
-      "detail": "(200, {'ok': True, 'userId': 21309, 'mustChangePassword': True, 'reloginRequired': True, 'sessionsRevoked': 1, 'apiTokensRevoked': 0})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(200, {'ok': True, 'userId': 48788, 'mustChangePassword': True, 'reloginRequired': True, 'sessionsRevoked': 1, 'apiTokensRevoked': 0})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "重置口令后该用户旧会话失效 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "重置后的临时口令可登录且强制改密",
       "ok": true,
       "detail": "True",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "错误口令连续 5 次均为 401 BAD_CREDENTIALS",
       "ok": true,
       "detail": "[401, 401, 401, 401, 401]",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "第 5 次失败后账号锁定：正确口令也返回 429 ACCOUNT_LOCKED",
       "ok": true,
-      "detail": "(429, {'code': 'ACCOUNT_LOCKED', 'message': '账号连续登录失败已锁定，请稍后再试', 'timestamp': '2026-12-19T23:01:33.916706814+08:00'})",
-      "at": "2026-12-19 23:01:33"
+      "detail": "(429, {'code': 'ACCOUNT_LOCKED', 'message': '账号连续登录失败已锁定，请稍后再试', 'timestamp': '2026-12-20T01:20:03.703590353+08:00'})",
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "锁定写入审计 auth.account.locked",
       "ok": true,
       "detail": "1",
-      "at": "2026-12-19 23:01:33"
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "管理员恢复 ACTIVE 后锁定解除，可正常登录",
       "ok": true,
       "detail": "(200, True)",
-      "at": "2026-12-19 23:01:34"
+      "at": "2026-12-20 01:20:03"
     },
     {
       "name": "同一 IP 窗口内失败达阈值后 429 TOO_MANY_ATTEMPTS",
       "ok": true,
       "detail": "[401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 429]",
-      "at": "2026-12-19 23:01:34"
+      "at": "2026-12-20 01:20:04"
     },
     {
       "name": "IP 节流拒绝写入登录失败审计",
       "ok": true,
-      "detail": "82",
-      "at": "2026-12-19 23:01:34"
+      "detail": "106",
+      "at": "2026-12-20 01:20:04"
     },
     {
       "name": "IP 节流后重启平台健康检查 UP",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 23:01:55"
+      "at": "2026-12-20 01:20:25"
     },
     {
       "name": "节流窗口清除后管理员成功登录，IP 失败计数被重置（后续管理操作可用）",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 23:01:56"
+      "at": "2026-12-20 01:20:26"
     },
     {
       "name": "重启前新建管理员会话可用",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 23:01:56"
+      "at": "2026-12-20 01:20:26"
     },
     {
       "name": "平台重启后健康检查 UP",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 23:02:17"
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "平台重启后未过期的 DB 会话仍有效（无需重登）",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 23:02:17"
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "重启后 me 仍认证为 admin 且 CSRF 有效",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 23:02:17"
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "logout 200",
       "ok": true,
       "detail": "(200, {'ok': True})",
-      "at": "2026-12-19 23:02:17"
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "logout 后原 Cookie 立即失效 401",
       "ok": true,
       "detail": "401",
-      "at": "2026-12-19 23:02:17"
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "logout 后 me 返回未认证",
       "ok": true,
       "detail": "{'authEnabled': True, 'authenticated': False}",
-      "at": "2026-12-19 23:02:17"
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "管理员主会话在重启 + 其他会话 logout 后仍有效",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 23:02:17"
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "审计按 action+resourceId 查到 user.create 成功记录，含操作人 admin/时间",
       "ok": true,
       "detail": "1",
-      "at": "2026-12-19 23:02:17"
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "审计按 userId+action 查到改密成功记录",
       "ok": true,
       "detail": "1",
-      "at": "2026-12-19 23:02:17"
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "角色授权变更写审计 role.update",
       "ok": true,
-      "detail": "12",
-      "at": "2026-12-19 23:02:17"
+      "detail": "16",
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "审计按资源对象查 HOST-B 相关成功/拒绝记录",
       "ok": true,
-      "detail": "18",
-      "at": "2026-12-19 23:02:17"
+      "detail": "24",
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "AUDIT_LOG.DETAIL_JSON 不含任何测试口令明文；所有口令均为 BCrypt 哈希",
       "ok": true,
-      "detail": "['登录使用时间 : 1.941(ms)', '\\x1b]0;127.0.0.1 : 5237 / DEMX_W3 \\x07disql V8', '1          0', '1          0']",
-      "at": "2026-12-19 23:02:17"
+      "detail": "['登录使用时间 : 1.958(ms)', '\\x1b]0;127.0.0.1 : 5237 / DEMX_W3 \\x07disql V8', '1          0', '1          0']",
+      "at": "2026-12-20 01:20:47"
     },
     {
       "name": "审计中无 CSRF 明文；USER_SESSION.CSRF_HASH 存 SHA-256 非明文，且当前会话绑定该哈希（CSRF_HASH 命中 1、明文命中 0）",
       "ok": true,
-      "detail": "['0', '0', '1', '68']",
-      "at": "2026-12-19 23:02:17"
+      "detail": "['0', '0', '1', '104']",
+      "at": "2026-12-20 01:20:47"
     }
   ],
   "evidence": {
-    "roleId": 21302,
-    "userId": 21309,
-    "groupTestId": 21340,
+    "roleId": 48781,
+    "userId": 48788,
+    "groupTestId": 48818,
     "hostA": 1052,
     "hostB": 900001,
     "dbB": 900002
   },
-  "savedAt": "2026-12-19 23:02:17"
+  "savedAt": "2026-12-20 01:20:47"
 }
