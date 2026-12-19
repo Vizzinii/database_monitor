@@ -351,10 +351,10 @@ public class AuditService {
         AuditStore.Query q = new AuditStore.Query(fromLocal, toLocal, userId, actionFilter, resultFilter,
             typeFilter, resIdFilter);
         long total = store.count(q);
-        int offset = (p - 1) * s;
+        long offset = (p - 1L) * s;
         List<Map<String, Object>> items = new ArrayList<>();
-        if (total > 0 && offset < total) {
-            for (AuditStore.AuditRow row : store.list(q, s, offset)) {
+        if (total > 0 && offset < total && offset <= Integer.MAX_VALUE) {
+            for (AuditStore.AuditRow row : store.list(q, s, (int) offset)) {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("id", row.id());
                 m.put("eventTime", times.iso(row.eventTime()));

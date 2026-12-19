@@ -2,24 +2,24 @@ PASS PUT /api/hosts/{id} 改名称 200 并返回新名称 :: (200, 'kylin10-编�
 PASS 恢复原主机名称 200 :: kylin10
 PASS 空名称被拒 400（校验） :: 400
 PASS 非法 cpuCores=0 被拒 400 :: 400
-PASS 主机详情在编辑后回显（含 groups/groupIds 字段，IP 不变） :: ([], '192.168.17.129')
-PASS 创建资源组（含 DB 成员）201 :: (201, {'id': 30183, 'name': 'W1-主机管理组-617993', 'description': 'host admin e2e', 'members': [{'resourceType': 'DB', 'resourceId': 1164}], 'hostIds': [], 'dbIds': [1164], 'createdAt': '2026-12-19T02:19:54.055+08:00', 'updatedAt': '2026-12-19T02:19:54.055+08:00'})
-PASS GET /api/hosts/{id}/groups 返回 items/groupIds :: {'hostId': 1033, 'items': [], 'groups': [], 'groupIds': []}
-PASS PUT /api/hosts/{id}/groups 加入新组 200 :: (200, [30183])
-PASS 主机详情 groups/groupIds 反映新分组 :: [{'id': 30183, 'name': 'W1-主机管理组-617993'}]
+PASS 主机详情在编辑后回显（含 groups/groupIds 字段，IP 不变） :: ([{'id': 30988, 'name': 'W1组-618168'}], '192.168.17.129')
+PASS 创建资源组（含 DB 成员）201 :: (201, {'id': 119520, 'name': 'W1-主机管理组-657816', 'description': 'host admin e2e', 'members': [{'resourceType': 'DB', 'resourceId': 1164}], 'hostIds': [], 'dbIds': [1164], 'createdAt': '2026-12-19T13:23:37.492+08:00', 'updatedAt': '2026-12-19T13:23:37.492+08:00'})
+PASS GET /api/hosts/{id}/groups 返回 items/groupIds :: {'hostId': 1033, 'items': [{'id': 30988, 'name': 'W1组-618168'}], 'groups': [{'id': 30988, 'name': 'W1组-618168'}], 'groupIds': [30988]}
+PASS PUT /api/hosts/{id}/groups 加入新组 200 :: (200, [30988, 119520])
+PASS 主机详情 groups/groupIds 反映新分组 :: [{'id': 30988, 'name': 'W1组-618168'}, {'id': 119520, 'name': 'W1-主机管理组-657816'}]
 PASS 主机分组替换不触碰该组原有 DB 成员（仅替换 HOST 成员） :: [1164]
 PASS 资源组中 HOST 成员包含该主机（hostIds） :: [1033]
-PASS PUT groups 恢复原分组集合 200
+PASS PUT groups 恢复原分组集合 200 :: [30988]
 PASS 不存在的组 ID 被拒 400（GROUP_NOT_FOUND） :: (400, 'GROUP_NOT_FOUND')
-PASS 重复组 ID 去重后保存（结果只含一次） :: [30183]
+PASS 重复组 ID 去重后保存（结果只含一次） :: [119520]
 PASS 有 DB 实例的主机 DELETE 被拒 409 HOST_HAS_DB（不级联静默删 DB） :: (409, 'HOST_HAS_DB')
 PASS 被拒后 DB 实例仍存在（未被级联删除） :: 200
 PASS 准备独立可删夹具主机 900003（无 DB 实例、属于临时资源组） :: (0, 200)
 PASS 无 DB 实例的主机 DELETE 200（同时清理 Agent 注册） :: (200, {'deleted': True, 'ok': True, 'id': 900003})
 PASS 删除后主机详情 404、列表不再出现 :: 404
 PASS 删除主机后其资源组成员关系被清理；组内 DB 成员不受影响 :: ([], [1164])
-PASS host.update 审计按资源对象可查（含操作人 admin） :: 14
-PASS group.membership.replace 审计存在 :: 32
-PASS host.delete 成功审计存在 :: 5
+PASS host.update 审计按资源对象可查（含操作人 admin） :: 16
+PASS group.membership.replace 审计存在 :: 36
+PASS host.delete 成功审计存在 :: 6
 PASS HOST_HAS_DB 拒绝写入 host.delete FAILURE 审计（含 reason=HOST_HAS_DB） :: [('FAILURE', "{'reason': 'HOST_HAS_DB', 'dbCount': 1, 'name': 'kylin10'}"), ('FAILURE', "{'reason': 'HOST_HAS_DB', 'dbCount': 1, 'name': 'kylin10'}")]
 TOTAL 24/24

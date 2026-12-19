@@ -98,13 +98,19 @@ def main():
     rec.check("TLS 实例管理员登录成功（首次改密前 mustChangePassword=true；已改密后为 false）",
               ok and (r.get("mustChangePassword") is (not already_changed)), (ok, r.get("mustChangePassword"), r.get("roles")))
     set_cookies = api.last_headers.get_all("Set-Cookie") or []
-    cookies_text = " || ".join(set_cookies)
     sess = next((c for c in set_cookies if c.startswith("DEMX_SESSION=")), "")
     csrf_c = next((c for c in set_cookies if c.startswith("DEMX_CSRF=")), "")
+    # 复审整改：证据只记录 Cookie 名称与属性（HttpOnly/Secure/SameSite），不把会话/CSRF 令牌值写入归档。
+    def _mask_cookie(c):
+        name = c.split("=", 1)[0]
+        attrs = c.split(";", 1)[1] if ";" in c else ""
+        return name + "=<redacted>;" + attrs
+    sess_masked = _mask_cookie(sess) if sess else ""
+    csrf_masked = _mask_cookie(csrf_c) if csrf_c else ""
     rec.check("HTTPS 登录 Set-Cookie：DEMX_SESSION 含 HttpOnly + Secure + SameSite=Strict",
-              "httponly" in sess.lower() and "secure" in sess.lower() and "samesite=strict" in sess.lower(), sess[:160])
+              "httponly" in sess.lower() and "secure" in sess.lower() and "samesite=strict" in sess.lower(), sess_masked[:160])
     rec.check("HTTPS 登录 Set-Cookie：DEMX_CSRF 为 Secure（供前端读取后放 X-CSRF-Token），非会话令牌",
-              "secure" in csrf_c.lower() and "httponly" not in csrf_c.lower(), csrf_c[:120])
+              "secure" in csrf_c.lower() and "httponly" not in csrf_c.lower(), csrf_masked[:120])
 
     # 3. HTTP 明文访问 TLS 端口被拒
     plain = "http://127.0.0.1:18084/api/health"

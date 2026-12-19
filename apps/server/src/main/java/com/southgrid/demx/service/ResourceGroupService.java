@@ -95,6 +95,15 @@ public class ResourceGroupService {
     }
 
     /**
+     * 复审整改（2026-12-19）：删除 HOST/DB 资源时清理其全部资源组成员关系与角色资源直授（调用方在事务内）。
+     * 返回清理的行数（成员 + 授权）。
+     */
+    public int removeResourceReferencesOnDelete(String resourceType, long resourceId) {
+        return store.deleteMembersByResource(resourceType, resourceId)
+            + store.deleteRoleGrantsForResource(resourceType, resourceId);
+    }
+
+    /**
      * 仅替换某主机的 HOST 成员关系（不触碰该主机的 DB 成员或其他主机）：先校验所有目标组存在，
      * 再删除旧 HOST 行并插入新行；组集合未变化时不写库也不写审计。
      *

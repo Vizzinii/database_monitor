@@ -458,7 +458,7 @@ public class PlatformService {
             // W1 审批整改 P0-5：删除资源前先关闭其仍为 ACTIVE 的告警事件并清连续命中状态，避免孤立告警。
             alerts.resolveActiveEventsForDeletedResource("HOST", id, "主机已删除，活动事件关闭");
             if (resourceGroups != null) {
-                resourceGroups.removeHostMembershipsOnDelete(id);
+                resourceGroups.removeResourceReferencesOnDelete("HOST", id);
             }
             configs.deleteConfigByScope("HOST", id);
             if (agentId != null && !agentId.isBlank()) {
@@ -732,6 +732,9 @@ public class PlatformService {
         LocalDateTime now = times.now();
         tx.executeWithoutResult(status -> {
             alerts.resolveActiveEventsForDeletedResource("DB", id, "数据库监控对象已删除，活动事件关闭");
+            if (resourceGroups != null) {
+                resourceGroups.removeResourceReferencesOnDelete("DB", id);
+            }
             configs.deleteCredential(id);
             configs.deleteConfigByScope("DB", id);
             configs.deleteDb(id);

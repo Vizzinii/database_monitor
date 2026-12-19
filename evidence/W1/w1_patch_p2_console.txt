@@ -1,0 +1,34 @@
+PASS 准备：创建可删夹具主机 900007（无 DB、无 Agent） :: E', '10.99.7.7', '10.99.7.7', '10.99.7.7', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+SQL> COMMIT;
+SQL> 
+
+PASS 创建带 HOST 900007 直授的角色 201 :: (201, "{'id': 123625, 'code': 'W1R2_VIEW659385', 'name': 'W1R2-主机直授只读', 'description': None, 'builtin': Fal")
+PASS 创建受限用户 201 :: (201, "{'id': 123630, 'username': 'w1r2view659385', 'displayName': 'W1R2受限用户', 'status'")
+PASS 改密后受限用户凭 HOST 直授可见夹具主机 900007 :: [900007]
+PASS 准备：夹具主机有一条 ACTIVE 告警事件（管理员列表中可见） :: (0, 2)
+PASS 主机仍存在时：受限用户凭直授可在无筛选列表看到该主机事件 :: 1
+PASS 管理员删除夹具主机 200 :: (200, "{'deleted': True, 'ok': True, 'id': 900007}")
+PASS 删除主机后：ROLE_RESOURCE_GRANT 直授清理为 0 :: 器[127.0.0.1:5237]:处于普通打开状态
+登录使用时间 : 1.836(ms)
+]0;127.0.0.1 : 5237 / DEMX_W1 disql V8
+1          GRANTS=0
+1          MEMBERS=0
+1          STATES=0
+1          ACTIVE_EVENTS=0
+1          EVENT=RESOLVED
+PASS 删除主机后：RESOURCE_GROUP_MEMBER 成员清理为 0
+PASS 删除主机后：ALERT_STATE 连续命中状态清理为 0
+PASS 删除主机后：该主机 ACTIVE 告警事件被自动 RESOLVED（ACTIVE_EVENTS=0, EVENT=RESOLVED） :: 器[127.0.0.1:5237]:处于普通打开状态
+登录使用时间 : 1.836(ms)
+]0;127.0.0.1 : 5237 / DEMX_W1 disql V8
+1          GRANTS=0
+1          MEMBERS=0
+1          STATES=0
+1          ACTIVE_EVENTS=0
+1          EVENT=RESOLVED
+PASS 管理员无筛选告警事件列表仍包含已删主机的历史事件（审计/追溯保留） :: 31
+PASS 管理员 GET /api/alert-events/{id} 可读已删主机历史事件（200, RESOLVED） :: (200, 'RESOLVED')
+PASS 非 superAdmin 读取已删主机历史事件被拒 403（即使曾持有该主机直授） :: (403, "{'code': 'FORBIDDEN', 'message': '资源已不存在，只有管理员可查看其历史告警事件', 'timestamp': '2026-12-19T13:49:46.0826017")
+PASS 非 superAdmin 的无筛选事件列表不再出现已删主机事件（canViewEvent 要求资源仍存在或超管；直授已清理）
+PASS 受限用户主机列表不再包含已删主机 900007
+TOTAL 16/16

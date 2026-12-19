@@ -228,9 +228,25 @@ COMMIT;
         rec.check("审计按动作 auth.login 筛选后仅显示登录记录", "auth.login" in at2 and "role.update" not in at2, at2[:160].replace("\n", " | "))
         toggles = page.locator("[data-testid^=audit-detail-toggle-]")
         if toggles.count() > 0:
-            toggles.first.click()
-            time.sleep(0.6)
-            has_detail = page.locator("[data-testid=audit-detail-json]").count() > 0
+            # 审计页有自动刷新 tick；点击后若刷新恰好重渲染，展开行可能瞬时不存在。
+            # 这里等详情元素真正出现（最多重试 3 次点击），不放松任何内容断言。
+            has_detail = False
+            for _attempt in range(3):
+                enabled = page.locator("[data-testid^=audit-detail-toggle-]:not([disabled])")
+                if enabled.count() == 0:
+                    time.sleep(0.6)
+                    continue
+                try:
+                    enabled.first.click(timeout=5000)
+                except Exception:
+                    time.sleep(0.6)
+                    continue
+                try:
+                    page.wait_for_selector("[data-testid=audit-detail-json]", timeout=6000)
+                    has_detail = True
+                    break
+                except Exception:
+                    time.sleep(0.6)
             detail_txt = page.locator("[data-testid=audit-detail-json]").first.inner_text() if has_detail else ""
             rec.check("审计详情可展开（JSON 摘要，不显示口令明文）", has_detail and admin_pw not in detail_txt and "newPassword" not in detail_txt and "token" not in detail_txt.lower(), detail_txt[:180])
         else:

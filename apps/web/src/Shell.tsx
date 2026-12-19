@@ -121,13 +121,13 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
   const canMonitor = canHosts || canDbs;
   const monitorTo = canHosts ? '/hosts' : '/databases';
   const canAlerts = can('alert.view');
-  const systemLinks: { to: string; perm: string }[] = [
+  const systemLinks: { to: string; perm: string; adminOnly?: boolean }[] = [
     { to: '/system', perm: 'system.config' },
-    { to: '/system/users', perm: 'user.manage' },
-    { to: '/system/roles', perm: 'role.manage' },
-    { to: '/system/groups', perm: 'group.manage' },
+    { to: '/system/users', perm: 'user.manage', adminOnly: true },
+    { to: '/system/roles', perm: 'role.manage', adminOnly: true },
+    { to: '/system/groups', perm: 'group.manage', adminOnly: true },
     { to: '/system/audit', perm: 'audit.view' },
-  ].filter((x) => can(x.perm));
+  ].filter((x) => can(x.perm) && (!x.adminOnly || !!me.superAdmin));
   const canSystem = systemLinks.length > 0;
   const systemTo = systemLinks[0]?.to || '/system';
 

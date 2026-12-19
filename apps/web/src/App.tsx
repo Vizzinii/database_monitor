@@ -31,9 +31,9 @@ function NotFound() {
 }
 
 /** 权限门：页面内容按 /api/auth/me 的权限点隐藏；后端 PermissionService 仍会拒绝越权请求。 */
-function RequirePerm({ perm, children }: { perm: string; children: React.ReactNode }) {
-  const { can } = useShell();
-  if (!can(perm)) {
+function RequirePerm({ perm, adminOnly, children }: { perm: string; adminOnly?: boolean; children: React.ReactNode }) {
+  const { can, me } = useShell();
+  if (!can(perm) || (adminOnly && !me.superAdmin)) {
     return (
       <div className="card page-notfound" data-testid="forbidden-page">
         <h2>无权限访问</h2>
@@ -122,9 +122,9 @@ function AuthGate() {
         <Route path="/alerts" element={<RequirePerm perm="alert.view"><AlertsPage /></RequirePerm>} />
         <Route path="/alerts/rules" element={<RequirePerm perm="alert.view"><AlertRulesPage /></RequirePerm>} />
         <Route path="/system" element={<RequirePerm perm="system.config"><SystemConfigPage /></RequirePerm>} />
-        <Route path="/system/users" element={<RequirePerm perm="user.manage"><SystemUsersPage /></RequirePerm>} />
-        <Route path="/system/roles" element={<RequirePerm perm="role.manage"><SystemRolesPage /></RequirePerm>} />
-        <Route path="/system/groups" element={<RequirePerm perm="group.manage"><SystemGroupsPage /></RequirePerm>} />
+  <Route path="/system/users" element={<RequirePerm perm="user.manage" adminOnly><SystemUsersPage /></RequirePerm>} />
+  <Route path="/system/roles" element={<RequirePerm perm="role.manage" adminOnly><SystemRolesPage /></RequirePerm>} />
+  <Route path="/system/groups" element={<RequirePerm perm="group.manage" adminOnly><SystemGroupsPage /></RequirePerm>} />
         <Route path="/system/audit" element={<RequirePerm perm="audit.view"><SystemAuditPage /></RequirePerm>} />
         <Route path="*" element={<NotFound />} />
       </Route>

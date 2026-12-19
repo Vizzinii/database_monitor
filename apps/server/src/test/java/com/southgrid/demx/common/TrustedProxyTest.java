@@ -50,11 +50,37 @@ class TrustedProxyTest {
         req.addHeader("X-Forwarded-Port", "8443");
         String trusted = "127.0.0.1, ::1";
         assertTrue(TrustedProxy.isTrusted(req, trusted));
-        assertEquals("198.51.100.7", TrustedProxy.clientIp(req, trusted));
+        // 复审整改：从右向左取第一个非受信任 IP（10.0.0.1 不在 trusted-proxies 中 → 它是直连反代的客户端）
+        assertEquals("10.0.0.1", TrustedProxy.clientIp(req, trusted));
         assertEquals("https", TrustedProxy.scheme(req, trusted));
         assertTrue(TrustedProxy.isSecure(req, trusted));
         assertEquals("demx.example.com", TrustedProxy.hostName(req, trusted));
         assertEquals(8443, TrustedProxy.port(req, trusted));
+    }
+
+    @Test
+    void spoofedLeftmostXffEntryIsIgnoredAndRightmostUntrustedIsUsed() {
+        // 攻击者自带 X-Forwarded-For: 1.2.3.4 → 标准反代追加真实客户端 198.51.100.7 → 头为 "1.2.3.4, 198.51.100.7"
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.setRemoteAddr("127.0.0.1");
+        req.addHeader("X-Forwarded-For", "1.2.3.4, 198.51.100.7");
+        assertEquals("198.51.100.7", TrustedProxy.clientIp(req, "127.0.0.1"),
+            "最左项可伪造，必须取右侧真实追加的地址（防 IP 节流绕过/审计伪造）");
+        // 多级受信任反代：客户端 → 198.51.100.7 → 10.0.0.5 → 127.0.0.1；信任 10.0.0.5 时跳过它取 198.51.100.7
+        MockHttpServletRequest req2 = new MockHttpServletRequest();
+        req2.setRemoteAddr("127.0.0.1");
+        req2.addHeader("X-Forwarded-For", "1.2.3.4, 198.51.100.7, 10.0.0.5");
+        assertEquals("198.51.100.7", TrustedProxy.clientIp(req2, "127.0.0.1,10.0.0.5"));
+        // 全部都是受信任代理 → 取最左合法项
+        MockHttpServletRequest req3 = new MockHttpServletRequest();
+        req3.setRemoteAddr("127.0.0.1");
+        req3.addHeader("X-Forwarded-For", "10.0.0.5, 10.0.0.6");
+        assertEquals("10.0.0.5", TrustedProxy.clientIp(req3, "127.0.0.1,10.0.0.5,10.0.0.6"));
+        // 链路中夹带非法项 → 回退真实 remoteAddr，不信任该链
+        MockHttpServletRequest bad = new MockHttpServletRequest();
+        bad.setRemoteAddr("127.0.0.1");
+        bad.addHeader("X-Forwarded-For", "198.51.100.7, not-an-ip");
+        assertEquals("127.0.0.1", TrustedProxy.clientIp(bad, "127.0.0.1"));
     }
 
     @Test

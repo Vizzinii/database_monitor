@@ -7,85 +7,85 @@
       "name": "TLS 自签证书：默认信任库校验失败（SSLError/certificate verify failed，不默认信任）",
       "ok": true,
       "detail": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self signed certificate (_ssl.c:1091)>",
-      "at": "2026-12-19 02:24:39"
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "HTTPS /api/health 200 UP",
       "ok": true,
-      "detail": "{'status': 'UP', 'version': '0.1.0', 'time': '2026-12-19T02:24:39.850079156+08:00', 'database': 'UP'}",
-      "at": "2026-12-19 02:24:39"
+      "detail": "{'status': 'UP', 'version': '0.1.0', 'time': '2026-12-19T13:42:11.329818052+08:00', 'database': 'UP'}",
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "HTTPS 未登录 /api/auth/me 返回 authenticated=false，authEnabled=true（默认开启认证）",
       "ok": true,
       "detail": "{'authEnabled': True, 'authenticated': False}",
-      "at": "2026-12-19 02:24:39"
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "TLS 实例管理员登录成功（首次改密前 mustChangePassword=true；已改密后为 false）",
       "ok": true,
       "detail": "(True, False, ['ADMIN'])",
-      "at": "2026-12-19 02:24:39"
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "HTTPS 登录 Set-Cookie：DEMX_SESSION 含 HttpOnly + Secure + SameSite=Strict",
       "ok": true,
-      "detail": "DEMX_SESSION=QwaUm7cXgmkluwpY2Stco_zNJuGpEcS7obw1A48YpcE; Path=/; Max-Age=28800; Expires=Sat, 19 Dec 2026 02:24:39 GMT; Secure; HttpOnly; SameSite=Strict",
-      "at": "2026-12-19 02:24:39"
+      "detail": "DEMX_SESSION=<redacted>; Path=/; Max-Age=28800; Expires=Sat, 19 Dec 2026 13:42:11 GMT; Secure; HttpOnly; SameSite=Strict",
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "HTTPS 登录 Set-Cookie：DEMX_CSRF 为 Secure（供前端读取后放 X-CSRF-Token），非会话令牌",
       "ok": true,
-      "detail": "DEMX_CSRF=auouRSpN44Or2GGkBmt7CZGiHog-r7ku9dBrHbXnE98; Path=/; Max-Age=28800; Expires=Sat, 19 Dec 2026 02:24:39 GMT; Sec",
-      "at": "2026-12-19 02:24:39"
+      "detail": "DEMX_CSRF=<redacted>; Path=/; Max-Age=28800; Expires=Sat, 19 Dec 2026 13:42:11 GMT; Secure; SameSite=Strict",
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "对 TLS 端口发明文 HTTP 被拒（Tomcat 400/连接关闭，无明文响应/会话）",
       "ok": true,
       "detail": "(400, 'Bad Request\\r\\nThis combination of host and port requires TLS.\\r\\n')",
-      "at": "2026-12-19 02:24:39"
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "TLS 实例管理员已用新口令登录成功且 mustChangePassword=false（已改密，引导口令失效）",
       "ok": true,
       "detail": "(True, False)",
-      "at": "2026-12-19 02:24:39"
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "HTTPS 业务 API：TLS Agent 已通过 HTTPS 注册并 ONLINE（hosts 非空）",
       "ok": true,
       "detail": "[(1033, 'ONLINE')]",
-      "at": "2026-12-19 02:24:39"
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "HTTPS 上报链路：主机 latest 有真实样本（CPU 使用率等）",
       "ok": true,
       "detail": "['host.disk.write_wait_ms_per_op', 'host.disk.read_wait_ms_per_op', 'host.uptime_seconds', 'host.disk.write_kbps', 'host.disk.read_kbps']",
-      "at": "2026-12-19 02:24:39"
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "TLS Agent 通过受信证书上报样本（运行在 HTTPS 端口的 Agent 进程在线且 host ONLINE）",
       "ok": true,
       "detail": "ONLINE",
-      "at": "2026-12-19 02:24:39"
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "HTTPS 管理 API 创建 agent.ping（经 CSRF 头）201 PENDING",
       "ok": true,
-      "detail": "(201, \"{'id': 2724, 'commandId': 'aaeb1224-9dc4-49a0-b970-736c1d7100b8', 'hostId': 1033, 'agentId': 'b6c323\")",
-      "at": "2026-12-19 02:24:39"
+      "detail": "(201, \"{'id': 12792, 'commandId': '40e099e1-f831-4fcd-8bea-573f60826c96', 'hostId': 1033, 'agentId': 'b6c32\")",
+      "at": "2026-12-19 13:42:11"
     },
     {
       "name": "HTTPS 上 Agent 领取命令并通过 HTTPS 回执 SUCCEEDED/PONG",
       "ok": true,
       "detail": "('SUCCEEDED', 'PONG')",
-      "at": "2026-12-19 02:24:43"
+      "at": "2026-12-19 13:42:15"
     },
     {
       "name": "Agent 默认证书校验负例：未配置 trustStore 的 Agent 报 SSLHandshakeException/PKIX 失败且平台仍只有 1 个主机/Agent",
       "ok": true,
       "detail": "negative log matched",
-      "at": "2026-12-19 02:24:43"
+      "at": "2026-12-19 13:42:15"
     }
   ],
   "evidence": {
@@ -93,5 +93,5 @@
     "verify_error": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self signed certificate (_ssl.c:1091)>",
     "tls_base": "https://127.0.0.1:18084"
   },
-  "savedAt": "2026-12-19 02:24:43"
+  "savedAt": "2026-12-19 13:42:15"
 }

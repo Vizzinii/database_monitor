@@ -91,6 +91,11 @@ public class AlertEngine {
         if (!permissions.has("alert.view")) {
             return false;
         }
+        // 复审整改：已删除资源的历史事件仅超级管理员可读（即使受限用户仍持有旧的直授 ID，
+        // 也不能通过无筛选列表/活动汇总看到已删资源的告警快照）。
+        if (!permissions.isSuperAdmin() && !resourceExists(e.resourceType(), e.resourceId())) {
+            return false;
+        }
         if ("HOST".equals(e.resourceType())) {
             Set<Long> vis = permissions.visibleHostIds();
             return vis == null || vis.contains(e.resourceId());

@@ -81,10 +81,10 @@ public class IdentityService {
             throw ApiException.badRequest("size 范围 1-" + MAX_PAGE_SIZE);
         }
         long total = store.countUsers();
-        int offset = (p - 1) * s;
+        long offset = (p - 1L) * s;
         List<UserView> items = new ArrayList<>();
-        if (total > 0 && offset < total) {
-            for (UserRow row : store.listUsers(offset, s)) {
+        if (total > 0 && offset < total && offset <= Integer.MAX_VALUE) {
+            for (UserRow row : store.listUsers((int) offset, s)) {
                 items.add(userView(row));
             }
         }

@@ -1,47 +1,47 @@
-===== W1 FINAL JUNIT 2026-12-19 02:34:21 CST =====
+===== W1 FINAL JUNIT 2026-12-19 13:47:22 CST =====
 --- server (apps/server) ---
 server_test_rc=0
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.042 s -- in com.southgrid.demx.common.CommonUtilitiesTest
-[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.southgrid.demx.common.HostValidatorTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.southgrid.demx.common.JdbcParamsTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.120 s -- in com.southgrid.demx.common.TrustedProxyTest
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.060 s -- in com.southgrid.demx.config.CryptoServiceTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in com.southgrid.demx.config.PurposeCryptoAndMigratorTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.southgrid.demx.model.MetricCatalogTest
-[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.478 s -- in com.southgrid.demx.service.AgentCommandServiceTest
-[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.191 s -- in com.southgrid.demx.service.AlertEngineTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.044 s -- in com.southgrid.demx.service.AuditServiceTest
-[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.938 s -- in com.southgrid.demx.service.AuthServiceTest
-[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.137 s -- in com.southgrid.demx.service.DirectDbTesterSecurityTest
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.southgrid.demx.service.DirectDbTesterTest
-[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in com.southgrid.demx.service.LoginRateLimiterCapacityTest
-[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.southgrid.demx.service.MetricQueryTest
-02:34:45.246 [main] ERROR com.southgrid.demx.service.RollupScheduler -- metrics_retention tick failed: simulated retention failure
-02:34:45.265 [main] ERROR com.southgrid.demx.service.RollupScheduler -- metrics_rollup tick failed: simulated rollup failure
-[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.43 s -- in com.southgrid.demx.service.RollupJobTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.435 s -- in com.southgrid.demx.service.PasswordHasherTest
-[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.southgrid.demx.service.PermissionServiceTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.083 s -- in com.southgrid.demx.service.PlatformServiceHostNetworkTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.081 s -- in com.southgrid.demx.common.CommonUtilitiesTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.southgrid.demx.common.HostValidatorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.southgrid.demx.common.JdbcParamsTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.088 s -- in com.southgrid.demx.common.TrustedProxyTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.056 s -- in com.southgrid.demx.config.CryptoServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.023 s -- in com.southgrid.demx.config.PurposeCryptoAndMigratorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.southgrid.demx.model.MetricCatalogTest
+[INFO] Tests run: 19, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.199 s -- in com.southgrid.demx.service.AgentCommandServiceTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.136 s -- in com.southgrid.demx.service.AlertEngineTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.063 s -- in com.southgrid.demx.service.AuditServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.916 s -- in com.southgrid.demx.service.AuthServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.166 s -- in com.southgrid.demx.service.DirectDbTesterSecurityTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.southgrid.demx.service.DirectDbTesterTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.047 s -- in com.southgrid.demx.service.LoginRateLimiterCapacityTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.045 s -- in com.southgrid.demx.service.MetricQueryTest
+13:47:46.744 [main] ERROR com.southgrid.demx.service.RollupScheduler -- metrics_retention tick failed: simulated retention failure
+13:47:46.758 [main] ERROR com.southgrid.demx.service.RollupScheduler -- metrics_rollup tick failed: simulated rollup failure
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.31 s -- in com.southgrid.demx.service.RollupJobTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.437 s -- in com.southgrid.demx.service.PasswordHasherTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.southgrid.demx.service.PermissionServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.072 s -- in com.southgrid.demx.service.PlatformServiceHostNetworkTest
 [INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.southgrid.demx.service.RollupMathTest
-02:34:45.852 [main] ERROR com.southgrid.demx.service.SystemConfigService -- service_key bootstrap failed: db down
+13:47:47.311 [main] ERROR com.southgrid.demx.service.SystemConfigService -- service_key bootstrap failed: db down
 [INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.southgrid.demx.service.SystemConfigServiceTest
-[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.110 s -- in com.southgrid.demx.web.AuthFilterTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.092 s -- in com.southgrid.demx.web.AuthFilterTest
 [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.001 s -- in com.southgrid.demx.web.RequestLogFilterTest
-[INFO] Tests run: 146, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 147, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 --- agent (agents/demx-agent) ---
 agent_test_rc=0
-[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.178 s -- in com.southgrid.demx.agent.AgentCommandHandlerTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.196 s -- in com.southgrid.demx.agent.AgentMainTest
-[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.047 s -- in com.southgrid.demx.agent.AgentUnitTest
-2026-12-19 02:34:52.527 [ERROR] [demx-collect-db-5-1] Collection slot failed: slot=DB:5:db.redo :: IllegalStateException: simulated slow JDBC timeout
-2026-12-19 02:34:52.549 [ERROR] [demx-collect-db-5-1] Collection slot failed: slot=DB:5:db.redo :: IllegalStateException: simulated slow JDBC timeout
-[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.912 s -- in com.southgrid.demx.agent.CollectionSchedulerTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.390 s -- in com.southgrid.demx.agent.HostCollectorTest
-[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.southgrid.demx.agent.ProbeExecutorTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.273 s -- in com.southgrid.demx.agent.AgentCommandHandlerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.183 s -- in com.southgrid.demx.agent.AgentMainTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.southgrid.demx.agent.AgentUnitTest
+2026-12-19 13:47:53.994 [ERROR] [demx-collect-db-5-1] Collection slot failed: slot=DB:5:db.redo :: IllegalStateException: simulated slow JDBC timeout
+2026-12-19 13:47:54.014 [ERROR] [demx-collect-db-5-1] Collection slot failed: slot=DB:5:db.redo :: IllegalStateException: simulated slow JDBC timeout
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.908 s -- in com.southgrid.demx.agent.CollectionSchedulerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.389 s -- in com.southgrid.demx.agent.HostCollectorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.southgrid.demx.agent.ProbeExecutorTest
 [INFO] Tests run: 29, Failures: 0, Errors: 0, Skipped: 0
 [INFO] BUILD SUCCESS
 ===== sha256 of source at test time =====
-f75c3723ce86c69524cd178729f848adae7ac3cc865169f0c8f65b35a464fbe6  apps/server/target/southgrid-dem-server.jar
-6751c66f15619eba073c41dfd5cffebb74368dde22fb4d2075257707f456d4fa  agents/demx-agent/target/demx-agent.jar
-db51846aae8def3af273d1fb9863ff8e4d72d7f665702ef04f188c14b3973dea  /home/demxdev/w1-build/demx-agent-0.1.0.tar.gz
+8921a4d4398d4f24538b4dc91ffa9ff4c9cf2a67c21944c19fc4ecfe2b80d1be  apps/server/target/southgrid-dem-server.jar
+9127f3fb3c2f4bf5d837b5e5413956d11b415962a823425f3ba7ba242e98af64  agents/demx-agent/target/demx-agent.jar
+64ed3eb5b53b7dfcdbf1f598d958afbac6bcc5550fb08c184164b4e44cf86379  /home/demxdev/w1-build/demx-agent-0.1.0.tar.gz

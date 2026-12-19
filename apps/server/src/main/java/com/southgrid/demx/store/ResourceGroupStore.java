@@ -174,4 +174,13 @@ public class ResourceGroupStore {
         return jdbc.update("DELETE FROM RESOURCE_GROUP_MEMBER WHERE RESOURCE_TYPE=? AND RESOURCE_ID=?",
             resourceType, resourceId);
     }
+
+    /**
+     * 复审整改（2026-12-19）：资源（HOST/DB）删除时清理角色资源直授中对该资源的引用，
+     * 避免悬挂的 ROLE_RESOURCE_GRANT 让受限用户继续命中已删资源的可见范围（如历史告警事件列表）。
+     */
+    public int deleteRoleGrantsForResource(String resourceType, long resourceId) {
+        return jdbc.update("DELETE FROM ROLE_RESOURCE_GRANT WHERE RESOURCE_TYPE=? AND RESOURCE_ID=?",
+            resourceType, resourceId);
+    }
 }

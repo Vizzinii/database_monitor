@@ -53,13 +53,33 @@ public final class TrustedProxy {
     }
 
     public static String clientIp(HttpServletRequest request, String trustedCsv) {
+        String remote = request.getRemoteAddr();
         if (isTrusted(request, trustedCsv)) {
-            String v = firstValue(request.getHeader("X-Forwarded-For"));
-            if (v != null && v.length() <= 64 && v.matches("[0-9A-Fa-f:.]+")) {
-                return v;
+            String header = request.getHeader("X-Forwarded-For");
+            if (header != null && !header.isBlank() && header.length() <= 4096) {
+                // 复审整改（2026-12-19）：标准追加式反代（Nginx/ALB 等）会把“直连对端的对端地址”追加在 XFF
+                // 右侧；最左项是客户端可任意伪造的。因此从右向左跳过受信任代理（含当前 remoteAddr），
+                // 取第一个非受信任的合法 IP 作为客户端地址；若整条链都是受信任代理，取最左合法项。
+                Set<String> trusted = parse(trustedCsv);
+                String[] parts = header.split(",", -1);
+                String leftmost = null;
+                for (int i = parts.length - 1; i >= 0; i--) {
+                    String p = parts[i].trim();
+                    if (p.isEmpty() || p.length() > 64 || !p.matches("[0-9A-Fa-f:.]+")) {
+                        // 链路中出现非法项：不猜测，回退到真实 remoteAddr（不信任该 XFF 链）
+                        leftmost = null;
+                        break;
+                    }
+                    leftmost = p;
+                    if (!trusted.contains(p) && !p.equals(remote)) {
+                        return p;
+                    }
+                }
+                if (leftmost != null) {
+                    return leftmost;
+                }
             }
         }
-        String remote = request.getRemoteAddr();
         return remote == null || remote.isBlank() ? "unknown" : remote;
     }
 

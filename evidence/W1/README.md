@@ -8,7 +8,7 @@
 
 | 文件 | 内容 / 来源 |
 |---|---|
-| `junit_final_server_agent.txt` | 最终 JUnit 完整汇总（`mvn -B -o … test` 输出）：server **146/146**、Agent **29/29**，共 **175/175**（补丁后；初始交付 161/161 的历史记录见 git 前一提交）；含 jar sha256 |
+| `junit_final_server_agent.txt` | 最终 JUnit 完整汇总（`mvn -B -o … test` 输出）：server **147/147**、Agent **29/29**，共 **176/176**（二次复审小修后；此前 175/175、161/161 的历史记录见 git 历史）；含 jar sha256 |
 | `instance_evidence.txt` | 测试机环境（Kernel/内存/磁盘/JDK/Maven）、三个实例的进程/监听/文件权限、18083 与 18084 与 18081 的 SCHEMA_VERSION/表数/Agent/样本/汇总等 SQL 证据 |
 | `migration_evidence.txt` | 18081 升级 V004–V008 应用日志（3 already applied, 5 newly applied）、18084 新 schema V001–V008 全新建表日志、升级 pre/post 计数 |
 | `upgrade_pre_post_counts.txt` | 升级前后表计数对照表（6843 样本等全部保留） |

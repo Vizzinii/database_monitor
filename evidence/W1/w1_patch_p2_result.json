@@ -1,0 +1,111 @@
+{
+  "title": "W1 二次复审 P2 边角项 E2E（真实 18083）",
+  "passed": 16,
+  "total": 16,
+  "results": [
+    {
+      "name": "准备：创建可删夹具主机 900007（无 DB、无 Agent）",
+      "ok": true,
+      "detail": "E', '10.99.7.7', '10.99.7.7', '10.99.7.7', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);\nSQL> COMMIT;\nSQL> \n",
+      "at": "2026-12-19 13:49:45"
+    },
+    {
+      "name": "创建带 HOST 900007 直授的角色 201",
+      "ok": true,
+      "detail": "(201, \"{'id': 123625, 'code': 'W1R2_VIEW659385', 'name': 'W1R2-主机直授只读', 'description': None, 'builtin': Fal\")",
+      "at": "2026-12-19 13:49:45"
+    },
+    {
+      "name": "创建受限用户 201",
+      "ok": true,
+      "detail": "(201, \"{'id': 123630, 'username': 'w1r2view659385', 'displayName': 'W1R2受限用户', 'status'\")",
+      "at": "2026-12-19 13:49:45"
+    },
+    {
+      "name": "改密后受限用户凭 HOST 直授可见夹具主机 900007",
+      "ok": true,
+      "detail": "[900007]",
+      "at": "2026-12-19 13:49:45"
+    },
+    {
+      "name": "准备：夹具主机有一条 ACTIVE 告警事件（管理员列表中可见）",
+      "ok": true,
+      "detail": "(0, 2)",
+      "at": "2026-12-19 13:49:45"
+    },
+    {
+      "name": "主机仍存在时：受限用户凭直授可在无筛选列表看到该主机事件",
+      "ok": true,
+      "detail": "1",
+      "at": "2026-12-19 13:49:45"
+    },
+    {
+      "name": "管理员删除夹具主机 200",
+      "ok": true,
+      "detail": "(200, \"{'deleted': True, 'ok': True, 'id': 900007}\")",
+      "at": "2026-12-19 13:49:46"
+    },
+    {
+      "name": "删除主机后：ROLE_RESOURCE_GRANT 直授清理为 0",
+      "ok": true,
+      "detail": "器[127.0.0.1:5237]:处于普通打开状态\n登录使用时间 : 1.836(ms)\n\u001b]0;127.0.0.1 : 5237 / DEMX_W1 \u0007disql V8\n1          GRANTS=0\n1          MEMBERS=0\n1          STATES=0\n1          ACTIVE_EVENTS=0\n1          EVENT=RESOLVED",
+      "at": "2026-12-19 13:49:46"
+    },
+    {
+      "name": "删除主机后：RESOURCE_GROUP_MEMBER 成员清理为 0",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 13:49:46"
+    },
+    {
+      "name": "删除主机后：ALERT_STATE 连续命中状态清理为 0",
+      "ok": true,
+      "detail": "",
+      "at": "2026-12-19 13:49:46"
+    },
+    {
+      "name": "删除主机后：该主机 ACTIVE 告警事件被自动 RESOLVED（ACTIVE_EVENTS=0, EVENT=RESOLVED）",
+      "ok": true,
+      "detail": "器[127.0.0.1:5237]:处于普通打开状态\n登录使用时间 : 1.836(ms)\n\u001b]0;127.0.0.1 : 5237 / DEMX_W1 \u0007disql V8\n1          GRANTS=0\n1          MEMBERS=0\n1          STATES=0\n1          ACTIVE_EVENTS=0\n1          EVENT=RESOLVED",
+      "at": "2026-12-19 13:49:46"
+    },
+    {
+      "name": "管理员无筛选告警事件列表仍包含已删主机的历史事件（审计/追溯保留）",
+      "ok": true,
+      "detail": "31",
+      "at": "2026-12-19 13:49:46"
+    },
+    {
+      "name": "管理员 GET /api/alert-events/{id} 可读已删主机历史事件（200, RESOLVED）",
+      "ok": true,
+      "detail": "(200, 'RESOLVED')",
+      "at": "2026-12-19 13:49:46"
+    },
+    {
+      "name": "非 superAdmin 读取已删主机历史事件被拒 403（即使曾持有该主机直授）",
+      "ok": true,
+      "detail": "(403, \"{'code': 'FORBIDDEN', 'message': '资源已不存在，只有管理员可查看其历史告警事件', 'timestamp': '2026-12-19T13:49:46.0826017\")",
+      "at": "2026-12-19 13:49:46"
+    },
+    {
+      "name": "非 superAdmin 的无筛选事件列表不再出现已删主机事件（canViewEvent 要求资源仍存在或超管；直授已清理）",
+      "ok": true,
+      "detail": "0",
+      "at": "2026-12-19 13:49:46"
+    },
+    {
+      "name": "受限用户主机列表不再包含已删主机 900007",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-19 13:49:46"
+    }
+  ],
+  "evidence": {
+    "hostFixtureId": 900007,
+    "roleId": 123625,
+    "userId": 123630,
+    "eventId": 123638,
+    "ruleId": 0
+  },
+  "savedAt": "2026-12-19 13:49:46"
+}

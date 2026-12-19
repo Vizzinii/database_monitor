@@ -177,7 +177,7 @@ export default function HostsPage() {
         </div>
 
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
-        {data?.groupsError && can('group.manage') && (
+          {data?.groupsError && canManageGroups && (
           <div className="form-warn" data-testid="host-groups-load-warn">
             资源组列表加载失败（{data.groupsError}）：仍可查看主机与所属分组名称，分组筛选/分组管理可能不可用。
           </div>

@@ -2,7 +2,7 @@
 
 - 自研产品仓库：平台（Java 17 / Spring Boot 3）+ 自研 Agent（Java 17）+ DM8 存储。
 - **零依赖官方 DEM / dmagent**；官方安装仅留在测试机作对照（已停止，目录与数据保留未动）。
-- **当前进度：W1（监控核心与治理底座）已交付（`e218d3c`）；独立审批结论为 Hold（暂不放行 W2，列 6 项 P0）；2026-12-19 补丁已修复全部 6 项 P0 并重跑全部回归，等待复审。未复审放行前不进入 W2。** 详见 [W1 审批整改记录](docs/acceptance/W1-审批整改记录_20261219.md)（含 V009 迁移、P0 修复清单、补丁后结果：JUnit **175/175**、W0-B 回归 **151/151**、W1 E2E auth 102 / e2e 60 / TLS 14 / UI 35 / host_admin 24 / P0 专项 56）。**W0-B 归档结论（`352a234` / `w0b-rework-r3`，150/150、JUnit 58/58）保留不变；W1 基线 tag `w1-baseline` → `352a234`。** 外部未完成阻断项：独立 VM/独立 DM 实例“真·全新环境”复验。
+- **当前进度：W1（监控核心与治理底座）已交付（`e218d3c`）；独立审批先 Hold（列 6 项 P0），2026-12-19 补丁修复全部 P0 并重跑全部回归后，二次复审结论为**批准通过（Go for W2）**；复审提出的 2 项小修及 P2 边角项已补齐并重跑回归（见 [W1 审批整改记录](docs/acceptance/W1-审批整改记录_20261219.md) §6；最终 JUnit **176/176**、W0-B **151/151**、W1 各套件 102/60/14/35/24/56/16 全过）。** 详见 [W1 审批整改记录](docs/acceptance/W1-审批整改记录_20261219.md)（含 V009 迁移、P0 修复清单、补丁后结果：JUnit **175/175**、W0-B 回归 **151/151**、W1 E2E auth 102 / e2e 60 / TLS 14 / UI 35 / host_admin 24 / P0 专项 56）。**W0-B 归档结论（`352a234` / `w0b-rework-r3`，150/150、JUnit 58/58）保留不变；W1 基线 tag `w1-baseline` → `352a234`。** 外部未完成阻断项：独立 VM/独立 DM 实例“真·全新环境”复验。
 - 当前进度：**W0-B 已完成并结项（M3 通过，2026-12-18）**：阶段一「数据通道打通」（M1）→ 阶段二「平台能看能报警」（M2）→ 阶段三「验收」（M3，Go）。阶段二经独立复核通过（[复核记录](docs/acceptance/W0B-M2-阶段二复核记录_20261218.md)）；阶段三在隔离 fresh 实例（18081 / `DEMX_M3`）完成 3.1–3.8。
 - 文档入口：
   - **W1 审批整改（最新）**：[docs/acceptance/W1-审批整改记录_20261219.md](docs/acceptance/W1-审批整改记录_20261219.md)（6 项 P0 阻断缺陷处置、弱/永真断言清理、证据 UTF-8 整改、补丁后全量回归结果）；独立审批意见见本轮用户消息/复审记录
@@ -30,13 +30,13 @@
 - **指标**：主机 `host.disk.read_wait_ms_per_op`、`host.disk.write_wait_ms_per_op`（/proc/diskstats 等待时间/完成次数 = ms/op；无完成 I/O→NO_DATA）；DB 新族 `db.memory.*`(6)、`db.redo.*`(4)、`db.trx.active_count/deadlock_count`(2)，共 +14 项，总 46 项（主机 14 + DB 32）；频率键 `gather_db_memory_freq|gather_db_redo_freq|gather_db_trx_freq`（默认 60）。详见 [w1-metric-spec.md](docs/metrics/w1-metric-spec.md)（含实机 SQL、口径、NO_DATA/ERROR 负例）。
 - **告警**：`V007` 逻辑删除 DELETED_AT/RULE_VERSION/归档 ALERT_RULE_ARCHIVE + 事件 8 项规则快照（回填旧事件）；规则写/删/evaluate 共 DB 行锁；KI-01→快照、KI-02→DB 行锁+版本、KI-03→移除 `recentAlertTotal` 改 `activeAlertTotal`、KI-04→注释修正。保留 ERROR/NO_DATA 不推进不误报不消警、重启计数、改规则清计数保活动事件、停用/删除 RESOLVED。
 - **Agent 与命令**：独立心跳/配置/上报/探针/命令线程；`CollectionScheduler` 每 DB 每族独立有界调度槽、主机独立线程、同槽不重叠（SKIPPED_BUSY）、JDBC connectTimeout=5000/socketTimeout=30000/queryTimeout=5s；Probe 优先。协议 v1.2：`protocolVersion`、capabilities `commands.v1/agent.ping/agent.sync_config/collect.now`；`V008` AGENT_COMMAND 状态机（条件 UPDATE，租约/重领/幂等回执，过期/超时后台）；管理 API `/api/hosts/{id}/commands`、`/api/commands`、`/api/commands/{id}`、`/api/commands/{id}/cancel`，Agent API `/agent/commands/claim`、`/agent/commands/{commandId}/result`；白名单仅 `agent.ping|agent.sync_config|collect.now`（无 shell/脚本/文件写）；旧 v1.1 Agent 不进入命令路径（409 AGENT_UPGRADE_REQUIRED/claim null）；旧 Agent 仍能注册/心跳/上报。
-- **页面（W1.7）**：系统管理新增 用户/角色权限/资源组/审计 四页；用户菜单显示角色名（`/api/auth/me.roleRefs`）、强制改密页；主机分组筛选/编辑/分组/删除（有 DB→409 HOST_HAS_DB，无 DB→删主机并注销 Agent/清组成员）；主机/数据库详情趋势改 `/api/metrics/query`（范围 1h/6h/24h/7d/30d × 粒度 auto/raw/5m/1h/12h）+ W1 新指标表；数据库列表新增缓冲池命中率/内存池占用率/重做日志使用率/活跃事务列；远程命令页（创建/轮询/取消/详情，旧 Agent 显示待升级）；前端权限隐藏 + 后端主判据；SPA 路由补充 `/hosts/{id}/commands`、`/system/users|roles|groups|audit`，审计分页固定 1-based，新前端 `index-p_1_2-4Z.js`。
+- **页面（W1.7）**：系统管理新增 用户/角色权限/资源组/审计 四页；用户菜单显示角色名（`/api/auth/me.roleRefs`）、强制改密页；主机分组筛选/编辑/分组/删除（有 DB→409 HOST_HAS_DB，无 DB→删主机并注销 Agent/清组成员）；主机/数据库详情趋势改 `/api/metrics/query`（范围 1h/6h/24h/7d/30d × 粒度 auto/raw/5m/1h/12h）+ W1 新指标表；数据库列表新增缓冲池命中率/内存池占用率/重做日志使用率/活跃事务列；远程命令页（创建/轮询/取消/详情，旧 Agent 显示待升级）；前端权限隐藏 + 后端主判据；SPA 路由补充 `/hosts/{id}/commands`、`/system/users|roles|groups|audit`，审计分页固定 1-based，新前端 `index-D4Nac7UZ.js`（审批补丁后）。
 
 ### W1 验证结果（全部证据在 `evidence/W1/`；交付提交 `e218d3c`，标签 `w1-accepted`，基线 `w1-baseline` = `352a234`）
 
 | 套件/项目 | 结果 |
 |---|---|
-| W1 JUnit：初始交付 server 132 + Agent 29 = 161；**审批补丁后 server 146 + Agent 29 = 175** | **175/175**（`evidence/W1/junit_final_server_agent.txt`） |
+| W1 JUnit：初始交付 server 132 + Agent 29 = 161；审批补丁后 146+29=175；**二次复审小修后 server 147 + Agent 29 = 176** | **176/176**（`evidence/W1/junit_final_server_agent.txt`） |
 | W0-B 回归 6 套件（升级后 18081）：main_flow / protocol_checks / failure_recovery / liveness / ui_walk / security_scan | **151/151**（27+13+35+20+20+36；`evidence/W1/w0b_regression/`） |
 | W1 身份治理/RBAC/持久会话/CSRF/审计 E2E（18083） | **102/102**（补丁后重跑） |
 | W1.3–W1.6 综合 E2E：24h 汇总+指标+告警加固+命令（18083+EXAMDB） | **60/60**（补丁后重跑） |
@@ -44,8 +44,9 @@
 | W1.7 页面走查（Playwright 真实实例，24 张截图） | **35/35**（补丁后重跑） |
 | W1.7 主机编辑/分组/删除约束 E2E | **24/24**（补丁后重跑） |
 | **W1 审批 P0 专项 E2E（补丁新增）** | **56/56**（`w1_patch_security_result.json`：直连测试鉴权、资源组/身份提权防护、审计独立事务、XFF、告警消警与历史事件、过期命令） |
-| 新隔离实例（新 schema `DEMX_W1` @18083、新目录、新端口、新密钥；TLS 另 18084 `DEMX_W1TLS`） | V001–V008 全新建表 29 张、首次引导/改密/采集/汇总/命令全链路通过（`instance_evidence.txt`、`migration_evidence.txt`） |
-| 旧 W0-B 实例 18081 `DEMX_M3` 原位升级 | V004–V008 应用；升级前后主机1/DB1/样本6843/规则1/事件1/Agent1 完全保留；首次引导 ADMIN + 改密；回滚 jar 在 `/home/demxdev/backup/w1-pre/` |
+| **W1 二次复审 P2 专项 E2E（新增）** | **16/16**（`w1_patch_p2_result.json`：删除主机清理成员/角色直授/ALERT_STATE、活动事件自动 RESOLVED、管理员可读历史事件、非管理员无筛选列表不泄露已删资源事件） |
+| 新隔离实例（新 schema `DEMX_W1` @18083、新目录、新端口、新密钥；TLS 另 18084 `DEMX_W1TLS`） | V001–V009 全新建表 29 张、首次引导/改密/采集/汇总/命令全链路通过（`instance_evidence.txt`、`migration_evidence.txt`）；V009 为审批补丁迁移（从 OPERATOR 移除 group.manage） |
+| 旧 W0-B 实例 18081 `DEMX_M3` 原位升级 | V004–V009 应用；升级前后主机1/DB1/样本6843/规则1/事件1/Agent1 完全保留；首次引导 ADMIN + 改密；回滚 jar 在 `/home/demxdev/backup/w1-pre/` |
 
 **W1 未完成/外部事项（不冒充完成）**：① 真正独立 VM 或独立 DM 实例的“真·全新环境”复验未取得（测试机 2 vCPU/2.9GB 限制；现为共享 DEMXDB 的新 schema 隔离实例，已登记已知问题 W1-KI-01）；② 新增 `spring-security-crypto` 的 SBOM/THIRD_PARTY_NOTICES 更新与 CVE 扫描未做（W1-KI-08）；③ 多节点分布式锁仅 ADR 记录；④ 新指标口径为实机可复算的工程口径，官方手册原文待有资料后复核；`db.redo` 无切换次数、等待事务沿用既有 `db.trx.wait_count`。范围外项（告警模板/通知/处置、进程、深度监控、巡检/自定义/批量/API v2、离线补传/升级/跨平台、主题等）按计划转 W2–W4，无空壳入口。完整清单见 [W1 已知问题](docs/acceptance/W1-已知问题_20261219.md)。
 
@@ -71,7 +72,7 @@ python tests/w1_tls.py evidence/W1/w1_tls_result.json
 apps/server/            Spring Boot 3 平台（Agent 网关、入库、管理接口、迁移执行器、加密）
 apps/web/               前端（React 18 + TypeScript + Vite；阶段二已实现，宿主机 build 后 dist 打进 server jar）
 agents/demx-agent/      自研 Agent（注册/心跳/上报/配置/探针；只主动出站）
-deploy/db/migrations/   V001__init.sql + V002__stage2_alerts.sql（唯一迁移源，打包进平台 jar）
+deploy/db/migrations/   V001–V009（W1 补丁新增 V009__w1_patch_security.sql；唯一迁移源，打包进平台 jar）
 deploy/server/          平台 server.env 样例 + start/stop/status
 deploy/agent/           Agent 安装/启停脚本 + 配置模板（install.sh 生成 agent.key）
 docs/                   协议、ADR、指标字典、验收记录、deployment/（安装说明）
