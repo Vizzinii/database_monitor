@@ -2,6 +2,7 @@
 
 - 实例：W3 fresh 隔离实例 DEMX_W3 @18086（新 schema/新目录/新端口/新密钥；V001–V016，56 张表）
 - 运行环境：VM 本机执行 API E2E / JUnit / W1 RBAC；宿主机经 SSH 隧道执行 Playwright 页面走查。
+- 终审结论：2026-12-20 批准通过（Go for W4），W3 正式结项；终审基线 `dc75b44` / `w3-accepted-r3`（文档：[W3-终审结论与结项](../../docs/acceptance/W3-终审结论与结项_20261220.md)）。
 
 | 文件 | 内容 |
 |---|---|
