@@ -3,6 +3,7 @@ import { api, errorMessage } from '../api';
 import { useAsync, ErrorBanner, EmptyState, Spinner } from '../ui';
 import { useRefreshOnTick, useShell } from '../Shell';
 import { fmtTime } from '../format';
+import { SystemTabs } from './SystemTabs';
 
 export default function SystemStatusPage() {
   const { markUpdated } = useShell();
@@ -22,6 +23,7 @@ export default function SystemStatusPage() {
   const gb = (n?: number) => n == null ? '—' : (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
   return (
     <div>
+      <SystemTabs />
       <div className="content-inner">
         <div className="toolbar"><div className="toolbar-title">系统状态（仅管理员）</div><div className="toolbar-spacer" />
           <span className="small muted">运行时长 {s.uptimeSec ?? '—'} 秒 · 平台版本 {s.platformVersion || '—'}</span></div>

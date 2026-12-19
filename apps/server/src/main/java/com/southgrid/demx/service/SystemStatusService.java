@@ -85,8 +85,10 @@ public class SystemStatusService {
         List<Map<String, Object>> jobs = new ArrayList<>();
         try {
             Map<String, Map<String, Object>> byJob = new LinkedHashMap<>();
+            // W3 审计整改 P0-4：有界查询（ROWNUM 限制在 SQL），不再全表 ORDER BY 拉进 JVM。
             List<Map<String, Object>> logs = jdbc.queryForList(
-                "SELECT JOB_NAME, STATUS, STARTED_AT, FINISHED_AT, MESSAGE FROM JOB_RUN_LOG ORDER BY ID DESC");
+                "SELECT * FROM (SELECT JOB_NAME, STATUS, STARTED_AT, FINISHED_AT, MESSAGE FROM JOB_RUN_LOG "
+                    + "ORDER BY ID DESC) WHERE ROWNUM <= 500");
             int scanned = 0;
             for (Map<String, Object> l : logs) {
                 if (++scanned > 500) {
@@ -209,7 +211,8 @@ public class SystemStatusService {
 
     private Map<String, Object> lastInspectionRun() {
         List<Map<String, Object>> rows = jdbc.queryForList(
-            "SELECT ID, STATUS, SUMMARY, STARTED_AT, FINISHED_AT FROM INSPECT_RUN ORDER BY ID DESC");
+            "SELECT * FROM (SELECT ID, STATUS, SUMMARY, STARTED_AT, FINISHED_AT FROM INSPECT_RUN ORDER BY ID DESC) "
+                + "WHERE ROWNUM <= 1");
         if (rows.isEmpty()) {
             return null;
         }

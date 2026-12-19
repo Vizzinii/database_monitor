@@ -4,6 +4,7 @@ import com.southgrid.demx.common.ApiException;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.config.CryptoService;
 import com.southgrid.demx.config.DemxProperties;
+import com.southgrid.demx.store.ApiTokenStore;
 import com.southgrid.demx.store.IdentityStore;
 import com.southgrid.demx.store.IdentityStore.RoleRow;
 import com.southgrid.demx.store.IdentityStore.SessionRow;
@@ -66,6 +67,13 @@ public class AuthService {
     private final TimeService times;
     private final LoginRateLimiter rateLimiter;
     private final SecureRandom random = new SecureRandom();
+    private ApiTokenStore apiTokenStore;
+
+    /** W3 审计整改 P0-2：可选注入，用于改密后吊销该用户已有的 DEM API v2 token。 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setApiTokenStore(ApiTokenStore apiTokenStore) {
+        this.apiTokenStore = apiTokenStore;
+    }
 
     public AuthService(DemxProperties props, IdentityStore store, PasswordHasher hasher, AuditService audit,
                        TimeService times, LoginRateLimiter rateLimiter) {
@@ -106,83 +114,8 @@ public class AuthService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "AUTH_DISABLED", "认证已显式关闭，无需登录");
         }
         String ip = normalizeIp(clientIp);
-        if (rateLimiter.isThrottled(ip)) {
-            rateLimiter.recordFailure(ip);
-            audit.record(actorOrNull(username), "auth.login", "FAILURE", "USER", null,
-                detail("reason", "IP_THROTTLED", "clientIp", ip));
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ATTEMPTS", "登录尝试过于频繁，请稍后再试");
-        }
-        if (username == null || username.isBlank() || password == null || password.isEmpty()) {
-            rateLimiter.recordFailure(ip);
-            audit.record(actorOrNull(username), "auth.login", "FAILURE", "USER", null,
-                detail("reason", "INVALID_INPUT", "clientIp", ip));
-            throw badCredentials();
-        }
-        String lower = username.trim().toLowerCase(Locale.ROOT);
-        UserRow user = store.findUserByUsernameLower(lower);
-        if (user == null) {
-            // 对齐不存在用户的耗时，降低通过响应耗时枚举用户名的可能
-            hasher.burnTimeForUnknownUser(password);
-            rateLimiter.recordFailure(ip);
-            audit.record(actorOrNull(username), "auth.login", "FAILURE", "USER", null,
-                detail("reason", "USER_NOT_FOUND", "clientIp", ip));
-            throw badCredentials();
-        }
-        if ("DISABLED".equals(user.status())) {
-            hasher.burnTimeForUnknownUser(password);
-            rateLimiter.recordFailure(ip);
-            audit.record(user.username(), user.id(), "auth.login", "FAILURE", "USER", user.id(),
-                detail("reason", "ACCOUNT_DISABLED", "clientIp", ip));
-            throw badCredentials();
-        }
+        UserRow user = verifyPasswordCredentials(username, password, ip, "auth.login");
         LocalDateTime now = now();
-        if ("LOCKED".equals(user.status())) {
-            if (user.lockedUntil() != null && user.lockedUntil().isAfter(now)) {
-                rateLimiter.recordFailure(ip);
-                audit.record(user.username(), user.id(), "auth.login", "FAILURE", "USER", user.id(),
-                    detail("reason", "ACCOUNT_LOCKED", "clientIp", ip, "lockedUntil", String.valueOf(user.lockedUntil())));
-                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",
-                    "账号连续登录失败已锁定，请稍后再试");
-            }
-            // 锁定期已到：惰性恢复 ACTIVE 并清零失败计数后继续本次尝试
-            store.resetExpiredLock(user.id(), now);
-            UserRow reloaded = store.findUserById(user.id());
-            if (reloaded != null) {
-                user = reloaded;
-            }
-            if (!"ACTIVE".equals(user.status())) {
-                // 极小概率并发：恢复失败且仍锁定 → 保守拒绝
-                rateLimiter.recordFailure(ip);
-                audit.record(user.username(), user.id(), "auth.login", "FAILURE", "USER", user.id(),
-                    detail("reason", "ACCOUNT_LOCKED", "clientIp", ip));
-                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",
-                    "账号连续登录失败已锁定，请稍后再试");
-            }
-        }
-        if (!hasher.matches(password, user.passwordHash())) {
-            rateLimiter.recordFailure(ip);
-            int maxFailures = Math.max(1, props.getAuth().getLoginMaxFailures());
-            LocalDateTime lockUntil = now.plusMinutes(Math.max(1, props.getAuth().getLoginLockMinutes()));
-            int failedCount = store.registerLoginFailure(user.id(), now, maxFailures, lockUntil);
-            boolean lockedNow = failedCount >= maxFailures;
-            audit.record(user.username(), user.id(), "auth.login", "FAILURE", "USER", user.id(),
-                detail("reason", "BAD_PASSWORD", "clientIp", ip, "failedLoginCount", failedCount,
-                    "locked", lockedNow));
-            if (lockedNow) {
-                audit.record(user.username(), user.id(), "auth.account.locked", "FAILURE", "USER", user.id(),
-                    detail("reason", "TOO_MANY_FAILED_LOGINS", "failedLoginCount", failedCount,
-                        "lockedUntil", String.valueOf(lockUntil)));
-            }
-            throw badCredentials();
-        }
-        // 口令正确：清除该 IP 失败历史，重置账号失败计数/锁定，更新 LAST_LOGIN_AT
-        rateLimiter.reset(ip);
-        if (store.updateLoginSuccess(user.id(), now) == 0) {
-            // 并发禁用：不得为已禁用账号创建会话
-            audit.record(user.username(), user.id(), "auth.login", "FAILURE", "USER", user.id(),
-                detail("reason", "ACCOUNT_DISABLED", "clientIp", ip));
-            throw badCredentials();
-        }
         String token = randomToken();
         String csrfToken = randomToken();
         String tokenHash = CryptoService.sha256Hex(token);
@@ -195,6 +128,92 @@ public class AuthService {
         audit.record(current.username(), current.id(), "auth.login", "SUCCESS", "USER", current.id(),
             detail("clientIp", ip, "sessionId", sessionId, "mustChangePassword", current.mustChangePassword()));
         return new LoginResult(token, csrfToken, current);
+    }
+
+    /**
+     * W3 审计整改 P0-2：可复用的口令校验（IP 节流、失败计数/锁定、防枚举、成功后重置）。
+     * login() 与 DEM API v2 getToken 共用，避免 getToken 绕过登录节流/锁定。
+     * 成功时重置 IP 失败历史并 updateLoginSuccess（清失败计数、更新 lastLoginAt），返回最新用户行。
+     * 失败审计 action 使用调用方给的 auditAction（如 auth.login / api.token.issue）。
+     */
+    public UserRow verifyPasswordCredentials(String username, String password, String clientIp, String auditAction) {
+        String ip = normalizeIp(clientIp);
+        String action = auditAction == null || auditAction.isBlank() ? "auth.login" : auditAction;
+        if (rateLimiter.isThrottled(ip)) {
+            rateLimiter.recordFailure(ip);
+            audit.record(actorOrNull(username), action, "FAILURE", "USER", null,
+                detail("reason", "IP_THROTTLED", "clientIp", ip));
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_ATTEMPTS", "登录尝试过于频繁，请稍后再试");
+        }
+        if (username == null || username.isBlank() || password == null || password.isEmpty()) {
+            rateLimiter.recordFailure(ip);
+            audit.record(actorOrNull(username), action, "FAILURE", "USER", null,
+                detail("reason", "INVALID_INPUT", "clientIp", ip));
+            throw badCredentials();
+        }
+        String lower = username.trim().toLowerCase(Locale.ROOT);
+        UserRow user = store.findUserByUsernameLower(lower);
+        if (user == null) {
+            hasher.burnTimeForUnknownUser(password);
+            rateLimiter.recordFailure(ip);
+            audit.record(actorOrNull(username), action, "FAILURE", "USER", null,
+                detail("reason", "USER_NOT_FOUND", "clientIp", ip));
+            throw badCredentials();
+        }
+        if ("DISABLED".equals(user.status())) {
+            hasher.burnTimeForUnknownUser(password);
+            rateLimiter.recordFailure(ip);
+            audit.record(user.username(), user.id(), action, "FAILURE", "USER", user.id(),
+                detail("reason", "ACCOUNT_DISABLED", "clientIp", ip));
+            throw badCredentials();
+        }
+        LocalDateTime now = now();
+        if ("LOCKED".equals(user.status())) {
+            if (user.lockedUntil() != null && user.lockedUntil().isAfter(now)) {
+                rateLimiter.recordFailure(ip);
+                audit.record(user.username(), user.id(), action, "FAILURE", "USER", user.id(),
+                    detail("reason", "ACCOUNT_LOCKED", "clientIp", ip, "lockedUntil", String.valueOf(user.lockedUntil())));
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",
+                    "账号连续登录失败已锁定，请稍后再试");
+            }
+            store.resetExpiredLock(user.id(), now);
+            UserRow reloaded = store.findUserById(user.id());
+            if (reloaded != null) {
+                user = reloaded;
+            }
+            if (!"ACTIVE".equals(user.status())) {
+                rateLimiter.recordFailure(ip);
+                audit.record(user.username(), user.id(), action, "FAILURE", "USER", user.id(),
+                    detail("reason", "ACCOUNT_LOCKED", "clientIp", ip));
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "ACCOUNT_LOCKED",
+                    "账号连续登录失败已锁定，请稍后再试");
+            }
+        }
+        if (!hasher.matches(password, user.passwordHash())) {
+            rateLimiter.recordFailure(ip);
+            int maxFailures = Math.max(1, props.getAuth().getLoginMaxFailures());
+            LocalDateTime lockUntil = now.plusMinutes(Math.max(1, props.getAuth().getLoginLockMinutes()));
+            int failedCount = store.registerLoginFailure(user.id(), now, maxFailures, lockUntil);
+            boolean lockedNow = failedCount >= maxFailures;
+            audit.record(user.username(), user.id(), action, "FAILURE", "USER", user.id(),
+                detail("reason", "BAD_PASSWORD", "clientIp", ip, "failedLoginCount", failedCount,
+                    "locked", lockedNow));
+            if (lockedNow) {
+                audit.record(user.username(), user.id(), "auth.account.locked", "FAILURE", "USER", user.id(),
+                    detail("reason", "TOO_MANY_FAILED_LOGINS", "failedLoginCount", failedCount,
+                        "lockedUntil", String.valueOf(lockUntil)));
+            }
+            throw badCredentials();
+        }
+        // 口令正确：清除该 IP 失败历史，重置账号失败计数/锁定，更新 LAST_LOGIN_AT
+        rateLimiter.reset(ip);
+        if (store.updateLoginSuccess(user.id(), now) == 0) {
+            audit.record(user.username(), user.id(), action, "FAILURE", "USER", user.id(),
+                detail("reason", "ACCOUNT_DISABLED", "clientIp", ip));
+            throw badCredentials();
+        }
+        UserRow fresh = store.findUserById(user.id());
+        return fresh == null ? user : fresh;
     }
 
     // ------------------------------------------------------------------ 会话校验/退出/CSRF
@@ -305,7 +324,9 @@ public class AuthService {
         String newHash = hasher.hash(newPassword);
         store.updateUserPassword(userId, newHash, false, "DISABLED".equals(user.status()) ? "DISABLED" : "ACTIVE", now);
         int revoked = store.revokeAllSessions(userId, now);
-        audit.success("auth.password.change", "USER", userId, detail("sessionsRevoked", revoked));
+        int apiRevoked = apiTokenStore == null ? 0 : apiTokenStore.revokeAllForUser(userId, now);
+        audit.success("auth.password.change", "USER", userId, detail("sessionsRevoked", revoked,
+            "apiTokensRevoked", apiRevoked));
     }
 
     // ------------------------------------------------------------------ 辅助

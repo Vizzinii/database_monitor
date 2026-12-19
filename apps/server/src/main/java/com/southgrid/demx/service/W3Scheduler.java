@@ -90,8 +90,11 @@ public class W3Scheduler implements ApplicationRunner {
                     log.warn("scheduled inspection failed planId={}: {}", planId, e.getMessage());
                 }
             }
-            logJob("inspection_schedule", started, lastError == null ? "SUCCESS" : "FAILURE",
-                "ran=" + ran + (lastError == null ? "" : "; " + lastError));
+            // W3 审计整改 P0-4：空跑（无到期计划且无错误）不写 JOB_RUN_LOG，避免每 15s 一行无限膨胀。
+            if (ran > 0 || lastError != null) {
+                logJob("inspection_schedule", started, lastError == null ? "SUCCESS" : "FAILURE",
+                    "ran=" + ran + (lastError == null ? "" : "; " + lastError));
+            }
         } catch (RuntimeException e) {
             lastError = e.getMessage();
             log.error("inspection scheduler tick failed: {}", e.getMessage(), e);
@@ -115,7 +118,18 @@ public class W3Scheduler implements ApplicationRunner {
             if (deleted > 0) {
                 log.info("W3 retention: custom monitor runs deleted={} retentionDays={}", deleted, days);
             }
-            logJob("w3_retention", started, "SUCCESS", "customRunsDeleted=" + deleted);
+            // W3 审计整改 P0-4：回填清理 JOB_RUN_LOG 与 W3 运行记录保留期，小批量删除避免长事务。
+            int logDays = Math.max(1, systemConfig.getInt("job_run_log_retention_days", 7));
+            int logsDeleted = 0;
+            try {
+                logsDeleted = jdbc.update("DELETE FROM JOB_RUN_LOG WHERE ID IN (SELECT ID FROM (SELECT ID FROM JOB_RUN_LOG "
+                    + "WHERE FINISHED_AT < ? AND ROWNUM <= ?))", java.sql.Timestamp.valueOf(started.minusDays(logDays)), 1000);
+            } catch (RuntimeException e) {
+                log.warn("job run log retention failed: {}", e.getMessage());
+            }
+            if (deleted > 0 || logsDeleted > 0) {
+                logJob("w3_retention", started, "SUCCESS", "customRunsDeleted=" + deleted + "; jobLogsDeleted=" + logsDeleted);
+            }
         } catch (RuntimeException e) {
             log.error("W3 retention tick failed: {}", e.getMessage(), e);
             logJob("w3_retention", started, "FAILURE", e.getMessage());

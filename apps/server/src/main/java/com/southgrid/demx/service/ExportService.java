@@ -29,6 +29,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class ExportService {
     private static final int MAX_AUDIT_EXPORT = 10000;
+    /** W3 审计整改 P1：安全相关系统开关不允许通过配置导入改写（防静默覆盖安全配置）。 */
+    private static final java.util.Set<String> SECURITY_SENSITIVE_CONFIG_KEYS =
+        java.util.Set.of("agent_script_enabled", "api_token_max_ttl_sec", "api_token_default_ttl_sec");
     private static final int MAX_EVENT_EXPORT = 1000;
 
     private final PlatformService platform;
@@ -227,7 +230,7 @@ public class ExportService {
         withBom[1] = (byte) 0xBB;
         withBom[2] = (byte) 0xBF;
         System.arraycopy(body, 0, withBom, 3, body.length);
-        String stamp = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+        String stamp = times.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
         return new CsvFile(base + "-" + stamp + ".csv", withBom);
     }
 
@@ -325,6 +328,28 @@ public class ExportService {
                 act.put("kind", "role");
                 act.put("code", code);
                 try {
+                    // W3 审计整改 P1：dryRun 也执行同样的校验（此前在校验前就 wouldCreate，坏包 rejected=0）。
+                    List<String> perms = new ArrayList<>();
+                    for (JsonNode p : rn.path("permissions")) {
+                        if (!PermissionCatalog.exists(p.asText())) {
+                            throw ApiException.badRequest("未知权限点: " + p.asText());
+                        }
+                        perms.add(p.asText());
+                    }
+                    List<GrantDto> grants = new ArrayList<>();
+                    for (JsonNode g : rn.path("grants")) {
+                        Long rid = g.path("resourceId").asLong(0);
+                        if (rid <= 0) {
+                            throw ApiException.badRequest("grant resourceId 不合法");
+                        }
+                        String gt = g.path("resourceType").asText("").trim().toUpperCase(Locale.ROOT);
+                        if (!List.of("HOST", "DB", "PROCESS", "RESOURCE_GROUP").contains(gt)) {
+                            throw ApiException.badRequest("grant resourceType 不合法: " + gt);
+                        }
+                        grants.add(new GrantDto(gt, rid));
+                    }
+                    RoleRequest rr = new RoleRequest(code, rn.path("name").asText(code),
+                        rn.path("description").asText(null), perms, grants);
                     boolean exists = identity.listRoles().stream().anyMatch(r -> code.equals(r.code()));
                     if (exists || rn.path("builtin").asBoolean(false)) {
                         act.put("status", "skipped");
@@ -332,25 +357,9 @@ public class ExportService {
                         skipped++;
                     } else if (dryRun) {
                         act.put("status", "wouldCreate");
+                        act.put("validated", true);
                         created++;
                     } else {
-                        List<String> perms = new ArrayList<>();
-                        for (JsonNode p : rn.path("permissions")) {
-                            if (!PermissionCatalog.exists(p.asText())) {
-                                throw ApiException.badRequest("未知权限点: " + p.asText());
-                            }
-                            perms.add(p.asText());
-                        }
-                        List<GrantDto> grants = new ArrayList<>();
-                        for (JsonNode g : rn.path("grants")) {
-                            Long rid = g.path("resourceId").asLong(0);
-                            if (rid <= 0) {
-                                throw ApiException.badRequest("grant resourceId 不合法");
-                            }
-                            grants.add(new GrantDto(g.path("resourceType").asText(), rid));
-                        }
-                        RoleRequest rr = new RoleRequest(code, rn.path("name").asText(code),
-                            rn.path("description").asText(null), perms, grants);
                         identity.createRole(rr);
                         act.put("status", "created");
                         created++;
@@ -373,6 +382,18 @@ public class ExportService {
                 act.put("kind", "alertTemplate");
                 act.put("name", name);
                 try {
+                    List<TemplateRuleRequest> rules = new ArrayList<>();
+                    for (JsonNode r : tn.path("rules")) {
+                        rules.add(new TemplateRuleRequest(null, r.path("metric").asText(),
+                            r.path("compareOp").asText(), r.path("thresholdValue").isMissingNode() ? null
+                            : r.path("thresholdValue").asDouble(), r.path("windowSec").asInt(0),
+                            r.path("aggFunc").asText("last"), r.path("consecutiveTimes").asInt(1),
+                            r.path("durationSec").asInt(0), r.path("severity").asText("WARN"),
+                            r.path("enabled").asBoolean(true), r.path("description").asText(null)));
+                    }
+                    TemplateRequest tr = new TemplateRequest(name, tn.path("description").asText(null),
+                        tn.path("enabled").asBoolean(true), rules);
+                    alertPlatform.validateTemplateForImport(tr);
                     boolean exists = alertPlatform.listTemplates().stream()
                         .anyMatch(t -> name.equals(String.valueOf(t.get("name"))));
                     if (exists) {
@@ -381,19 +402,10 @@ public class ExportService {
                         skipped++;
                     } else if (dryRun) {
                         act.put("status", "wouldCreate");
+                        act.put("validated", true);
                         created++;
                     } else {
-                        List<TemplateRuleRequest> rules = new ArrayList<>();
-                        for (JsonNode r : tn.path("rules")) {
-                            rules.add(new TemplateRuleRequest(null, r.path("metric").asText(),
-                                r.path("compareOp").asText(), r.path("thresholdValue").isMissingNode() ? null
-                                : r.path("thresholdValue").asDouble(), r.path("windowSec").asInt(0),
-                                r.path("aggFunc").asText("last"), r.path("consecutiveTimes").asInt(1),
-                                r.path("durationSec").asInt(0), r.path("severity").asText("WARN"),
-                                r.path("enabled").asBoolean(true), r.path("description").asText(null)));
-                        }
-                        alertPlatform.createTemplate(new TemplateRequest(name, tn.path("description").asText(null),
-                            tn.path("enabled").asBoolean(true), rules));
+                        alertPlatform.createTemplate(tr);
                         act.put("status", "created");
                         created++;
                     }
@@ -415,6 +427,10 @@ public class ExportService {
                 act.put("kind", "customMonitor");
                 act.put("name", name);
                 try {
+                    CustomMonitorRequest cmr = new CustomMonitorRequest(name, mn.path("monitorType").asText(),
+                        mn.path("targetType").asText(), mn.path("targetId").asLong(), mn.path("definition").asText(),
+                        mn.path("intervalSec").asInt(60), mn.path("timeoutMs").asInt(10000),
+                        mn.path("enabled").asBoolean(true));
                     Object citems = customMonitors.list().get("items");
                     boolean exists = citems instanceof List<?> clist && clist.stream()
                         .anyMatch(m -> m instanceof Map<?, ?> mm && name.equals(String.valueOf(mm.get("name"))));
@@ -423,13 +439,12 @@ public class ExportService {
                         act.put("reason", "自定义监控已存在（不覆盖）");
                         skipped++;
                     } else if (dryRun) {
+                        customMonitors.validateForImport(cmr);
                         act.put("status", "wouldCreate");
+                        act.put("validated", true);
                         created++;
                     } else {
-                        customMonitors.create(new CustomMonitorRequest(name, mn.path("monitorType").asText(),
-                            mn.path("targetType").asText(), mn.path("targetId").asLong(), mn.path("definition").asText(),
-                            mn.path("intervalSec").asInt(60), mn.path("timeoutMs").asInt(10000),
-                            mn.path("enabled").asBoolean(true)));
+                        customMonitors.create(cmr);
                         act.put("status", "created");
                         created++;
                     }
@@ -442,7 +457,7 @@ public class ExportService {
             }
         }
 
-        // system config: only whitelist non-secret keys, validated via SystemConfigService.update
+        // system config: only whitelist non-secret keys, validated via SystemConfigService.validateValue
         JsonNode cfgs = bundle.path("systemConfig");
         if (cfgs.isArray()) {
             for (JsonNode cn : cfgs) {
@@ -451,21 +466,26 @@ public class ExportService {
                 act.put("kind", "systemConfig");
                 act.put("key", key);
                 try {
-                    if ("service_key".equals(key) || key.toLowerCase(Locale.ROOT).contains("secret")
-                        || key.toLowerCase(Locale.ROOT).contains("password")) {
+                    // W3 审计整改 P1：用 masked 标志识别秘密项（不靠键名猜测）；安全相关开关不允许导入改写。
+                    if (systemConfig.isMaskedKey(key) || "service_key".equals(key)) {
                         throw ApiException.badRequest("配置包不得包含密钥项: " + key);
                     }
                     if (!systemConfig.isKnownKey(key)) {
                         throw ApiException.badRequest("未知系统配置键: " + key);
                     }
-                    String current = systemConfig.effectiveValue(key);
                     String incoming = cn.path("value").asText("");
+                    systemConfig.validateValue(key, incoming);
+                    String current = systemConfig.effectiveValue(key);
                     if (current != null && current.equals(incoming)) {
                         act.put("status", "skipped");
                         act.put("reason", "值相同");
                         skipped++;
+                    } else if (SECURITY_SENSITIVE_CONFIG_KEYS.contains(key)) {
+                        throw ApiException.badRequest("安全相关配置不允许通过导入修改（请由管理员在系统配置页显式修改）: "
+                            + key);
                     } else if (dryRun) {
                         act.put("status", "wouldUpdate");
+                        act.put("validated", true);
                         created++;
                     } else {
                         systemConfig.update(key, new com.southgrid.demx.model.Models.SystemConfigUpdateRequest(incoming));

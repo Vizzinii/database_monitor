@@ -26,6 +26,11 @@ spring:
 
 server:
   port: ${DEMX_PORT:18080}
+  servlet:
+    multipart:
+      # W3 审计整改 P0-4：Spring Boot 默认 1MB/10MB 会把真实 2MB+ 的 Agent 资源包上传直接拒绝。
+      max-file-size: 100MB
+      max-request-size: 105MB
   address: ${DEMX_BIND_ADDRESS:127.0.0.1}
   shutdown: graceful
   # W1.2 TLS：默认关闭（测试机经回环/SSH 隧道）。开启时设置 DEMX_TLS_ENABLED=true 并提供 keystore；

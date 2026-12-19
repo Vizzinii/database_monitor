@@ -21,6 +21,8 @@ public final class AgentConfig {
     public final long hostSampleWindowMs;
     /** W2.7 深度快照（SQL/INI/日志/备份/作业）采集周期；默认 60s。 */
     public final long deepCollectIntervalMs;
+    /** W3 审计整改：Agent 本地脚本执行开关（agent.exec.allowScripts，默认 false；与平台开关双重门禁）。 */
+    public final boolean allowScripts;
     public final Path stateFile;
     /** W1.2 可选：显式配置的信任库（测试环境自签证书）。为空时使用 JVM 默认信任库，不信任所有证书。 */
     public final String tlsTrustStore;
@@ -40,6 +42,7 @@ public final class AgentConfig {
         this.commandPollIntervalMs = seconds(p.getProperty("command.poll.interval.ms", "5000"), 5000, 500, 60000);
         this.hostSampleWindowMs = seconds(p.getProperty("host.sample.window.ms", "1000"), 1000, 50, 10000);
         this.deepCollectIntervalMs = seconds(p.getProperty("deep.collect.interval.ms", "60000"), 60000, 10000, 3600000);
+        this.allowScripts = Boolean.parseBoolean(p.getProperty("agent.exec.allowScripts", "false").trim());
         this.tlsTrustStore = p.getProperty("tls.truststore", "").trim();
         this.tlsTrustStorePassword = p.getProperty("tls.truststore.password", "");
         this.tlsTrustStoreType = p.getProperty("tls.truststore.type", "PKCS12").trim();

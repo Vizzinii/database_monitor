@@ -61,6 +61,7 @@ public final class AgentCommandHandler implements AutoCloseable {
     private final Supplier<String> agentId;
     private final Supplier<String> agentKey;
     private final Actions actions;
+    private final java.util.function.BooleanSupplier scriptAllowed;
     private final ObjectMapper mapper = new ObjectMapper();
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "demx-command-exec");
@@ -86,10 +87,17 @@ public final class AgentCommandHandler implements AutoCloseable {
 
     public AgentCommandHandler(PlatformClient client, Supplier<String> agentId, Supplier<String> agentKey,
                                Actions actions) {
+        this(client, agentId, agentKey, actions, () -> false);
+    }
+
+    /** W3 审计整改 P0-3：带 Agent 本地脚本开关（agent.exec.allowScripts，默认 false）。 */
+    public AgentCommandHandler(PlatformClient client, Supplier<String> agentId, Supplier<String> agentKey,
+                               Actions actions, java.util.function.BooleanSupplier scriptAllowed) {
         this.client = client;
         this.agentId = agentId;
         this.agentKey = agentKey;
         this.actions = actions;
+        this.scriptAllowed = scriptAllowed == null ? () -> false : scriptAllowed;
     }
 
     /** 若平台未提供命令端点（旧服务端 404/405），Agent 视为不支持并停止轮询。 */
@@ -219,6 +227,10 @@ public final class AgentCommandHandler implements AutoCloseable {
                 return Outcome.success("COLLECT_TRIGGERED", "collection triggered", result);
             }
             case "script.run": {
+                if (!scriptAllowed.getAsBoolean()) {
+                    return Outcome.failed("SCRIPT_DISABLED",
+                        "Agent 本地脚本开关 agent.exec.allowScripts 未开启（默认关闭）");
+                }
                 String script = params.path("script").asText("");
                 int timeoutMs = Math.max(1000, Math.min(120000, timeoutSecOf(params) * 1000));
                 CustomMonitorExecutor.Execution ex = CustomMonitorExecutor.executeScript(script, timeoutMs,

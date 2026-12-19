@@ -104,6 +104,14 @@ public class InspectStore {
         return m;
     }
 
+
+    /** W3 整改：按 ID 读取模板条目（运行结果补 SQL 展示用）。 */
+    public Map<String, Object> findTemplateItem(long itemId) {
+        List<Map<String, Object>> rows = jdbc.query("SELECT * FROM INSPECT_TEMPLATE_ITEM WHERE ID = ?",
+            InspectStore::item, itemId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     public List<Map<String, Object>> listTemplateItems(long templateId) {
         return jdbc.query("SELECT * FROM INSPECT_TEMPLATE_ITEM WHERE TEMPLATE_ID = ? ORDER BY SEQ, ID",
             InspectStore::item, templateId);
@@ -170,6 +178,12 @@ public class InspectStore {
         jdbc.update("UPDATE INSPECT_PLAN SET NAME=?, TEMPLATE_ID=?, TARGET_TYPE=?, TARGET_ID=?, CRON=?, ENABLED=?, "
                 + "NEXT_RUN_AT=?, UPDATED_AT=? WHERE ID=?",
             name, templateId, targetType, targetId, cron, enabled ? 1 : 0, Rows.ts(nextRunAt), Rows.ts(now), id);
+    }
+
+    /** W3 整改 P2：删除 DB 资源时清理指向它的巡检计划（历史 INSPECT_RUN 保留为历史）。 */
+    public int deletePlansByTarget(String targetType, long targetId) {
+        return jdbc.update("DELETE FROM INSPECT_PLAN WHERE TARGET_TYPE = ? AND TARGET_ID = ?",
+            targetType == null ? null : targetType.toUpperCase(), targetId);
     }
 
     public void deletePlan(long id) {
@@ -242,6 +256,14 @@ public class InspectStore {
         + "LEFT JOIN INSPECT_PLAN p ON p.ID = r.PLAN_ID LEFT JOIN DB_INSTANCE d ON d.ID = r.TARGET_ID ";
 
     public List<Map<String, Object>> listRuns(Long planId, String status, int limit) {
+        return listRuns(planId, status, limit, null);
+    }
+
+    /**
+     * W3 审计整改 P1：对象范围下推到 SQL（而不是 SQL 先 limit 再内存过滤，避免受限用户漏掉可见记录）。
+     * visibleTargets == null 表示不限（superAdmin/后台）；空集合表示无可见对象。
+     */
+    public List<Map<String, Object>> listRuns(Long planId, String status, int limit, java.util.Set<Long> visibleTargets) {
         StringBuilder sql = new StringBuilder(RUN_SELECT).append("WHERE 1=1");
         List<Object> args = new ArrayList<>();
         if (planId != null) {
@@ -251,6 +273,18 @@ public class InspectStore {
         if (status != null && !status.isBlank()) {
             sql.append(" AND r.STATUS = ?");
             args.add(status.trim().toUpperCase());
+        }
+        if (visibleTargets != null) {
+            if (visibleTargets.isEmpty()) {
+                return java.util.List.of();
+            }
+            sql.append(" AND r.TARGET_ID IN (");
+            int n = 0;
+            for (Long id : visibleTargets) {
+                sql.append(n++ == 0 ? "?" : ",?");
+                args.add(id);
+            }
+            sql.append(")");
         }
         sql.append(" ORDER BY r.ID DESC");
         int lim = Math.max(1, Math.min(limit, 200));
@@ -399,10 +433,27 @@ public class InspectStore {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    /** DM8 VARCHAR 按 UTF-8 字节计长：按字节安全截断，避免中文内容截断后仍超列宽。 */
     private static String cut(String s, int max) {
         if (s == null) {
             return null;
         }
-        return s.length() <= max ? s : s.substring(0, max);
+        if (s.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= max) {
+            return s;
+        }
+        StringBuilder sb = new StringBuilder();
+        int bytes = 0;
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            int n = Character.charCount(cp);
+            int cb = new String(Character.toChars(cp)).getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (bytes + cb > max) {
+                break;
+            }
+            sb.appendCodePoint(cp);
+            bytes += cb;
+            i += n;
+        }
+        return sb.toString();
     }
 }

@@ -77,16 +77,23 @@ public class ApiTokenService {
     }
 
     public IssuedToken issue(String username, String encryptedPwd, Long validTimeSec) {
+        W3RequestContext ctx = current();
+        return issue(username, encryptedPwd, validTimeSec, ctx == null ? null : ctx.clientIp());
+    }
+
+    public IssuedToken issue(String username, String encryptedPwd, Long validTimeSec, String clientIp) {
         if (username == null || username.isBlank()) {
             throw ApiException.badRequest("demUser 必填");
         }
         String password = decryptApi(encryptedPwd);
-        String lower = username.trim().toLowerCase(Locale.ROOT);
-        UserRow user = identity.findUserByUsernameLower(lower);
-        if (user == null || !hasher.matches(password, user.passwordHash())) {
-            audit.record(username.trim(), null, "api.token.issue", "FAILURE", "USER", null,
-                Map.of("reason", "BAD_CREDENTIALS"));
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "用户名或密码错误");
+        String ip = normalizeIp(clientIp);
+        // W3 审计整改 P0-2：复用 AuthService.verifyPasswordCredentials —— 不绕过 IP 节流/账号失败计数/锁定/防枚举。
+        UserRow user = authService.verifyPasswordCredentials(username.trim(), password, ip, "api.token.issue");
+        if (user.mustChangePassword()) {
+            audit.record(user.username(), user.id(), "api.token.issue", "FAILURE", "USER", user.id(),
+                Map.of("reason", "PASSWORD_CHANGE_REQUIRED"));
+            throw new ApiException(HttpStatus.FORBIDDEN, "PASSWORD_CHANGE_REQUIRED",
+                "首次登录或口令被重置后必须先修改密码，不能签发 API token");
         }
         if (!"ACTIVE".equals(user.status())) {
             audit.record(user.username(), user.id(), "api.token.issue", "FAILURE", "USER", user.id(),
@@ -107,10 +114,37 @@ public class ApiTokenService {
         LocalDateTime expires = now.plusSeconds(ttl);
         W3RequestContext ctx = current();
         long id = tokens.insert(CryptoService.sha256Hex(token), user.id(), now, expires,
-            ctx == null ? null : ctx.clientIp(), ctx == null ? null : ctx.userAgent());
+            ip == null ? (ctx == null ? null : ctx.clientIp()) : ip,
+            ctx == null ? null : ctx.userAgent());
         audit.record(user.username(), user.id(), "api.token.issue", "SUCCESS", "API_TOKEN", id,
             Map.of("expiresAt", times.iso(expires), "ttlSec", ttl));
         return new IssuedToken(token, expires.atZone(times.zone()).toInstant().toEpochMilli());
+    }
+
+    private static String normalizeIp(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String s = raw.trim();
+        return s.isEmpty() ? null : (s.length() > 64 ? s.substring(0, 64) : s);
+    }
+
+    /** 吊销 token（本人或超级管理员）；已吊销/不存在给明确结果/404。 */
+    public Map<String, Object> revokeToken(long tokenId) {
+        Map<String, Object> row = tokens.findById(tokenId);
+        if (row == null) {
+            throw ApiException.notFound("API token 不存在: " + tokenId);
+        }
+        long uid = ((Number) row.get("userId")).longValue();
+        if (!permissions.isSuperAdmin() && permissions.currentUserId() != uid) {
+            throw ApiException.forbidden("FORBIDDEN", "不能吊销他人的 API token");
+        }
+        int n = tokens.revoke(tokenId, times.now());
+        audit.success("api.token.revoke", "API_TOKEN", tokenId, Map.of("userId", uid));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("revoked", n > 0 || row.get("revokedAt") != null);
+        out.put("id", tokenId);
+        return out;
     }
 
     public record ValidatedToken(long tokenId, PermissionService.CurrentUser user) {

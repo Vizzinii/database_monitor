@@ -31,6 +31,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * W3.2 联机巡检：模板/计划 CRUD、手工/到期执行、逐条直连 SQL（失败隔离）、结果与 HTML 报告。
@@ -98,7 +99,15 @@ public class InspectionService {
     private List<Map<String, Object>> resultViews(long runId) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> r : store.listResults(runId)) {
-            out.add(iso(r, "createdAt"));
+            Map<String, Object> v = iso(r, "createdAt");
+            Object iid = r.get("itemId");
+            if (iid instanceof Number n) {
+                Map<String, Object> item = store.findTemplateItem(n.longValue());
+                if (item != null) {
+                    v.put("sql", item.get("sql"));
+                }
+            }
+            out.add(v);
         }
         return out;
     }
@@ -125,8 +134,10 @@ public class InspectionService {
         return out;
     }
 
+    @Transactional
     public Map<String, Object> createTemplate(InspectTemplateRequest req) {
-        permissions.require(PermissionCatalog.INSPECT_MANAGE);
+        // W3 审计整改 P0-1：巡检模板是全局共享资产，写操作收紧为仅超级管理员（与 W2 告警模板一致）。
+        permissions.requireSuperAdmin(PermissionCatalog.INSPECT_MANAGE);
         ValidatedTemplate v = validateTemplate(req, null);
         long id = store.nextId();
         LocalDateTime now = now(times);
@@ -139,8 +150,9 @@ public class InspectionService {
         return getTemplate(id);
     }
 
+    @Transactional
     public Map<String, Object> updateTemplate(long id, InspectTemplateRequest req) {
-        permissions.require(PermissionCatalog.INSPECT_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.INSPECT_MANAGE);
         Map<String, Object> existing = store.findTemplate(id);
         if (existing == null) {
             throw ApiException.notFound("巡检模板不存在: " + id);
@@ -158,7 +170,7 @@ public class InspectionService {
     }
 
     public Map<String, Object> copyTemplate(long id) {
-        permissions.require(PermissionCatalog.INSPECT_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.INSPECT_MANAGE);
         Map<String, Object> src = store.findTemplate(id);
         if (src == null) {
             throw ApiException.notFound("巡检模板不存在: " + id);
@@ -182,7 +194,7 @@ public class InspectionService {
     }
 
     public Map<String, Object> deleteTemplate(long id) {
-        permissions.require(PermissionCatalog.INSPECT_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.INSPECT_MANAGE);
         Map<String, Object> existing = store.findTemplate(id);
         if (existing == null) {
             throw ApiException.notFound("巡检模板不存在: " + id);
@@ -346,6 +358,8 @@ public class InspectionService {
         if (existing == null) {
             throw ApiException.notFound("巡检计划不存在: " + id);
         }
+        // W3 审计整改 P0-1：更新前必须校验原计划目标的对象范围（防止只对"新 targetId"校验而篡改他人计划）。
+        permissions.require(PermissionCatalog.INSPECT_MANAGE, "DB", ((Number) existing.get("targetId")).longValue());
         ValidatedPlan v = validatePlan(req, id);
         LocalDateTime now = now(times);
         store.updatePlan(id, v.name, v.templateId, "DB", v.targetId, v.cron, v.enabled, v.nextRunAt, now);
@@ -359,6 +373,7 @@ public class InspectionService {
         if (p == null) {
             throw ApiException.notFound("巡检计划不存在: " + id);
         }
+        permissions.require(PermissionCatalog.INSPECT_MANAGE, "DB", ((Number) p.get("targetId")).longValue());
         if (p.get("runningRunId") != null) {
             throw ApiException.conflict("PLAN_RUNNING", "巡检计划正在执行，暂不能删除");
         }
@@ -434,11 +449,8 @@ public class InspectionService {
         Set<Long> visible = permissions.visibleDbIds();
         List<Map<String, Object>> items = new ArrayList<>();
         int lim = limit == null ? 50 : Math.max(1, Math.min(limit, 200));
-        for (Map<String, Object> r : store.listRuns(planId, status, lim)) {
-            Object tid = r.get("targetId");
-            if (visible == null || (tid != null && visible.contains(((Number) tid).longValue()))) {
-                items.add(runView(r));
-            }
+        for (Map<String, Object> r : store.listRuns(planId, status, lim, visible)) {
+            items.add(runView(r));
         }
         return envelope(items);
     }

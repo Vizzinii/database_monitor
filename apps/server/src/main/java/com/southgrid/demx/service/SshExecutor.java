@@ -149,8 +149,10 @@ public class SshExecutor {
                     }
                 }
                 try (ChannelExec channel = session.createExecChannel(command)) {
-                    ByteArrayOutputStream out = new ByteArrayOutputStream();
-                    ByteArrayOutputStream err = new ByteArrayOutputStream();
+                    // W3 审计整改 P0-4：有界输出流（MAX_RAW_BYTES），超过上限的数据丢弃但不影响连接，
+                    // 防止远程无限输出把 JVM 堆打爆（此前 ByteArrayOutputStream 无界）。
+                    LimitedOutputStream out = new LimitedOutputStream(MAX_RAW_BYTES);
+                    LimitedOutputStream err = new LimitedOutputStream(MAX_RAW_BYTES);
                     channel.setOut(out);
                     channel.setErr(err);
                     channel.open().verify(timeout, TimeUnit.MILLISECONDS);
@@ -198,8 +200,76 @@ public class SshExecutor {
         }
     }
 
-    private static String truncate(ByteArrayOutputStream out) {
-        String s = out.toString(StandardCharsets.UTF_8);
-        return s.length() <= MAX_OUTPUT_CHARS ? s : s.substring(0, MAX_OUTPUT_CHARS) + "…[truncated]";
+    private static String truncate(LimitedOutputStream out) {
+        String s = out.asString();
+        // W3 整改：RESULT_TEXT 列是 VARCHAR(4000) 字节；按字节安全截断并在字节预算内保留截断标记。
+        return cutUtf8WithMarker(s, MAX_OUTPUT_CHARS);
+    }
+
+    /** 按 UTF-8 字节预算截断并保留 "…[truncated]" 标记（预算内完整保留标记）。 */
+    static String cutUtf8WithMarker(String s, int maxBytes) {
+        if (s == null) {
+            return null;
+        }
+        java.nio.charset.Charset utf8 = java.nio.charset.StandardCharsets.UTF_8;
+        if (s.getBytes(utf8).length <= maxBytes) {
+            return s;
+        }
+        String marker = "…[truncated]";
+        int markerBytes = marker.getBytes(utf8).length;
+        int budget = Math.max(0, maxBytes - markerBytes);
+        StringBuilder sb = new StringBuilder();
+        int bytes = 0;
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            int n = Character.charCount(cp);
+            int cb = new String(Character.toChars(cp)).getBytes(utf8).length;
+            if (bytes + cb > budget) {
+                break;
+            }
+            sb.appendCodePoint(cp);
+            bytes += cb;
+            i += n;
+        }
+        return sb.toString() + marker;
+    }
+
+    /** W3 审计整改 P0-4：有界输出流，只保留前 limit 字节，其余丢弃（避免 OOM）。 */
+    private static final class LimitedOutputStream extends java.io.OutputStream {
+        private final ByteArrayOutputStream buf = new ByteArrayOutputStream();
+        private final int limit;
+        private boolean truncated;
+
+        LimitedOutputStream(int limit) {
+            this.limit = limit;
+        }
+
+        @Override
+        public void write(int b) {
+            if (buf.size() < limit) {
+                buf.write(b);
+            } else {
+                truncated = true;
+            }
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) {
+            int room = limit - buf.size();
+            if (room <= 0) {
+                truncated = true;
+                return;
+            }
+            int n = Math.min(room, len);
+            buf.write(b, off, n);
+            if (n < len) {
+                truncated = true;
+            }
+        }
+
+        String asString() {
+            String s = buf.toString(StandardCharsets.UTF_8);
+            return truncated ? s + "…[truncated]" : s;
+        }
     }
 }

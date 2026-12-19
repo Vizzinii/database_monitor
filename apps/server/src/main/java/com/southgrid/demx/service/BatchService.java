@@ -25,6 +25,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -204,7 +205,7 @@ public class BatchService {
     }
 
     public Map<String, Object> createTask(BatchTaskRequest req) {
-        permissions.require(PermissionCatalog.BATCH_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.BATCH_MANAGE);
         ValidTask v = validateTask(req, null);
         long id = ops.nextId();
         ops.insertTask(id, v.name, v.type, v.content, v.selector, v.parallelism, v.timeoutMs, v.enabled,
@@ -214,7 +215,7 @@ public class BatchService {
     }
 
     public Map<String, Object> updateTask(long id, BatchTaskRequest req) {
-        permissions.require(PermissionCatalog.BATCH_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.BATCH_MANAGE);
         requireTask(id);
         ValidTask v = validateTask(req, id);
         ops.updateTask(id, v.name, v.type, v.content, v.selector, v.parallelism, v.timeoutMs, v.enabled,
@@ -224,7 +225,7 @@ public class BatchService {
     }
 
     public Map<String, Object> deleteTask(long id) {
-        permissions.require(PermissionCatalog.BATCH_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.BATCH_MANAGE);
         Map<String, Object> t = requireTask(id);
         for (Map<String, Object> r : ops.listBatchRuns(id, 5)) {
             if ("PENDING".equals(r.get("status")) || "RUNNING".equals(r.get("status"))) {
@@ -236,12 +237,50 @@ public class BatchService {
         return Map.of("deleted", true, "id", id);
     }
 
+    /**
+     * W3 审计整改 P0-1：批量运行是否全部目标都在当前用户可见对象范围。
+     * 仅授权主机 A 的用户不能看到运行在主机 B 上的运行（1 个运行可能覆盖多目标 → 必须全部可见）。
+     * superAdmin/后台任务 visible 返回 null → 可见。
+     */
+    private boolean canViewRun(Map<String, Object> run) {
+        String type = String.valueOf(run.get("taskType"));
+        Set<Long> visible = "SQL".equals(type) ? permissions.visibleDbIds() : permissions.visibleHostIds();
+        if (visible == null) {
+            return true;
+        }
+        List<Map<String, Object>> items = ops.listBatchItems(((Number) run.get("id")).longValue());
+        if (items.isEmpty()) {
+            return false;
+        }
+        for (Map<String, Object> it : items) {
+            long rid = ((Number) it.get("resourceId")).longValue();
+            if (!visible.contains(rid)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void denyRun(String permission, long runId) {
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("permission", permission);
+        d.put("resourceType", "BATCH_RUN");
+        d.put("resourceId", runId);
+        d.put("reason", "OUT_OF_SCOPE");
+        audit.denied(permission, "BATCH_RUN", runId, d);
+        throw ApiException.forbidden("FORBIDDEN", "权限不足：批量运行的对象不在授权范围");
+    }
+
     // ------------------------------------------------------------------ runs
 
     public Map<String, Object> listRuns(Long taskId, Integer limit) {
         permissions.require(PermissionCatalog.BATCH_VIEW);
         List<Map<String, Object>> items = new ArrayList<>();
         for (Map<String, Object> r : ops.listBatchRuns(taskId, limit)) {
+            // W3 审计整改 P0-1：批量运行列表必须逐项按对象范围过滤（不能只验 batch.view 权限点）。
+            if (!canViewRun(r)) {
+                continue;
+            }
             Map<String, Object> v = view(r, "startedAt", "finishedAt", "createdAt");
             v.remove("taskContent");
             items.add(v);
@@ -257,6 +296,9 @@ public class BatchService {
         Map<String, Object> r = ops.findBatchRun(runId);
         if (r == null) {
             throw ApiException.notFound("批量运行不存在: " + runId);
+        }
+        if (!canViewRun(r)) {
+            denyRun("batch.view", runId);
         }
         Map<String, Object> out = view(r, "startedAt", "finishedAt", "createdAt");
         List<Map<String, Object>> items = new ArrayList<>();
@@ -280,36 +322,47 @@ public class BatchService {
         for (Long tid : targets) {
             permissions.require(PermissionCatalog.BATCH_MANAGE, "SQL".equals(type) ? "DB" : "HOST", tid);
         }
-        long runId = ops.nextId();
-        LocalDateTime now = now();
-        long realRunId = ops.insertBatchRun(runId, taskId, String.valueOf(task.get("name")), type,
-            String.valueOf(task.get("content")), "RUNNING", now, actor(), targets.size(), now);
-        for (Long tid : targets) {
-            ops.insertBatchItem(ops.nextId(), realRunId, "SQL".equals(type) ? "DB" : "HOST", tid,
-                resourceName(type, tid));
-        }
-        Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("taskId", taskId);
-        detail.put("taskType", type);
-        detail.put("targets", targets.size());
-        audit.success("batch.run.create", "BATCH_RUN", realRunId, detail);
+        // W3 审计整改 P1：先占全局并发槽位再写运行/明细，避免 429 时留下永远 PENDING 的孤儿项。
         if (!runSlots.tryAcquire()) {
-            ops.finishBatchRun(realRunId, "FAILED", now(), "全局并发批量运行已达上限（" + MAX_GLOBAL_RUNS + "），未执行");
             throw new ApiException(org.springframework.http.HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_RUNS",
                 "同时运行的批量任务已达上限，请稍后再试");
         }
-        final long useRunId = realRunId;
+        final PermissionService.CurrentUser actorUser = permissions.current();
+        long useRunId;
+        try {
+            LocalDateTime now = now();
+            useRunId = ops.insertBatchRun(ops.nextId(), taskId, String.valueOf(task.get("name")), type,
+                String.valueOf(task.get("content")), "RUNNING", now, actor(), targets.size(), now);
+            for (Long tid : targets) {
+                ops.insertBatchItem(ops.nextId(), useRunId, "SQL".equals(type) ? "DB" : "HOST", tid,
+                    resourceName(type, tid));
+            }
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("taskId", taskId);
+            detail.put("taskType", type);
+            detail.put("targets", targets.size());
+            audit.success("batch.run.create", "BATCH_RUN", useRunId, detail);
+        } catch (RuntimeException e) {
+            runSlots.release();
+            throw e;
+        }
+        final long finalRunId = useRunId;
         coordinator.submit(() -> {
+            // W3 审计整改 P1：后台执行线程恢复发起人的 AuthContext，保证子项/命令审计记录到真实操作人。
             try {
-                executeRun(useRunId, task, targets);
+                if (actorUser != null) {
+                    AuthContext.set(new AuthContext.Session(actorUser, -1L, null));
+                }
+                executeRun(finalRunId, task, targets);
             } catch (RuntimeException e) {
-                log.error("batch run {} failed: {}", useRunId, e.getMessage(), e);
-                ops.finishBatchRun(useRunId, "FAILED", now(), "批量运行异常：" + e.getMessage());
+                log.error("batch run {} failed: {}", finalRunId, e.getMessage(), e);
+                ops.finishBatchRunIfActive(finalRunId, "FAILED", now(), "批量运行异常：" + e.getMessage());
             } finally {
+                AuthContext.clear();
                 runSlots.release();
             }
         });
-        return getRun(useRunId);
+        return getRun(finalRunId);
     }
 
     private String resourceName(String type, long id) {
@@ -344,12 +397,14 @@ public class BatchService {
                 throw ApiException.badRequest("未指定 targetIds 且任务没有 targetSelector");
             }
             if ("ALL".equalsIgnoreCase(selector)) {
+                // W3 审计整改 P1：SQL 的 ALL 选择器对所有角色一律拒绝（避免超管/非超管行为不一致）；
+                // HOST 的 ALL：超级管理员取全部主机，受限用户取其可见主机。
+                if ("SQL".equals(type)) {
+                    throw ApiException.badRequest("SQL 批量不支持 ALL 选择器，请显式给出 targetIds");
+                }
                 if (visible == null) {
                     for (var h : agents.listHosts()) {
                         out.add(h.id());
-                    }
-                    if ("SQL".equals(type)) {
-                        throw ApiException.badRequest("ALL 作为数据库目标选择器需要显式 targetIds（避免误覆盖全部实例）");
                     }
                 } else {
                     out.addAll(visible);
@@ -384,12 +439,23 @@ public class BatchService {
         ExecutorService pool = Executors.newFixedThreadPool(Math.min(parallelism, Math.max(1, items.size())));
         try {
             List<Future<Map<String, Object>>> futures = new ArrayList<>();
+            List<Long> futureItemIds = new ArrayList<>();
             for (Map<String, Object> item : items) {
                 futures.add(pool.submit(() -> executeItem(runId, task, item, type, content, timeoutMs)));
+                futureItemIds.add(((Number) item.get("id")).longValue());
             }
-            for (Future<Map<String, Object>> f : futures) {
+            for (int i = 0; i < futures.size(); i++) {
                 try {
-                    f.get(timeoutMs + 30000L, TimeUnit.MILLISECONDS);
+                    futures.get(i).get(timeoutMs + 30000L, TimeUnit.MILLISECONDS);
+                } catch (TimeoutException te) {
+                    // W3 审计整改 P1：等待超时的子项不能永远停在 RUNNING/PENDING —— 服务端明确标 TIMEOUT。
+                    futures.get(i).cancel(true);
+                    long stuckId = futureItemIds.get(i);
+                    Map<String, Object> it = ops.findBatchItem(stuckId);
+                    if (it != null && ("RUNNING".equals(it.get("status")) || "PENDING".equals(it.get("status")))) {
+                        ops.finishBatchItem(stuckId, "TIMEOUT", null, null, "服务端等待结果超时", null, now(), null);
+                    }
+                    log.warn("batch item wait timeout runId={} itemId={}", runId, stuckId);
                 } catch (Exception e) {
                     log.warn("batch item wait failed runId={}: {}", runId, e.getMessage());
                 }
@@ -407,7 +473,7 @@ public class BatchService {
         int ok = ((Number) after.get("okCount")).intValue();
         int fail = ((Number) after.get("failCount")).intValue();
         String status = cancel ? "CANCELLED" : (fail == 0 && ok == total ? "SUCCESS" : "FAILED");
-        ops.finishBatchRun(runId, status, now(), null);
+        ops.finishBatchRunIfActive(runId, status, now(), null);
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("status", status);
         detail.put("totalItems", total);
@@ -551,7 +617,7 @@ public class BatchService {
         if (stderr != null && !stderr.isBlank()) {
             s = s + (s.isEmpty() ? "" : "\n") + "[stderr]\n" + stderr;
         }
-        return s.length() > 4000 ? s.substring(0, 4000) : s;
+        return SshExecutor.cutUtf8WithMarker(s, 4000);
     }
 
     private boolean cancelRequested(long runId) {
@@ -568,6 +634,9 @@ public class BatchService {
         Map<String, Object> r = ops.findBatchRun(runId);
         if (r == null) {
             throw ApiException.notFound("批量运行不存在: " + runId);
+        }
+        if (!canViewRun(r)) {
+            denyRun("batch.manage", runId);
         }
         String status = String.valueOf(r.get("status"));
         if (Set.of("SUCCESS", "FAILED", "CANCELLED").contains(status)) {
@@ -590,7 +659,7 @@ public class BatchService {
         // if no running items remain, finalize now (otherwise coordinator will do so)
         boolean anyRunning = ops.listBatchItems(runId).stream().anyMatch(i -> "RUNNING".equals(i.get("status")));
         if (!anyRunning) {
-            ops.finishBatchRun(runId, "CANCELLED", now(), "用户取消");
+            ops.finishBatchRunIfActive(runId, "CANCELLED", now(), "用户取消");
         }
         return getRun(runId);
     }

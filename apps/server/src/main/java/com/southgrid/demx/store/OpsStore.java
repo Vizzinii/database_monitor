@@ -92,6 +92,12 @@ public class OpsStore {
         jdbc.update("UPDATE CUSTOM_MONITOR SET LAST_RUN_AT=? WHERE ID=?", Rows.ts(now), id);
     }
 
+    /** W3 整改 P2：删除 HOST/DB 资源时清理其自定义监控定义（避免孤立监控继续被下发/报错）。 */
+    public int deleteMonitorsByTarget(String targetType, long targetId) {
+        return jdbc.update("DELETE FROM CUSTOM_MONITOR WHERE TARGET_TYPE = ? AND TARGET_ID = ?",
+            targetType == null ? null : targetType.toUpperCase(), targetId);
+    }
+
     public void deleteMonitor(long id) {
         jdbc.update("DELETE FROM CUSTOM_MONITOR WHERE ID = ?", id);
     }
@@ -133,17 +139,39 @@ public class OpsStore {
         long id = nextId();
         jdbc.update("INSERT INTO CUSTOM_MONITOR_RUN (ID, MONITOR_ID, EXECUTION_ID, MONITOR_VERSION, STARTED_AT, FINISHED_AT, "
                 + "STATUS, VALUE, RESULT_TEXT, ERROR_TEXT, ELAPSED_MS, RECEIVED_AT) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            id, monitorId, executionId, version, Rows.ts(startedAt), Rows.ts(finishedAt), status, value, resultText,
-            errorText, elapsedMs, Rows.ts(receivedAt));
+            id, monitorId, executionId, version, Rows.ts(startedAt), Rows.ts(finishedAt), status, value, cutUtf8(resultText, 4000),
+            cutUtf8(errorText, 2000), elapsedMs, Rows.ts(receivedAt));
         return id;
     }
 
     public List<Map<String, Object>> listCustomRuns(Long monitorId, Integer limit) {
+        return listCustomRuns(monitorId, null, limit);
+    }
+
+    /**
+     * W3 审计整改 P1：对象范围下推到 SQL（避免先 limit 再内存过滤导致受限用户漏掉可见记录）。
+     * visibleMonitorIds == null 表示不限；空集合返回空列表。
+     */
+    public List<Map<String, Object>> listCustomRuns(Long monitorId, java.util.Collection<Long> visibleMonitorIds,
+                                                    Integer limit) {
         int lim = limit == null ? 50 : Math.max(1, Math.min(limit, 500));
-        String where = monitorId == null ? "" : "WHERE c.MONITOR_ID = ? ";
+        StringBuilder where = new StringBuilder("WHERE 1=1 ");
         List<Object> args = new ArrayList<>();
         if (monitorId != null) {
+            where.append("AND c.MONITOR_ID = ? ");
             args.add(monitorId);
+        }
+        if (visibleMonitorIds != null) {
+            if (visibleMonitorIds.isEmpty()) {
+                return List.of();
+            }
+            where.append("AND c.MONITOR_ID IN (");
+            int n = 0;
+            for (Long mid : visibleMonitorIds) {
+                where.append(n++ == 0 ? "?" : ",?");
+                args.add(mid);
+            }
+            where.append(") ");
         }
         args.add(lim);
         String sql = "SELECT * FROM (SELECT ROWNUM RN, T.* FROM (" + CUSTOM_RUN_SELECT + where
@@ -308,7 +336,7 @@ public class OpsStore {
                                Long elapsedMs, LocalDateTime now, String commandId) {
         return jdbc.update("UPDATE BATCH_RUN_ITEM SET STATUS=?, FINISHED_AT=?, EXIT_CODE=?, RESULT_TEXT=?, ERROR_TEXT=?, "
                 + "ELAPSED_MS=?, COMMAND_ID=COALESCE(?, COMMAND_ID) WHERE ID=?",
-            status, Rows.ts(now), exitCode, cut(resultText, 4000), cut(errorText, 2000), elapsedMs, commandId, itemId);
+            status, Rows.ts(now), exitCode, cutUtf8(resultText, 4000), cutUtf8(errorText, 2000), elapsedMs, commandId, itemId);
     }
 
     public void setBatchItemCommand(long itemId, String commandId) {
@@ -344,6 +372,18 @@ public class OpsStore {
         jdbc.update("UPDATE BATCH_RUN SET STATUS=?, FINISHED_AT=?, ERROR_TEXT=? WHERE ID=?",
             status, Rows.ts(now), cut(errorText, 1000), runId);
         refreshBatchRunCounts(runId);
+    }
+
+    /**
+     * W3 审计整改 P1：条件终态更新，避免 cancelRun 与 executeRun 竞态互相覆盖（只有 PENDING/RUNNING 可终态化）。
+     * 返回受影响行数（0 表示已被另一线程终态化）。
+     */
+    public int finishBatchRunIfActive(long runId, String status, LocalDateTime now, String errorText) {
+        int n = jdbc.update("UPDATE BATCH_RUN SET STATUS=?, FINISHED_AT=?, ERROR_TEXT=? "
+                + "WHERE ID=? AND STATUS IN ('PENDING','RUNNING')",
+            status, Rows.ts(now), cut(errorText, 1000), runId);
+        refreshBatchRunCounts(runId);
+        return n;
     }
 
     public int recoverInterruptedBatchRuns(LocalDateTime now) {
@@ -478,9 +518,9 @@ public class OpsStore {
         }
     }
 
-    public void updateDisplayName(long userId, String displayName) {
+    public void updateDisplayName(long userId, String displayName, LocalDateTime now) {
         jdbc.update("UPDATE USER_ACCOUNT SET DISPLAY_NAME=?, UPDATED_AT=? WHERE ID=?",
-            displayName, Rows.ts(LocalDateTime.now()), userId);
+            displayName, Rows.ts(now), userId);
     }
 
     private static String cut(String s, int max) {
@@ -488,5 +528,32 @@ public class OpsStore {
             return null;
         }
         return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    /**
+     * W3 整改：DM8 VARCHAR 按 UTF-8 字节计长；中文/省略号占 3 字节，按字符截断仍会超出列宽
+     * （曾出现 RESULT_TEXT 长度超出定义导致写库失败、批量项永远 RUNNING）。按字节安全截断。
+     */
+    static String cutUtf8(String s, int maxBytes) {
+        if (s == null) {
+            return null;
+        }
+        if (s.getBytes(java.nio.charset.StandardCharsets.UTF_8).length <= maxBytes) {
+            return s;
+        }
+        StringBuilder sb = new StringBuilder();
+        int bytes = 0;
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            int n = Character.charCount(cp);
+            int cb = new String(Character.toChars(cp)).getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (bytes + cb > maxBytes) {
+                break;
+            }
+            sb.appendCodePoint(cp);
+            bytes += cb;
+            i += n;
+        }
+        return sb.toString();
     }
 }

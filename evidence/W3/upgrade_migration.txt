@@ -1,0 +1,3 @@
+2026-12-19T23:03:28.792+08:00  INFO 917145 --- [southgrid-dem-server] [main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V015__w3_operations.sql (34 statements)
+2026-12-19T23:03:28.833+08:00  INFO 917145 --- [southgrid-dem-server] [main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V016__w3_config_permissions.sql (18 statements)
+2026-12-19T23:03:28.833+08:00  INFO 917145 --- [southgrid-dem-server] [main] c.s.demx.bootstrap.SchemaMigrator        : Schema migration check complete: 14 migrations already applied, 2 newly applied

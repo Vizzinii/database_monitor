@@ -111,7 +111,8 @@ public class DemV2Controller {
             IMPLEMENTED.put("alert:" + a, "GA");
         }
         IMPLEMENTED.put("audit:getAuditRecords", "GA");
-        IMPLEMENTED.put("audit:getAuditRecord", "GA");
+        // W3 审计整改 P0-5：getAuditRecord（按 ID 精确查询）未实现 → 不标 GA、不进入 IMPLEMENTED，统一走 501。
+
         IMPLEMENTED.put("user:getUsers", "GA");
         IMPLEMENTED.put("user:getUser", "GA");
         IMPLEMENTED.put("role:getRoles", "GA");
@@ -126,6 +127,10 @@ public class DemV2Controller {
     }
 
     private static final Set<String> NO_AUTH_ACTIONS = Set.of("getToken", "encrypt");
+
+    /** W3 整改：官方文档出现过的 domain 白名单；未知 domain 返回 400 INVALID_DOMAIN（不是 501）。 */
+    private static final Set<String> DOMAINS = Set.of("sysconfig", "sysstat", "resource", "alert", "audit", "user",
+        "role", "resource_pkg", "ud_sql", "ud_script", "development", "deploy", "base");
 
     /** 官方文档出现过的 action 名（不在 IMPLEMENTED 的返回 501；完全未知 action 返回 400）。 */
     private static final Set<String> KNOWN_ACTIONS = Set.of(
@@ -162,6 +167,10 @@ public class DemV2Controller {
         if (body != null && body.isObject()) {
             body.fields().forEachRemaining(e -> {
                 JsonNode v = e.getValue();
+                if (v.isNull()) {
+                    // W3 审计整改 P0-5：JSON null 不能 asText() 成字符串 "null"（会破坏可选筛选/整型解析）。
+                    return;
+                }
                 if (!v.isContainerNode()) {
                     params.put(e.getKey(), v.asText());
                 } else if (!params.containsKey(e.getKey())) {
@@ -169,7 +178,11 @@ public class DemV2Controller {
                 }
             });
         }
-        String key = domain.toLowerCase(Locale.ROOT) + ":" + action;
+        String domLower = domain.toLowerCase(Locale.ROOT);
+            if (!DOMAINS.contains(domLower)) {
+                return envelope(HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "未知 domain: " + domain, null, "-", start);
+            }
+            String key = domLower + ":" + action;
         String stage = IMPLEMENTED.get(key);
         boolean authSet = false;
         String previousRequestId = null;
@@ -182,7 +195,7 @@ public class DemV2Controller {
             }
             if (stage == null) {
                 return envelope(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED",
-                    "action " + action + " 未在本平台 W3 兼容层实现（不支持，不返回伪成功）", null, "Deprecated", start);
+                    "action " + action + " 未在本平台 W3 兼容层实现（不支持，不返回伪成功）", null, "-", start);
             }
             if (NO_AUTH_ACTIONS.contains(action)) {
                 if (!"sysconfig".equalsIgnoreCase(domain)) {
@@ -326,7 +339,7 @@ public class DemV2Controller {
     }
 
     private Object sysstat(String action) {
-        permissions.require(PermissionCatalog.SYSTEM_CONFIG);
+        permissions.requireSuperAdmin(PermissionCatalog.SYSTEM_CONFIG);
         Runtime rt = Runtime.getRuntime();
         long pid = ProcessHandle.current().pid();
         Map<String, Object> m = new LinkedHashMap<>();
@@ -334,7 +347,15 @@ public class DemV2Controller {
         m.put("startTime", System.currentTimeMillis() - java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime());
         m.put("startUser", System.getProperty("user.name"));
         java.lang.management.OperatingSystemMXBean osb = java.lang.management.ManagementFactory.getOperatingSystemMXBean();
-        m.put("cpuPercent", osb instanceof com.sun.management.OperatingSystemMXBean c ? Math.max(0, c.getProcessCpuLoad() * 100) : null);
+        // W3 审计整改 P1：getProcessCpuLoad() 不可用时返回负数 → 输出 null（未知），不伪造成 0。
+        Double cpuPct = null;
+        if (osb instanceof com.sun.management.OperatingSystemMXBean c) {
+            double load = c.getProcessCpuLoad();
+            if (load >= 0) {
+                cpuPct = load * 100;
+            }
+        }
+        m.put("cpuPercent", cpuPct);
         m.put("memPercent", osb instanceof com.sun.management.OperatingSystemMXBean c2
             ? (rt.totalMemory() - rt.freeMemory()) * 100.0 / Math.max(1, c2.getTotalMemorySize()) : null);
         m.put("rss", osb instanceof com.sun.management.OperatingSystemMXBean c3 ? c3.getCommittedVirtualMemorySize() : null);
@@ -421,7 +442,6 @@ public class DemV2Controller {
                 yield data;
             }
             case "getMetricGroups" -> {
-                permissions.require(PermissionCatalog.DB_VIEW);
                 String type = String.valueOf(p.getOrDefault("type", "")).trim().toUpperCase(Locale.ROOT);
                 String target = switch (type) {
                     case "MF", "HOST" -> "HOST";
@@ -429,6 +449,8 @@ public class DemV2Controller {
                     case "CLUSTER" -> throw ApiException.badRequest("CLUSTER 指标在 W3 无数据（不提供伪数据）");
                     default -> throw ApiException.badRequest("type 必填且为 MF/DB");
                 };
+                // W3 审计整改 P1：MF 需要 host.view、DB 需要 db.view（此前一律 DB_VIEW，纯主机用户被误拒）。
+                permissions.require("HOST".equals(target) ? PermissionCatalog.HOST_VIEW : PermissionCatalog.DB_VIEW);
                 Map<String, List<Map<String, Object>>> groups = new LinkedHashMap<>();
                 for (Map<String, Object> m : MetricCatalog.describeAll()) {
                     if (!target.equals(String.valueOf(m.get("targetType")))) {
@@ -493,6 +515,7 @@ public class DemV2Controller {
                 for (String k : keys) {
                     MetricQueryResponse q = metricQuery.query(rt, id, k, from, to, "auto");
                     List<Map<String, Object>> values = new ArrayList<>();
+                    String lastPointTime = null;
                     for (MetricPoint pt : q.points()) {
                         Double v = pt.last() != null ? pt.last() : pt.avg();
                         if (v == null) {
@@ -502,10 +525,12 @@ public class DemV2Controller {
                         vv.put("value", v);
                         vv.put("labels", Map.of("timestamp", pt.t()));
                         values.add(vv);
+                        lastPointTime = pt.t();
                     }
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("key", k);
-                    item.put("timestamp", values.isEmpty() ? null : values.get(values.size() - 1).get("labels"));
+                    // W3 审计整改 P0-5：timestamp 必须是时间字符串（此前误把 labels Map 赋给 timestamp）。
+                    item.put("timestamp", lastPointTime);
                     item.put("values", values);
                     out.add(item);
                 }
@@ -738,7 +763,7 @@ public class DemV2Controller {
             for (Map<String, Object> a : items) {
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("id", a.get("id"));
-                m.put("timestamp", null);
+                m.put("timestamp", epochMs(a.get("eventTime")));
                 m.put("module", a.get("resourceType"));
                 m.put("operation", a.get("action"));
                 m.put("interfaceName", null);
@@ -857,7 +882,9 @@ public class DemV2Controller {
 
     private Object ud(String action, Map<String, Object> p, String type) {
         permissions.require(PermissionCatalog.CUSTOM_VIEW);
-        if (("ud_sql".equals(type) && action.equals("getUdSql")) || ("ud_script".equals(type) && action.equals("getUdScript"))) {
+        // W3 审计整改 P0-5：type 是 "SQL"/"SCRIPT"（monitorType），此前与 "ud_sql"/"ud_script" 比较恒 false →
+        // getUdSql/getUdScript 误走分页列表并忽略 id。此处按 monitorType 判断。
+        if (("SQL".equals(type) && action.equals("getUdSql")) || ("SCRIPT".equals(type) && action.equals("getUdScript"))) {
             long id = requiredLong(p, "id");
             Map<String, Object> m = customMonitors.get(id);
             if (!type.equals(String.valueOf(m.get("monitorType")))) {
@@ -889,6 +916,18 @@ public class DemV2Controller {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** ISO-8601 带偏移时间 → epoch 毫秒（官方 AuditRecord.timestamp 为 Long）。 */
+    private static Long epochMs(Object iso) {
+        if (iso == null) {
+            return null;
+        }
+        try {
+            return java.time.OffsetDateTime.parse(String.valueOf(iso)).toInstant().toEpochMilli();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
 
     private static String lower(Object o) {
         if (o == null) {

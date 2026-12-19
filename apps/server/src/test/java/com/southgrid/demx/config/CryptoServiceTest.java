@@ -73,4 +73,21 @@ class CryptoServiceTest {
         String dbCred = c.encryptMaster("service-key-value-123");
         assertThrows(IllegalStateException.class, () -> c.decryptSystemConfig(dbCred));
     }
+
+    @Test
+    void w3PurposeDomainIsolation() {
+        CryptoService c = service();
+        String ssh = c.encryptPurpose(CryptoService.PURPOSE_SSH_CREDENTIAL, "s3cret-ssh");
+        String api = c.encryptPurpose(CryptoService.PURPOSE_DEM_API_SECRET, "s3cret-api");
+        // 同明文不同用途 → 密文前缀一致但密文不同（AAD 绑定用途）
+        assertNotEquals(ssh, api);
+        assertEquals("s3cret-ssh", c.decryptPurpose(CryptoService.PURPOSE_SSH_CREDENTIAL, ssh));
+        assertEquals("s3cret-api", c.decryptPurpose(CryptoService.PURPOSE_DEM_API_SECRET, api));
+        // 跨用途解密必须失败（AAD 隔离）
+        assertThrows(IllegalStateException.class,
+            () -> c.decryptPurpose(CryptoService.PURPOSE_DEM_API_SECRET, ssh));
+        assertThrows(IllegalStateException.class,
+            () -> c.decryptPurpose(CryptoService.PURPOSE_SSH_CREDENTIAL, api));
+        assertThrows(IllegalArgumentException.class, () -> c.encryptPurpose("unknown-purpose", "x"));
+    }
 }

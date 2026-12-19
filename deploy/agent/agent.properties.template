@@ -14,3 +14,5 @@ probe.poll.interval.ms=1000
 host.sample.window.ms=1000
 # 本地持久化状态（agentId 等，重启复用，不重复注册）
 state.file=data/state.properties
+# W3：Agent 本地脚本执行开关（默认 false；平台 agent_script_enabled=1 时还需本项为 true 才执行 script.run/SCRIPT 自定义监控）
+agent.exec.allowScripts=false

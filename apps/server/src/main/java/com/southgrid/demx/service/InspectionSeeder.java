@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import com.southgrid.demx.common.TimeService;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,9 +20,11 @@ import org.springframework.stereotype.Component;
 public class InspectionSeeder implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(InspectionSeeder.class);
     private final InspectStore store;
+    private final TimeService times;
 
-    public InspectionSeeder(InspectStore store) {
+    public InspectionSeeder(InspectStore store, TimeService times) {
         this.store = store;
+        this.times = times;
     }
 
     @Override
@@ -31,7 +34,7 @@ public class InspectionSeeder implements ApplicationRunner {
             if (hasBuiltin) {
                 return;
             }
-            LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+            LocalDateTime now = times.now().truncatedTo(ChronoUnit.SECONDS);
             long tid = store.nextId();
             store.insertTemplate(tid, "内置-DM8基础巡检", "自研内置模板：实例状态、表空间、会话数、归档模式（DM8 实机已验证视图）",
                 true, true, "system", now);
@@ -41,7 +44,8 @@ public class InspectionSeeder implements ApplicationRunner {
                 "SELECT COUNT(*) AS TS_COUNT FROM V$TABLESPACE", 10000, now);
             insert(tid, 3, "当前会话数", "NONE", null,
                 "SELECT COUNT(*) AS SESSION_COUNT FROM V$SESSIONS", 10000, now);
-            insert(tid, 4, "归档模式", "CONTAINS", "N",
+            // W3 审计整改 P1：归档模式只是信息项（Y/N 都可能正常）；此前期望 CONTAINS "N" 会把已开启归档判失败。
+            insert(tid, 4, "归档模式（信息项）", "NONE", null,
                 "SELECT ARCH_MODE FROM V$DATABASE", 10000, now);
             log.info("Seeded builtin inspection template id={}", tid);
         } catch (RuntimeException e) {

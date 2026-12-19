@@ -251,6 +251,18 @@ public class AlertPlatformService {
         boolean enabled;
     }
 
+    /** W3 整改：导入 dry-run 复用的模板规则校验（不写库）。 */
+    public void validateTemplateForImport(TemplateRequest req) {
+        if (req == null) {
+            throw ApiException.badRequest("请求体不能为空");
+        }
+        String name = trim(req.name());
+        if (name == null || name.length() > 200) {
+            throw ApiException.badRequest("模板名称必填且不超过 200 字符");
+        }
+        validateRules(req.rules(), true);
+    }
+
     private List<RuleValue> validateRules(List<TemplateRuleRequest> reqs, boolean requireNonEmpty) {
         if (reqs == null || reqs.isEmpty()) {
             if (requireNonEmpty) {

@@ -7,7 +7,7 @@ info:
     统一响应 data/successful/timestamp/duration/status/message；响应头 X-Api-Stage。
     已实现动作见 docs/api/dem-v2-matrix.md；未实现/实验动作返回 501 NOT_IMPLEMENTED。
 servers:
-  - url: http://127.0.0.1:18086
+  - url: /
 paths:
   /api/v2/sysconfig:
     post:
@@ -44,6 +44,36 @@ paths:
       parameters:
         - { name: action, in: query, required: true, schema: { type: string } }
         - { name: token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 统一 envelope }
+  /api/v2/user:
+    post:
+      summary: user 域：getUsers / getUser
+      responses:
+        '200': { description: 统一 envelope }
+  /api/v2/role:
+    post:
+      summary: role 域：getRoles / getRole
+      responses:
+        '200': { description: 统一 envelope }
+  /api/v2/audit:
+    post:
+      summary: audit 域：getAuditRecords（getAuditRecord 501）
+      responses:
+        '200': { description: 统一 envelope }
+  /api/v2/resource_pkg:
+    post:
+      summary: resource_pkg 域：getResourcePkgs / getResourcePkg / deleteResourcePkgs
+      responses:
+        '200': { description: 统一 envelope }
+  /api/v2/ud_sql:
+    post:
+      summary: ud_sql 域：getUdSqls / getUdSql
+      responses:
+        '200': { description: 统一 envelope }
+  /api/v2/ud_script:
+    post:
+      summary: ud_script 域：getUdScripts / getUdScript
       responses:
         '200': { description: 统一 envelope }
   /api/v2/alert:

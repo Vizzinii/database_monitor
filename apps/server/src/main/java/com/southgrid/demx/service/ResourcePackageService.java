@@ -99,7 +99,8 @@ public class ResourcePackageService {
 
     public Map<String, Object> upload(MultipartFile file, String name, String version, String platform, String arch,
                                       String description) {
-        permissions.require(PermissionCatalog.PACKAGE_MANAGE);
+        // W3 审计整改 P0-1：资源包是全局共享资产（W4.3 升级会消费），写操作仅超级管理员。
+        permissions.requireSuperAdmin(PermissionCatalog.PACKAGE_MANAGE);
         if (file == null || file.isEmpty()) {
             throw ApiException.badRequest("file 必填且不能为空文件");
         }
@@ -118,6 +119,10 @@ public class ResourcePackageService {
         }
         String original = file.getOriginalFilename();
         String safeName = sanitizeFilename(original);
+        // W3 审计整改 P1：空/非法文件名（中文、.. 等）必须先给 400，而不是 hasAllowedExtension(null) NPE 500。
+        if (safeName == null) {
+            throw ApiException.badRequest("资源包文件名不合法（仅允许 ASCII 字母数字 . _ -，且不能含路径或 ..）");
+        }
         if (!hasAllowedExtension(safeName)) {
             throw ApiException.badRequest("资源包文件名扩展名必须是 .tar.gz/.tgz/.zip/.jar");
         }
@@ -159,8 +164,18 @@ public class ResourcePackageService {
             tmp = null;
             long id = ops.nextId();
             LocalDateTime now = times.now().truncatedTo(ChronoUnit.SECONDS);
-            ops.insertPackage(id, n, v, pf, ar, safeName, target.toString(), sha, size,
-                description == null ? null : description.trim(), actor(permissions), now);
+            // W3 审计整改 P1：存相对 data-dir 的路径（与 REPORT_FILE 一致），换 data-dir 仍可解析。
+            String relPath = "packages/" + stored;
+            try {
+                ops.insertPackage(id, n, v, pf, ar, safeName, relPath, sha, size,
+                    description == null ? null : description.trim(), actor(permissions), now);
+            } catch (RuntimeException dup) {
+                try {
+                    Files.deleteIfExists(target);
+                } catch (IOException ignored) {
+                }
+                throw dup;
+            }
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("name", n);
             d.put("version", v);
@@ -234,40 +249,45 @@ public class ResourcePackageService {
         return s;
     }
 
-    /** 读取资源包文件字节（已鉴权）；下载接口用流式写出。 */
-    public PackageContent read(long id) {
+    /** W3 审计整改 P0-4：不再 readAllBytes 整文件读入堆，改为返回可流式写出的文件元信息。 */
+    public PackageFile read(long id) {
         permissions.require(PermissionCatalog.PACKAGE_VIEW);
         Map<String, Object> p = requirePackage(id);
-        Path root = Paths.get(props.getDataDir()).toAbsolutePath().normalize();
-        Path file = Paths.get(String.valueOf(p.get("storagePath"))).normalize();
-        if (!file.startsWith(root)) {
-            throw ApiException.badRequest("非法资源包路径");
-        }
+        Path file = resolveStored(String.valueOf(p.get("storagePath")));
         if (!Files.isRegularFile(file)) {
             throw ApiException.notFound("资源包文件不存在");
         }
         try {
+            long size = Files.size(file);
             ops.incrementPackageDownloads(id);
             audit.success("package.download", "RESOURCE_PACKAGE", id, Map.of("filename", String.valueOf(p.get("filename"))));
-            return new PackageContent(String.valueOf(p.get("filename")), Files.readAllBytes(file));
+            return new PackageFile(String.valueOf(p.get("filename")), file, size);
         } catch (IOException e) {
             throw ApiException.notFound("资源包读取失败");
         }
     }
 
-    public record PackageContent(String filename, byte[] bytes) {
+    /** 资源包文件（Path 由 controller 以 Resource 流式写出）。 */
+    public record PackageFile(String filename, Path path, long size) {
+    }
+
+    /** 解析存储路径：相对路径相对 data-dir；绝对路径必须位于 data-dir 之下。 */
+    private Path resolveStored(String storagePath) {
+        Path root = Paths.get(props.getDataDir()).toAbsolutePath().normalize();
+        Path raw = Paths.get(storagePath);
+        Path file = (raw.isAbsolute() ? raw : root.resolve(raw)).normalize();
+        if (!file.startsWith(root)) {
+            throw ApiException.badRequest("非法资源包路径");
+        }
+        return file;
     }
 
     public Map<String, Object> delete(long id) {
-        permissions.require(PermissionCatalog.PACKAGE_MANAGE);
+        permissions.requireSuperAdmin(PermissionCatalog.PACKAGE_MANAGE);
         Map<String, Object> p = requirePackage(id);
         ops.deletePackage(id);
         try {
-            Path file = Paths.get(String.valueOf(p.get("storagePath"))).normalize();
-            Path root = Paths.get(props.getDataDir()).toAbsolutePath().normalize();
-            if (file.startsWith(root)) {
-                Files.deleteIfExists(file);
-            }
+            Files.deleteIfExists(resolveStored(String.valueOf(p.get("storagePath"))));
         } catch (IOException e) {
             log.warn("package file delete failed id={}: {}", id, e.getMessage());
         }

@@ -55,6 +55,17 @@ public class ApiTokenStore {
         return jdbc.update("UPDATE API_TOKEN SET REVOKED_AT=? WHERE ID=? AND REVOKED_AT IS NULL", Rows.ts(now), id);
     }
 
+    /** W3 审计整改 P0-2：改密/重置密码/禁用账号时吊销该用户全部仍有有效的 API token。 */
+    public int revokeAllForUser(long userId, LocalDateTime now) {
+        return jdbc.update("UPDATE API_TOKEN SET REVOKED_AT=? WHERE USER_ID=? AND REVOKED_AT IS NULL",
+            Rows.ts(now), userId);
+    }
+
+    public Map<String, Object> findById(long id) {
+        List<Map<String, Object>> rows = jdbc.query("SELECT * FROM API_TOKEN WHERE ID = ?", ApiTokenStore::row, id);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     public List<Map<String, Object>> listAll() {
         List<Map<String, Object>> rows = jdbc.query("SELECT * FROM API_TOKEN ORDER BY ID DESC", ApiTokenStore::row);
         for (Map<String, Object> row : rows) {

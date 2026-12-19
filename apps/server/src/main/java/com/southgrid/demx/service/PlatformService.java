@@ -66,6 +66,18 @@ public class PlatformService {
     private ProcessService processService;
     private DeepSnapshotService deepSnapshotService;
     private AlertPlatformService alertPlatformService;
+    private com.southgrid.demx.store.OpsStore opsStore;
+    private com.southgrid.demx.store.InspectStore inspectStore;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setOpsStore(com.southgrid.demx.store.OpsStore opsStore) {
+        this.opsStore = opsStore;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setInspectStore(com.southgrid.demx.store.InspectStore inspectStore) {
+        this.inspectStore = inspectStore;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setProcessService(ProcessService processService) {
@@ -484,6 +496,11 @@ public class PlatformService {
             if (resourceGroups != null) {
                 resourceGroups.removeResourceReferencesOnDelete("HOST", id);
             }
+            // W3 整改 P2：清理该主机的 SSH 凭据与自定义监控目标（避免残留加密凭据/孤立监控）。
+            if (opsStore != null) {
+                opsStore.deleteHostSsh(id);
+                opsStore.deleteMonitorsByTarget("HOST", id);
+            }
             configs.deleteConfigByScope("HOST", id);
             if (agentId != null && !agentId.isBlank()) {
                 agents.deleteAgent(agentId);
@@ -764,6 +781,13 @@ public class PlatformService {
             }
             if (resourceGroups != null) {
                 resourceGroups.removeResourceReferencesOnDelete("DB", id);
+            }
+            // W3 整改 P2：删除 DB 时清理指向它的巡检计划与自定义监控定义（历史运行记录保留）。
+            if (opsStore != null) {
+                opsStore.deleteMonitorsByTarget("DB", id);
+            }
+            if (inspectStore != null) {
+                inspectStore.deletePlansByTarget("DB", id);
             }
             configs.deleteCredential(id);
             configs.deleteConfigByScope("DB", id);

@@ -58,6 +58,7 @@ public class SystemConfigService implements ApplicationRunner {
         DEFAULTS.put("batch_run_retention_days", "90");
         DEFAULTS.put("api_token_max_ttl_sec", "86400");
         DEFAULTS.put("api_token_default_ttl_sec", "3600");
+        DEFAULTS.put("job_run_log_retention_days", "7");
         NUMERIC_BOUNDS.put("mf_invalid_time", new int[] {10, 86400});
         NUMERIC_BOUNDS.put("db_invalid_time", new int[] {10, 86400});
         NUMERIC_BOUNDS.put("process_invalid_time", new int[] {10, 86400});
@@ -76,12 +77,14 @@ public class SystemConfigService implements ApplicationRunner {
         NUMERIC_BOUNDS.put("batch_run_retention_days", new int[] {1, 3650});
         NUMERIC_BOUNDS.put("api_token_max_ttl_sec", new int[] {60, 604800});
         NUMERIC_BOUNDS.put("api_token_default_ttl_sec", new int[] {60, 604800});
+        NUMERIC_BOUNDS.put("job_run_log_retention_days", new int[] {1, 365});
         GROUP.put("agent_script_enabled", "日常运维与安全");
         GROUP.put("inspect_retention_days", "日常运维与安全");
         GROUP.put("custom_run_retention_days", "日常运维与安全");
         GROUP.put("batch_run_retention_days", "日常运维与安全");
         GROUP.put("api_token_max_ttl_sec", "DEM API 兼容");
         GROUP.put("api_token_default_ttl_sec", "DEM API 兼容");
+        GROUP.put("job_run_log_retention_days", "日常运维与安全");
         GROUP.put("notify_max_attempts", "通知与深度监控");
         GROUP.put("notify_retry_base_sec", "通知与深度监控");
         GROUP.put("snapshot_retention_days", "通知与深度监控");
@@ -218,6 +221,41 @@ public class SystemConfigService implements ApplicationRunner {
         return out;
     }
 
+    /** W3 整改 P1：配置导入 dry-run 用——与 update() 相同的键/范围/长度校验，但不写库。 */
+    public void validateValue(String key, String value) {
+        if (key == null || !DEFAULTS.containsKey(key)) {
+            throw ApiException.notFound("配置项不存在: " + key);
+        }
+        if (value == null) {
+            throw ApiException.badRequest("value 必填");
+        }
+        String v = value.trim();
+        if ("service_key".equals(key)) {
+            if (v.isEmpty() || MASK.equals(v)) {
+                throw ApiException.badRequest("请填写新的 service_key（不能为空或仅星号）");
+            }
+            if (v.length() < 8 || v.length() > 128) {
+                throw ApiException.badRequest("service_key 长度需为 8-128 字符");
+            }
+            return;
+        }
+        int[] bounds = NUMERIC_BOUNDS.get(key);
+        int number;
+        try {
+            number = Integer.parseInt(v);
+        } catch (NumberFormatException e) {
+            throw ApiException.badRequest("配置项 " + key + " 必须为整数");
+        }
+        if (number < bounds[0] || number > bounds[1]) {
+            throw ApiException.badRequest(key + " 取值范围 " + bounds[0] + "-" + bounds[1]);
+        }
+    }
+
+    /** 该键是否为掩码/秘密项（service_key）；导入导出不得处理。 */
+    public boolean isMaskedKey(String key) {
+        return key != null && MASK.equals(DEFAULTS.get(key));
+    }
+
     public Map<String, Object> update(String key, SystemConfigUpdateRequest req) {
         if (permissions != null) {
             permissions.require("system.config");
@@ -263,6 +301,10 @@ public class SystemConfigService implements ApplicationRunner {
             throw ApiException.badRequest(key + " 取值范围 " + bounds[0] + "-" + bounds[1]);
         }
         configs.updateSystemConfig(key, Integer.toString(number), now);
+        if ("agent_script_enabled".equals(key)) {
+            // W3 审计整改 P0-3：脚本总开关变化必须 bump configVersion，Agent 下一次心跳即重取配置。
+            configs.bumpConfigVersion(now);
+        }
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("configKey", key);
         resp.put("configValue", number);

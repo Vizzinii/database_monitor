@@ -73,6 +73,13 @@ public class DirectQueryExecutor {
         if (!READ_ONLY.matcher(stripped).find()) {
             throw ApiException.badRequest("仅允许只读 SELECT/WITH 查询；DML/DDL/存储过程不在 W3 范围");
         }
+        // W3 审计整改 P1：只读门禁补齐——禁止 FOR UPDATE 与 SELECT ... INTO（否则 SELECT 可改数据/写变量）。
+        if (stripped.matches("(?is).*\\bfor\\s+update\\b.*")) {
+            throw ApiException.badRequest("只读查询不允许 FOR UPDATE");
+        }
+        if (stripped.matches("(?is).*\\binto\\b.*")) {
+            throw ApiException.badRequest("只读查询不允许 SELECT ... INTO");
+        }
         List<String> statements = SqlScript.split(sql);
         if (statements.size() != 1) {
             throw ApiException.badRequest("只允许单条 SQL 语句（检测到 " + statements.size() + " 条）");
@@ -105,8 +112,10 @@ public class DirectQueryExecutor {
                 }
                 try (Statement st = conn.createStatement()) {
                     st.setQueryTimeout(Math.max(1, (timeoutMs + 999) / 1000));
+                    // W3 审计整改 P1：maxRows 必须钳位到硬上限，不能信任调用方传入较大值。
+                    int effectiveMax = Math.max(1, Math.min(maxRows <= 0 ? MAX_ROWS_HARD : maxRows, MAX_ROWS_HARD));
                     try {
-                        st.setMaxRows(Math.min(MAX_ROWS_HARD + 1, Math.max(1, maxRows) + 1));
+                        st.setMaxRows(effectiveMax + 1);
                     } catch (SQLException ignored) {
                     }
                     try (ResultSet rs = st.executeQuery(statement)) {
@@ -119,7 +128,7 @@ public class DirectQueryExecutor {
                         List<List<String>> rows = new ArrayList<>();
                         boolean truncated = false;
                         while (rs.next()) {
-                            if (rows.size() >= maxRows) {
+                            if (rows.size() >= effectiveMax) {
                                 truncated = true;
                                 break;
                             }
@@ -163,16 +172,21 @@ public class DirectQueryExecutor {
     }
 
     private static String safeError(Throwable e) {
-        String m = e.getMessage();
-        String s = (m == null || m.isBlank()) ? e.getClass().getSimpleName() : m;
-        // 错误消息可能携带连接串；统一去掉可能的 password=... 片段
-        s = s.replaceAll("(?i)(password|pwd|口令)\\s*[=:]\\s*\\S+", "$1=***");
-        s = s.replaceAll("[\\r\\n]+", " ");
+        String s = redact(e.getMessage() == null || e.getMessage().isBlank()
+            ? e.getClass().getSimpleName() : e.getMessage());
         Throwable c = e.getCause();
         if (c != null && c.getMessage() != null && !s.contains(c.getMessage())) {
-            s = c.getClass().getSimpleName() + ": " + c.getMessage() + " | " + s;
+            // W3 审计整改 P1：cause 消息也必须先脱敏再拼接（此前在脱敏之后拼接未脱敏的 cause）。
+            s = c.getClass().getSimpleName() + ": " + redact(c.getMessage()) + " | " + s;
         }
         return s.length() > 1500 ? s.substring(0, 1500) : s;
+    }
+
+    private static String redact(String raw) {
+        String s = raw == null ? "" : raw;
+        s = s.replaceAll("(?i)(password|pwd|口令)\\s*[=:]\\s*\\S+", "$1=***");
+        s = s.replaceAll("[\\r\\n]+", " ");
+        return s;
     }
 
     /** 把查询结果转为可读文本摘要（给批量执行/自定义监控结果用；限制长度）。 */

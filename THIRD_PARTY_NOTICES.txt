@@ -37,3 +37,12 @@ Last updated: 10 September 2025
 
 Other bundled runtime libraries are open-source components listed with their licenses in
 docs/acceptance/W0B-M3-SBOM_20261218.md; their license files are carried in their own JARs.
+
+
+------------------------------------------------------------
+W3 additions (2026-12-19): Apache MINA SSHD
+------------------------------------------------------------
+Apache MINA SSHD (sshd-core 2.13.2, sshd-common 2.13.2) — Apache License 2.0
+  Maven coordinates: org.apache.sshd:sshd-core:2.13.2 (depends on sshd-common, slf4j-api)
+  Usage: W3.4 SSH batch execution (central direct SSH client).
+  License: /licenses/LICENSE-APACHE-2.0 (repository copy), Apache-2.0.

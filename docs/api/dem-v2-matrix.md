@@ -48,7 +48,7 @@
 - 开发工具域 development 全部（getServerConnections、executeSelect、executeDDL 等；实验性 🧪）。
 - 集群/数据库部署维护 deploy 全部；cluster 创建/修改/删除。
 - 用户/角色写操作（createUser、modifyUser、deleteUsers、createRole、modifyRole、deleteRoles、getSYSObjectGrants 等）。
-- getAuditRecord：W3 仅有按 ID 精确查询待做 → 当前返回 404（非 501 路径）；列入已知问题。
+- getAuditRecord：W3 未实现按 ID 精确查询 → 已从 IMPLEMENTED 移除，返回 501 NOT_IMPLEMENTED（审计整改 P0-5）。
 - getAlertConfigs/getAlertConfig、getDatabaseSqls、getDmIni、getIniFileContent、getTopMetricGroups、getTopMetrics、
   getDatabaseNodes、getMainframe 写操作、getUdScripts 删除等：W3 列为 **未实现 501**。
 - 实验性 🧪 的所有动作：即使名字出现在 `KNOWN_ACTIONS`，当前全部 501（不宣称通过）。

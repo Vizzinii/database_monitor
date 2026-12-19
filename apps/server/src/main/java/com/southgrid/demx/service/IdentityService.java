@@ -12,6 +12,7 @@ import com.southgrid.demx.model.IdentityDtos.RoleView;
 import com.southgrid.demx.model.IdentityDtos.UserCreateRequest;
 import com.southgrid.demx.model.IdentityDtos.UserUpdateRequest;
 import com.southgrid.demx.model.IdentityDtos.UserView;
+import com.southgrid.demx.store.ApiTokenStore;
 import com.southgrid.demx.store.IdentityStore;
 import com.southgrid.demx.store.IdentityStore.GrantRow;
 import com.southgrid.demx.store.IdentityStore.RoleRow;
@@ -54,6 +55,7 @@ public class IdentityService {
     private final AuditService audit;
     private final TimeService times;
     private final PermissionService permissions;
+    private ApiTokenStore apiTokenStore;
 
     public IdentityService(IdentityStore store, PasswordHasher hasher, AuditService audit, TimeService times,
                            PermissionService permissions) {
@@ -62,6 +64,12 @@ public class IdentityService {
         this.audit = audit;
         this.times = times;
         this.permissions = permissions;
+    }
+
+    /** W3 审计整改 P0-2：可选注入，用于禁用/重置口令时吊销该用户的 DEM API v2 token。 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setApiTokenStore(ApiTokenStore apiTokenStore) {
+        this.apiTokenStore = apiTokenStore;
     }
 
     private LocalDateTime now() {
@@ -193,8 +201,10 @@ public class IdentityService {
             store.replaceUserRoles(id, newRoleIds, now);
         }
         int revoked = 0;
+        int apiRevoked = 0;
         if ("DISABLED".equals(newStatus)) {
             revoked = store.revokeAllSessions(id, now);
+            apiRevoked = apiTokenStore == null ? 0 : apiTokenStore.revokeAllForUser(id, now);
         }
         if (removingAdmin && store.countEnabledAdmins() < 1) {
             // 双保险：任何导致零管理员的路径都回滚事务
@@ -203,7 +213,7 @@ public class IdentityService {
         Map<String, Object> detail = detail("username", target.username(),
             "beforeStatus", target.status(), "status", newStatus,
             "beforeRoleIds", currentRoleIds, "roleIds", newRoleIds,
-            "displayName", newDisplay, "sessionsRevoked", revoked);
+            "displayName", newDisplay, "sessionsRevoked", revoked, "apiTokensRevoked", apiRevoked);
         audit.success("user.update", "USER", id, detail);
         return userView(store.findUserById(id));
     }
@@ -230,14 +240,17 @@ public class IdentityService {
         String statusAfter = "DISABLED".equals(user.status()) ? "DISABLED" : "ACTIVE";
         store.updateUserPassword(id, hash, true, statusAfter, now);
         int revoked = store.revokeAllSessions(id, now);
+        int apiRevoked = apiTokenStore == null ? 0 : apiTokenStore.revokeAllForUser(id, now);
         audit.success("user.password.reset", "USER", id,
-            detail("username", user.username(), "sessionsRevoked", revoked, "mustChangePassword", true));
+            detail("username", user.username(), "sessionsRevoked", revoked, "apiTokensRevoked", apiRevoked,
+                "mustChangePassword", true));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
         out.put("userId", id);
         out.put("mustChangePassword", true);
         out.put("reloginRequired", true);
         out.put("sessionsRevoked", revoked);
+        out.put("apiTokensRevoked", apiRevoked);
         return out;
     }
 

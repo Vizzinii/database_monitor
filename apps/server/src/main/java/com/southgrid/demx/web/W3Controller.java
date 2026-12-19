@@ -15,6 +15,7 @@ import com.southgrid.demx.model.W3Models.InspectTemplateRequest;
 import com.southgrid.demx.model.W3Models.PreferenceRequest;
 import com.southgrid.demx.model.W3Models.ProfileUpdateRequest;
 import com.southgrid.demx.service.AgentService;
+import com.southgrid.demx.service.ApiTokenService;
 import com.southgrid.demx.service.AuditService;
 import com.southgrid.demx.service.BatchService;
 import com.southgrid.demx.service.CustomMonitorService;
@@ -67,13 +68,15 @@ public class W3Controller {
     private final PermissionService permissions;
     private final AuditService audit;
     private final AgentService agentService;
+    private final ApiTokenService apiTokens;
     private final TimeService times;
     private final ObjectMapper json;
 
     public W3Controller(InspectionService inspections, CustomMonitorService customMonitors, BatchService batches,
                         ResourcePackageService packages, SshExecutor ssh, ExportService exports,
                         SystemStatusService systemStatus, OpsStore ops, PermissionService permissions,
-                        AuditService audit, AgentService agentService, TimeService times, ObjectMapper json) {
+                        AuditService audit, AgentService agentService, ApiTokenService apiTokens, TimeService times,
+                        ObjectMapper json) {
         this.inspections = inspections;
         this.customMonitors = customMonitors;
         this.batches = batches;
@@ -85,6 +88,7 @@ public class W3Controller {
         this.permissions = permissions;
         this.audit = audit;
         this.agentService = agentService;
+        this.apiTokens = apiTokens;
         this.times = times;
         this.json = json;
     }
@@ -166,17 +170,25 @@ public class W3Controller {
         return inspections.getRun(id);
     }
 
+    private static final MediaType TEXT_HTML_UTF8 = new MediaType("text", "html", StandardCharsets.UTF_8);
+    private static final String REPORT_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
     @GetMapping("/inspect-runs/{id}/report")
     public ResponseEntity<byte[]> viewInspectReport(@PathVariable long id) {
         InspectionService.ReportContent c = inspections.readReport(id);
-        return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(c.bytes());
+        // W3 审计整改 P2：显式 UTF-8 charset + nosniff + 严格 CSP（报告正文已 HTML 转义）。
+        return ResponseEntity.ok().contentType(TEXT_HTML_UTF8)
+            .header("X-Content-Type-Options", "nosniff").header("Content-Security-Policy", REPORT_CSP)
+            .body(c.bytes());
     }
 
     @GetMapping("/inspect-runs/{id}/report/download")
     public ResponseEntity<byte[]> downloadInspectReport(@PathVariable long id) {
         InspectionService.ReportContent c = inspections.readReport(id);
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,
-            "attachment; filename=\"" + safeHeader(c.filename()) + "\"").contentType(MediaType.TEXT_HTML).body(c.bytes());
+            "attachment; filename=\"" + safeHeader(c.filename()) + "\"").contentType(TEXT_HTML_UTF8)
+            .header("X-Content-Type-Options", "nosniff").header("Content-Security-Policy", REPORT_CSP)
+            .body(c.bytes());
     }
 
     // ------------------------------------------------------------------ custom monitors
@@ -293,11 +305,13 @@ public class W3Controller {
     }
 
     @GetMapping("/resource-packages/{id}/download")
-    public ResponseEntity<byte[]> downloadPackage(@PathVariable long id) {
-        ResourcePackageService.PackageContent c = packages.read(id);
+    public ResponseEntity<org.springframework.core.io.Resource> downloadPackage(@PathVariable long id) {
+        // W3 审计整改 P0-4：以 FileSystemResource 流式写出，不再整文件读入 JVM 堆。
+        ResourcePackageService.PackageFile c = packages.read(id);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+            .contentLength(c.size())
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeHeader(c.filename()) + "\"")
-            .body(c.bytes());
+            .body(new org.springframework.core.io.FileSystemResource(c.path()));
     }
 
     @DeleteMapping("/resource-packages/{id}")
@@ -430,13 +444,42 @@ public class W3Controller {
             throw ApiException.badRequest("displayName 必填且 <= 128 字符");
         }
         String name = req.displayName().trim();
-        ops.updateDisplayName(u.id(), name);
+        ops.updateDisplayName(u.id(), name, times.now().withNano(0));
         audit.success("user.profile.update", "USER", u.id(), Map.of("displayName", name));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", u.id());
         out.put("username", u.username());
         out.put("displayName", name);
         return out;
+    }
+
+    // ------------------------------------------------------------------ API_TOKEN 管理（W3 整改 P0-2）
+
+    /** 当前用户的 DEM API v2 token 列表（不返回明文/哈希）。 */
+    @GetMapping("/api-tokens")
+    public Map<String, Object> listMyApiTokens() {
+        List<Map<String, Object>> items = apiTokens.listMyTokens();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("items", items);
+        out.put("total", items.size());
+        return out;
+    }
+
+    /** 管理员查看全部 token（不含明文/哈希）。 */
+    @GetMapping("/api-tokens/all")
+    public Map<String, Object> listAllApiTokens() {
+        permissions.requireSuperAdmin(PermissionCatalog.SYSTEM_CONFIG);
+        List<Map<String, Object>> items = apiTokens.listTokens();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("items", items);
+        out.put("total", items.size());
+        return out;
+    }
+
+    /** 吊销 token（本人或超级管理员）。 */
+    @DeleteMapping("/api-tokens/{id}")
+    public Map<String, Object> revokeApiToken(@PathVariable long id) {
+        return apiTokens.revokeToken(id);
     }
 
     private static String safeHeader(String s) {

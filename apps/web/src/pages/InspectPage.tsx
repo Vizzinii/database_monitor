@@ -139,28 +139,38 @@ function TemplateEditor({ value, onClose, onSaved }: { value: InspectTemplate | 
   const toast = useToast();
   const [name, setName] = useState(value?.name || '');
   const [description, setDescription] = useState(value?.description || '');
+  const [enabled, setEnabled] = useState(value?.enabled ?? true);
+  const [loadingExisting, setLoadingExisting] = useState(!!(value && !value.items));
   const [items, setItems] = useState<InspectItem[]>(value?.items || [{ name: '巡检项1', sql: 'SELECT 1 FROM DUAL', expectType: 'NONE', expectValue: '', severity: 'FAIL', timeoutMs: 10000, enabled: true }]);
   const [busy, setBusy] = useState(false);
   async function loadExisting() {
     if (!value) return;
-    try { const full = await api<InspectTemplate>('/api/inspect-templates/' + value.id); setItems(full.items || []); }
-    catch (e) { toast(errorMessage(e), 'error'); }
+    try {
+      const full = await api<InspectTemplate>('/api/inspect-templates/' + value.id);
+      setItems(full.items || []);
+      setName(full.name || '');
+      setDescription(full.description || '');
+      setEnabled(full.enabled ?? true);
+    } catch (e) { toast(errorMessage(e), 'error'); }
+    finally { setLoadingExisting(false); }
   }
   React.useEffect(() => { if (value && !value.items) void loadExisting(); }, []);
   function update(i: number, patch: Partial<InspectItem>) { setItems((list) => list.map((it, idx) => idx === i ? { ...it, ...patch } : it)); }
   async function save() {
     setBusy(true);
     try {
-      const body = { name, description, enabled: true, items: items.map((it) => ({ ...it, expectValue: it.expectValue || null })) };
+      const body = { name, description, enabled, items: items.map((it) => ({ ...it, expectValue: it.expectValue || null })) };
       if (value) await api('/api/inspect-templates/' + value.id, { method: 'PUT', body });
       else await api('/api/inspect-templates', { method: 'POST', body });
       toast('已保存', 'ok'); onSaved();
     } catch (e) { toast(errorMessage(e), 'error'); } finally { setBusy(false); }
   }
   return <Modal title={value ? '编辑巡检模板' : '新建巡检模板'} onClose={onClose} width={900}
-    footer={<><button type="button" className="btn" onClick={onClose}>取消</button><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void save()}>保存</button></>}>
+    footer={<><button type="button" className="btn" onClick={onClose}>取消</button><button type="button" className="btn btn-primary" disabled={busy || loadingExisting} onClick={() => void save()}>保存</button></>}>
     <div className="form-row"><label>模板名称</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
     <div className="form-row"><label>描述</label><input className="input" value={description} onChange={(e) => setDescription(e.target.value)} /></div>
+    <div className="form-row"><label>启用</label><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /></div>
+    {loadingExisting && <div className="form-hint">正在加载现有条目…</div>}
     {items.map((it, i) => <div key={i} className="card" style={{ padding: 10, marginBottom: 8 }}>
       <div className="form-row"><label>名称</label><input className="input" value={it.name} onChange={(e) => update(i, { name: e.target.value })} /></div>
       <div className="form-row"><label>SQL（只读单条 SELECT/WITH）</label><textarea className="input" rows={3} value={it.sql} onChange={(e) => update(i, { sql: e.target.value })} /></div>

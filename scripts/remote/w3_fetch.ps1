@@ -1,5 +1,6 @@
-param([string]$RemoteFile='/home/demxdev/w3-evidence.tgz',[string]$LocalFile='C:\Users\10951\AppData\Local\Temp\w3-evidence.tgz')
+param([string]$RemoteFile='/home/demxdev/w3-evidence.tgz',[string]$LocalFile='')
 $ErrorActionPreference='Stop'
+if(-not $LocalFile){ $LocalFile = Join-Path $env:TEMP 'w3-evidence.tgz' }
 . (Join-Path $PSScriptRoot 'demx-lab.ps1')
 $ep=Get-DemxEndpoint
 $sshArgs=Get-DemxSshArgs -Endpoint $ep

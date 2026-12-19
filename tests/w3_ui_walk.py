@@ -78,11 +78,47 @@ def main():
         rec.check('审计页仍可用（W1/W2 回归）', page.locator('[data-testid=system-audit-page]').count() == 1, '')
         shot('w3_08_audit')
 
-        # 普通用户: viewer 看不到运维管理按钮但能看到巡检模板只读
         page.goto(w.BASE + '/system', wait_until='domcontentloaded', timeout=GOTO)
         page.wait_for_selector('[data-testid=sysconfig-table]', timeout=GOTO)
         rec.check('系统配置页仍可用', page.locator('[data-testid=sysconfig-table]').count() == 1, '')
         shot('w3_09_system_config')
+
+        # ---- 普通用户（VIEWER）页面：隐藏写按钮 + 系统状态拒绝 ----
+        vname = 'w3uiviewer' + str(int(time.time()))[-5:]
+        vpw_init = 'W3Viewer#Passw0rd!'
+        vpw = 'W3Viewer#Passw0rd2!'
+        admin_api = w.ensure_admin()
+        s, cr = admin_api.post('/api/users', {'username': vname, 'displayName': 'W3 UI Viewer',
+                                              'password': vpw_init, 'roleIds': [3]})
+        vapi = w.Api()
+        ok, lr = vapi.login(vpw_init, user=vname)
+        if ok:
+            vapi.post('/api/auth/change-password', {'currentPassword': vpw_init, 'newPassword': vpw})
+            vapi = w.Api()
+            ok, lr = vapi.login(vpw, user=vname)
+        rec.check('viewer 账号登录可用', ok, '' if ok else str(lr)[:200])
+        ctx2 = browser.new_context(viewport={'width': 1600, 'height': 900}, locale='zh-CN')
+        page2 = ctx2.new_page()
+        page2.on('console', lambda m: console_errors.append(m.text) if m.type == 'error' else None)
+        page2.on('pageerror', lambda e: console_errors.append('pageerror: ' + str(e)))
+        page2.goto(w.BASE + '/login', wait_until='domcontentloaded', timeout=GOTO)
+        page2.fill('input[name=username]', vname)
+        page2.fill('input[name=password]', vpw)
+        page2.click('[data-testid=login-submit]')
+        page2.wait_for_selector('[data-testid=home-alerts]', timeout=GOTO)
+        rec.check('viewer 登录后首页可用', page2.locator('[data-testid=home-alerts]').count() == 1, '')
+        page2.goto(w.BASE + '/ops/inspect', wait_until='domcontentloaded', timeout=GOTO)
+        page2.wait_for_selector('[data-testid=inspect-templates-table]', timeout=GOTO)
+        rec.check('viewer 巡检页只读：不显示新建模板按钮',
+                  page2.locator('[data-testid=inspect-templates-table]').count() == 1
+                  and page2.get_by_role('button', name='新建模板').count() == 0, '')
+        page2.goto(w.BASE + '/ops/packages', wait_until='domcontentloaded', timeout=GOTO)
+        page2.wait_for_selector('[data-testid=packages-table]', timeout=GOTO)
+        rec.check('viewer 资源包页无上传按钮', page2.locator('[data-testid=package-upload-btn]').count() == 0, '')
+        page2.goto(w.BASE + '/system/status', wait_until='domcontentloaded', timeout=GOTO)
+        page2.wait_for_selector('[data-testid=forbidden-page]', timeout=GOTO)
+        rec.check('viewer 不能访问系统状态页（无权限提示）', page2.locator('[data-testid=forbidden-page]').count() == 1, '')
+        ctx2.close()
 
         rec.evidence['consoleErrors'] = console_errors[:20]
         rec.check('页面无 console error', len(console_errors) == 0, console_errors[:5])

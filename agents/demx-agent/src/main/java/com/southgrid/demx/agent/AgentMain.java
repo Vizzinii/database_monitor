@@ -63,11 +63,15 @@ public final class AgentMain {
     private volatile Map<Long, JsonNode> customMonitors = new LinkedHashMap<>();
     private final java.util.concurrent.ConcurrentHashMap<Long, Long> customNextRunAt = new java.util.concurrent.ConcurrentHashMap<>();
     private final java.util.concurrent.ConcurrentHashMap<Long, Integer> customVersions = new java.util.concurrent.ConcurrentHashMap<>();
-    private final ExecutorService customExecutor = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "demx-custom-exec");
-        t.setDaemon(true);
-        return t;
-    });
+    // W3 审计整改 P1：有界队列（32）+ 单 monitorId 在途去重，避免慢执行堆积 OOM / 重叠。
+    private final java.util.concurrent.ThreadPoolExecutor customExecutor = new java.util.concurrent.ThreadPoolExecutor(
+        2, 2, 60L, java.util.concurrent.TimeUnit.SECONDS,
+        new java.util.concurrent.LinkedBlockingQueue<>(32), r -> {
+            Thread t = new Thread(r, "demx-custom-exec");
+            t.setDaemon(true);
+            return t;
+        }, (r, ex) -> Log.warn("Custom monitor queue full; execution dropped"));
+    private final Set<Long> customInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private static final class PendingReport {
         final String batchId;
@@ -157,7 +161,7 @@ public final class AgentMain {
         this.scheduler = new CollectionScheduler(new SchedulerListener());
         this.scheduler.start();
         this.commandHandler = new AgentCommandHandler(client, () -> agentId, () -> config.agentKey,
-            new CommandActions());
+            new CommandActions(), () -> config.allowScripts);
 
         final long[] lastHeartbeatAt = {0};
         final long[] lastProbePollAt = {0};
@@ -450,6 +454,10 @@ public final class AgentMain {
             for (JsonNode n : cms) {
                 long mid = n.path("id").asLong(-1);
                 if (mid < 0) {
+                    continue;
+                }
+                if ("SCRIPT".equals(n.path("type").asText("")) && !config.allowScripts) {
+                    // W3 审计整改 P0-3：Agent 本地脚本开关默认 false；平台下发也不执行。
                     continue;
                 }
                 newMonitors.put(mid, n);
@@ -819,13 +827,26 @@ public final class AgentMain {
             if (next == null || now < next) {
                 continue;
             }
+            if ("SCRIPT".equals(m.path("type").asText("")) && !config.allowScripts) {
+                continue;
+            }
             long interval = Math.max(10, m.path("intervalSec").asInt(60)) * 1000L;
             if (!customNextRunAt.replace(mid, next, now + interval)) {
                 continue;
             }
+            if (!customInFlight.add(mid)) {
+                continue; // 上一次同 monitor 还在途：跳过本轮，避免重叠堆积
+            }
             try {
-                customExecutor.submit(() -> runCustomMonitor(mid, m));
+                customExecutor.submit(() -> {
+                    try {
+                        runCustomMonitor(mid, m);
+                    } finally {
+                        customInFlight.remove(mid);
+                    }
+                });
             } catch (RuntimeException ex) {
+                customInFlight.remove(mid);
                 Log.warn("Custom monitor submit failed: monitorId=" + mid + " :: " + ex.getMessage());
             }
         }

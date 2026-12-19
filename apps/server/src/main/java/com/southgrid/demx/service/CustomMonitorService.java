@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -181,6 +182,11 @@ public class CustomMonitorService {
         boolean enabled;
     }
 
+    /** W3 整改：导入 dry-run 复用的校验（不写库）。 */
+    public void validateForImport(CustomMonitorRequest req) {
+        validate(req, null);
+    }
+
     private Validated validate(CustomMonitorRequest req, Long excludeId) {
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
@@ -257,7 +263,12 @@ public class CustomMonitorService {
         for (DbInstance d : configs.listDbsByHost(host.id())) {
             dbs.add(d);
         }
+        boolean scriptsOn = systemConfig.getInt("agent_script_enabled", 0) == 1;
         for (Map<String, Object> m : ops.listEnabledMonitors()) {
+            // W3 审计整改 P0-3：脚本开关关闭时不再向 Agent 下发 SCRIPT 定义（配置版本 bump 后立即生效）。
+            if ("SCRIPT".equals(String.valueOf(m.get("monitorType"))) && !scriptsOn) {
+                continue;
+            }
             String tt = String.valueOf(m.get("targetType"));
             long tid = ((Number) m.get("targetId")).longValue();
             boolean inScope = "HOST".equals(tt) ? tid == host.id()
@@ -373,11 +384,12 @@ public class CustomMonitorService {
         }
     }
 
-    private static LocalDateTime ldt(Long epochMs) {
+    private LocalDateTime ldt(Long epochMs) {
         if (epochMs == null || epochMs <= 0) {
             return null;
         }
-        return LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(epochMs), java.time.ZoneId.systemDefault());
+        // W3 审计整改 P2：统一走 TimeService 时区（此前 ZoneId.systemDefault() 可能和平台时区不一致）。
+        return LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(epochMs), times.zone());
     }
 
     private static String cut(String s, int max) {
@@ -396,18 +408,22 @@ public class CustomMonitorService {
         }
         Set<Long> vHosts = permissions.visibleHostIds();
         Set<Long> vDbs = permissions.visibleDbIds();
+        // W3 审计整改 P1：先在内存算出可见的 monitorId 集合，再下推到 SQL（而不是 SQL 先 limit 后过滤）。
+        Set<Long> allowed = new LinkedHashSet<>();
+        if (monitorId != null) {
+            allowed.add(monitorId);
+        } else {
+            for (Map<String, Object> m : ops.listMonitors()) {
+                String tt = String.valueOf(m.get("targetType"));
+                long tid = ((Number) m.get("targetId")).longValue();
+                Set<Long> scope = "HOST".equals(tt) ? vHosts : vDbs;
+                if (scope == null || scope.contains(tid)) {
+                    allowed.add(((Number) m.get("id")).longValue());
+                }
+            }
+        }
         List<Map<String, Object>> items = new ArrayList<>();
-        for (Map<String, Object> r : ops.listCustomRuns(monitorId, limit)) {
-            Map<String, Object> m = ops.findMonitor(((Number) r.get("monitorId")).longValue());
-            if (m == null) {
-                continue;
-            }
-            String tt = String.valueOf(m.get("targetType"));
-            long tid = ((Number) m.get("targetId")).longValue();
-            Set<Long> scope = "HOST".equals(tt) ? vHosts : vDbs;
-            if (scope != null && !scope.contains(tid)) {
-                continue;
-            }
+        for (Map<String, Object> r : ops.listCustomRuns(monitorId, allowed, limit)) {
             Map<String, Object> v = new LinkedHashMap<>(r);
             for (String k : List.of("startedAt", "finishedAt", "receivedAt")) {
                 if (v.get(k) instanceof LocalDateTime ldt) {
