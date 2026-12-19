@@ -32,7 +32,7 @@
 - **Agent 与命令**：独立心跳/配置/上报/探针/命令线程；`CollectionScheduler` 每 DB 每族独立有界调度槽、主机独立线程、同槽不重叠（SKIPPED_BUSY）、JDBC connectTimeout=5000/socketTimeout=30000/queryTimeout=5s；Probe 优先。协议 v1.2：`protocolVersion`、capabilities `commands.v1/agent.ping/agent.sync_config/collect.now`；`V008` AGENT_COMMAND 状态机（条件 UPDATE，租约/重领/幂等回执，过期/超时后台）；管理 API `/api/hosts/{id}/commands`、`/api/commands`、`/api/commands/{id}`、`/api/commands/{id}/cancel`，Agent API `/agent/commands/claim`、`/agent/commands/{commandId}/result`；白名单仅 `agent.ping|agent.sync_config|collect.now`（无 shell/脚本/文件写）；旧 v1.1 Agent 不进入命令路径（409 AGENT_UPGRADE_REQUIRED/claim null）；旧 Agent 仍能注册/心跳/上报。
 - **页面（W1.7）**：系统管理新增 用户/角色权限/资源组/审计 四页；用户菜单显示角色名（`/api/auth/me.roleRefs`）、强制改密页；主机分组筛选/编辑/分组/删除（有 DB→409 HOST_HAS_DB，无 DB→删主机并注销 Agent/清组成员）；主机/数据库详情趋势改 `/api/metrics/query`（范围 1h/6h/24h/7d/30d × 粒度 auto/raw/5m/1h/12h）+ W1 新指标表；数据库列表新增缓冲池命中率/内存池占用率/重做日志使用率/活跃事务列；远程命令页（创建/轮询/取消/详情，旧 Agent 显示待升级）；前端权限隐藏 + 后端主判据；SPA 路由补充 `/hosts/{id}/commands`、`/system/users|roles|groups|audit`，审计分页固定 1-based，新前端 `index-D4Nac7UZ.js`（审批补丁后）。
 
-### W1 验证结果（全部证据在 `evidence/W1/`；交付提交 `e218d3c`，标签 `w1-accepted`，基线 `w1-baseline` = `352a234`）
+### W1 验证结果（全部证据在 `evidence/W1/`；初始交付 `e218d3c` / `w1-accepted`，二次复审通过后的最终 W1 标签 `w1-accepted-r2`，基线 `w1-baseline` = `352a234`）
 
 | 套件/项目 | 结果 |
 |---|---|
