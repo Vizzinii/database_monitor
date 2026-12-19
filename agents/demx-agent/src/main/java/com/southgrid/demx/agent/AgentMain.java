@@ -54,7 +54,6 @@ public final class AgentMain {
     private final AtomicBoolean forceConfigFetch = new AtomicBoolean(false);
     private final AtomicBoolean running = new AtomicBoolean(true);
     private final List<AgentLoops.Loop> loops = new ArrayList<>();
-    private java.util.concurrent.ExecutorService deepExecutor;
 
     private volatile CollectionScheduler scheduler;
     private volatile AgentCommandHandler commandHandler;
@@ -126,10 +125,6 @@ public final class AgentMain {
         AgentCommandHandler handler = commandHandler;
         if (handler != null) {
             handler.close();
-        }
-        java.util.concurrent.ExecutorService de = deepExecutor;
-        if (de != null) {
-            de.shutdownNow();
         }
         probeExecutor.close();
     }
@@ -418,6 +413,7 @@ public final class AgentMain {
         dbCollector.retainBaselines(newEnabledIds);
         // W2.4 受管进程槽：共享 PROCESS 组（独立线程池），按主机下发的 collectFreq 周期执行。
         JsonNode procs = b.path("processes");
+        java.util.Set<Long> procIds = new java.util.LinkedHashSet<>();
         if (procs.isArray()) {
             for (JsonNode n : procs) {
                 long procId = n.path("id").asLong(-1);
@@ -429,6 +425,7 @@ public final class AgentMain {
                 String argsFilter = n.path("argsFilter").isNull() ? null : n.path("argsFilter").asText(null);
                 int freqSec = Math.max(5, n.path("collectFreq").asInt(30));
                 long pid = procId;
+                procIds.add(procId);
                 slots.add(new CollectionScheduler.SlotSpec("PROC:" + procId, "PROCESS", freqSec * 1000L,
                     () -> processCollector.collect(pid, matchType, matchValue, argsFilter, hostId)));
             }
@@ -438,6 +435,8 @@ public final class AgentMain {
         if (sched != null) {
             sched.setSlots(slots);
         }
+        // P1-6：清理已删除受管进程的 CPU 基线（此前从未调用 retain，长跑会泄漏）。
+        processCollector.retain(procIds);
         StringBuilder sb = new StringBuilder();
         for (DbCollector.DbTarget t : newDatabases.values()) {
             if (sb.length() > 0) {

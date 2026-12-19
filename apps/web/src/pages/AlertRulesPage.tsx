@@ -94,7 +94,7 @@ export default function AlertRulesPage() {
                   {rules.map((r) => (
                     <tr key={r.id} data-rule-id={r.id} data-rule-enabled={r.enabled ? '1' : '0'}>
                       <td><strong>{r.name}</strong></td>
-                      <td><span className={`type-tag ${r.targetType === 'DB' ? 'type-db' : 'type-host'}`}>{r.targetType === 'DB' ? '数据库' : '主机'}</span></td>
+                      <td><span className={`type-tag ${r.targetType === 'DB' ? 'type-db' : 'type-host'}`}>{r.targetType === 'DB' ? '数据库' : r.targetType === 'PROCESS' ? '进程' : '主机'}</span></td>
                       <td><div>{metricLabel(r.metric)}</div><div className="mono small muted">{r.metric}</div>
                         {r.configId ? <span className="w2-chip">配置 #{r.configId}（只读）</span> : <span className="w2-chip w2-chip-muted">独立规则</span>}
                       </td>

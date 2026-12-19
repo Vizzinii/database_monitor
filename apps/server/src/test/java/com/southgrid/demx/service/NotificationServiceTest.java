@@ -114,7 +114,8 @@ class NotificationServiceTest {
             NotificationSender sender = new NotificationSender();
             Map<String, Object> cfg = Map.of(
                 "url", "http://127.0.0.1:" + srv.getAddress().getPort() + "/hook",
-                "method", "POST", "secret", "w2-secret", "headers", Map.of("X-Test", "1"), "timeoutSec", 3);
+                "method", "POST", "secret", "w2-secret", "headers", Map.of("X-Test", "1"), "timeoutSec", 3,
+                "allowPrivate", true);
             NotificationSender.SendResult ok = sender.send("WEBHOOK", cfg, "{\"type\":\"demx.test\"}");
             assertTrue(ok.ok(), ok.error());
             assertTrue(seen[0] != null && seen[0].startsWith("sha256="));
@@ -127,5 +128,39 @@ class NotificationServiceTest {
         } finally {
             srv.stop(0);
         }
+    }
+
+    /** W2 审批整改 P0-4：发送期 SSRF 复验（即使保存时被绕过，发送前再次校验 127.0.0.1）。 */
+    @Test
+    void senderRechecksSsrfGuardAtSendTime() {
+        NotificationSender sender = new NotificationSender();
+        Map<String, Object> cfg = Map.of("url", "http://127.0.0.1:1/never", "method", "POST", "timeoutSec", 2);
+        NotificationSender.SendResult res = sender.send("WEBHOOK", cfg, "{}");
+        assertFalse(res.ok());
+        assertTrue(res.error() != null && res.error().contains("SSRF_GUARD"), res.error());
+        // allowPrivate=true 才允许内网目标（连接可能失败，但不应是 SSRF_GUARD）
+        Map<String, Object> allowed = Map.of("url", "http://127.0.0.1:1/never", "method", "POST", "timeoutSec", 2,
+            "allowPrivate", true);
+        NotificationSender.SendResult res2 = sender.send("WEBHOOK", allowed, "{}");
+        assertTrue(res2.error() == null || !res2.error().contains("SSRF_GUARD"), res2.error());
+    }
+
+    @Test
+    void mailboxValidationRejectsHeaderAndCommandInjection() {
+        assertTrue(NotificationSender.validMailbox("ops@example.com"));
+        assertTrue(NotificationSender.validMailbox("dba.team+alert@sub.example.com"));
+        for (String bad : List.of("a@b.com\r\nRCPT TO:<x@y.com>", "a<b@c.com", "a>b@c.com", "a@b.com\nBcc:x@y",
+            "a b@c.com", "", "@b.com", "a@", "a@b", "a@b..com", "a@b.com ")) {
+            assertFalse(NotificationSender.validMailbox(bad), "应拒绝: " + bad.replace("\n", "\\n"));
+        }
+    }
+
+    @Test
+    void hostGuardRejectsLoopbackAndPrivateUnlessExplicitlyAllowed() {
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+            () -> NotificationSender.assertHostAllowed("127.0.0.1", false));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+            () -> NotificationSender.assertHostAllowed("10.0.0.1", false));
+        NotificationSender.assertHostAllowed("127.0.0.1", true);
     }
 }

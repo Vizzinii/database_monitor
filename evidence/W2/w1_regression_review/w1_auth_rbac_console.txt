@@ -1,0 +1,107 @@
+PASS 管理员会话有效，me 返回角色/权限/CSRF 令牌 :: admin
+PASS 匿名访问 /api/hosts 被拒 401 :: 401
+PASS 匿名访问 /api/db-instances 被拒 401 :: 401
+PASS 匿名访问 /api/alert-rules 被拒 401 :: 401
+PASS 匿名访问 /api/users 被拒 401 :: 401
+PASS 匿名访问 /api/roles 被拒 401 :: 401
+PASS 匿名访问 /api/audit-logs 被拒 401 :: 401
+PASS 匿名访问 /api/resource-groups 被拒 401 :: 401
+PASS 匿名访问 /api/metrics/query?resourceType=HOST&resourceId=1&metric=x 被拒 401 :: 401
+PASS 编码路径 /%61pi/hosts 被拒 400（W0-B 回归） :: (400, {'code': 'INVALID_PATH', 'message': '请求路径不合法', 'timestamp': '2026-12-19T17:45:35.651161096+08:00'})
+PASS 未登录 /api/auth/me 返回 200 authenticated=false :: {'authEnabled': True, 'authenticated': False}
+PASS 错误口令登录 401 BAD_CREDENTIALS :: (401, {'code': 'BAD_CREDENTIALS', 'message': '账号或密码错误', 'timestamp': '2026-12-19T17:45:35.710557426+08:00'})
+PASS 登录失败写入审计（auth.login FAILURE，无口令明文） :: 258
+PASS 管理员新口令登录成功（旧引导口令已失效） :: ['ADMIN']
+PASS 引导口令改密后不能再次登录
+PASS CSRF：缺少 X-CSRF-Token 的写请求 403 CSRF_INVALID :: (403, '{"code":"CSRF_INVALID","message":"CSRF 校验失败（缺少/错误令牌或非同一来源）","timestamp":"2026-12-19T17:45:36.1648266')
+PASS CSRF：错误头令牌 403 CSRF_INVALID :: 403
+PASS CSRF：跨源 Origin 403 CSRF_INVALID :: 403
+PASS GET 读请求无需 CSRF 头（同一会话仍有效） :: 200
+PASS CSRF 拒绝写入 DENIED 审计（action=csrf.rejected） :: 28
+PASS 夹具 SQL 执行（第二主机 900001 / 第二 DB 900002） :: REATED_AT, UPDATED_AT) VALUES (900002, 900001, 'W1-B-DB', 'DM8', '10.99.0.1', 5238, 'W1BDB', 'DB', 'agent', 0, 'UNKNOWN',
+ CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+SQL> COMMIT;
+SQL> 
+
+PASS 管理员可见真实主机与夹具主机 :: [1033, 900001, 900011]
+PASS 管理员可见真实 EXAMDB 与夹具 DB :: [1164, 900002, 900012]
+PASS 创建自定义角色 201 :: (201, {'id': 155919, 'code': 'W1VIEW673535', 'name': 'W1 受限只读角色', 'description': 'W1 E2E', 'builtin': False, 'permissions': ['host.view', 'db.view', 'alert.view', 'command.view', 'export'], 'grants': [], 'userCount': 0, 'createdAt': '2026-12-19T17:45:38.04+08:00', 'updatedAt': '2026-12-19T17:45:38.0
+PASS 创建普通用户 201（MUST_CHANGE_PASSWORD=true，响应无口令哈希） :: (201, {'id': 155926, 'username': 'w1user673535', 'displayName': 'W1 受限用户', 'status': 'ACTIVE', 'mustChangePassword': True, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': None, 'createdAt': '2026-12-19T17:45:38.065+08:00', 'updatedAt': '2026-12-19T17:45:38.065+08:00', 'roleIds': [155919],
+PASS 用户列表不泄露 PASSWORD_HASH :: 200
+PASS 普通用户首次登录成功且 mustChangePassword=true :: w1user673535
+PASS 首次改密前访问业务接口 403 PASSWORD_CHANGE_REQUIRED :: (403, {'code': 'PASSWORD_CHANGE_REQUIRED', 'message': '首次登录或口令被重置后必须先修改密码', 'timestamp': '2026-12-19T17:45:38.205487171+08:00'})
+PASS 首次改密成功 200 changed=true/reloginRequired=true :: (200, {'changed': True, 'reloginRequired': True})
+PASS 改密后旧会话立即失效（401） :: 401
+PASS 旧口令不能再登录
+PASS 新口令登录成功且不再强制改密 :: ['W1VIEW673535']
+PASS 普通用户权限列表无 host.manage/audit.view/user.manage :: ['host.view', 'db.view', 'alert.view', 'command.view', 'export']
+PASS 未授予任何对象时主机列表为空（不是全部可见） :: {'items': [], 'total': 0}
+PASS 未授予任何对象时 DB 列表为空 :: {'items': [], 'total': 0}
+PASS 角色授权 HOST-A（PUT 200） :: [{'resourceType': 'HOST', 'resourceId': 1033}]
+PASS 普通用户主机列表只含被授权主机 A（不含主机 B） :: [1033]
+PASS 未授权主机详情被拒 403 并写 DENIED 审计 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.view（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:38.745584493+08:00'})
+PASS 已授权主机详情可读（含其 latest，无秘密字段） :: 200
+PASS DB 列表：主机授权带出 EXAMDB，未授权主机 B 的 DB 不出现 :: [1164]
+PASS 未授权 DB 详情 403 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 db.view（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:39.707421196+08:00'})
+PASS 已授权 DB 详情可读 :: 200
+PASS 未授权主机指标查询 403（权限过滤在服务端） :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.view（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:40.658309253+08:00'})
+PASS 已授权主机指标查询 200 有数据点 :: (200, 1)
+PASS 未授权主机 /api/samples 403 :: 403
+PASS 不限资源的 /api/samples 仅返回已授权主机样本 :: 200
+PASS 普通用户可读告警事件（alert.view） :: 200
+PASS 未授权主机 overview 403 :: 403
+PASS 首页统计对受限用户只统计授权对象（主机 total=1） :: {'total': 1, 'normal': 1, 'warning': 0, 'unknown': 0}
+PASS 受限用户 POST /api/hosts/1033/commands 被拒 403 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 command.execute（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:42.524004247+08:00'})
+PASS 受限用户 PUT /api/hosts/1033/network 被拒 403 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:42.532708359+08:00'})
+PASS 受限用户 DELETE /api/hosts/900001 被拒 403 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 host.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:42.536773725+08:00'})
+PASS 受限用户 POST /api/roles 被拒 403 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 role.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:42.547773096+08:00'})
+PASS 受限用户 POST /api/users 被拒 403 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 user.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:42.552545013+08:00'})
+PASS 受限用户 PUT /api/system-config/mf_invalid_time 被拒 403 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 system.config（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:42.557929439+08:00'})
+PASS 受限用户 POST /api/alert-rules 被拒 403 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:42.564220165+08:00'})
+PASS 受限用户 POST /api/probes 被拒 403 :: (403, {'code': 'FORBIDDEN', 'message': '权限不足：需要 db.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T17:45:42.56907779+08:00'})
+PASS 受限用户 GET /api/users 403 :: 403
+PASS 受限用户 GET /api/audit-logs 403 :: 403
+PASS 受限用户查看未授权主机命令 403 :: 403
+PASS 受限用户改主机分组 403 :: 403
+PASS 拒绝审计可按操作人查询，含 host.view/HOST-A 等权限点与对象 :: 17
+PASS DENIED 审计记录 actorName=普通用户 :: ['w1user673535', 'w1user673535', 'w1user673535']
+PASS 角色授权改为 HOST-B 后下一次请求立即只看到主机 B（无需重登） :: [900001]
+PASS 创建资源组并添加 HOST-A 成员 201 :: (201, {'id': 155956, 'name': 'W1组-673535', 'description': 'E2E 动态组', 'members': [{'resourceType': 'HOST', 'resourceId': 1033}], 'hostIds': [1033], 'dbIds': [], 'createdAt': '2026-12-19T17:45:42.627+08:00', 'updatedAt': '2026-12-19T17:45:42.627+08:00'})
+PASS 组授权：当前成员 HOST-A 可见 :: [1033]
+PASS 组新增 HOST-B 成员后立即可见两台主机 :: [1033, 900001]
+PASS 组移除 HOST-B 成员后立即不再可见 :: [1033]
+PASS 管理员改用户显示名 200 :: (200, {'id': 155926, 'username': 'w1user673535', 'displayName': 'W1 受限用户-改', 'status': 'ACTIVE', 'mustChangePassword': False, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': '2026-12-19T17:45:38.445+08:00', 'createdAt': '2026-12-19T17:45:38.065+08:00', 'updatedAt': '2026-12-19T17:45:43.97
+PASS 移除最后管理员 ADMIN 角色被拒 409 LAST_ADMIN_PROTECTED :: (409, {'code': 'LAST_ADMIN_PROTECTED', 'message': '不能禁用或降级最后一个启用的管理员', 'timestamp': '2026-12-19T17:45:43.984290793+08:00'})
+PASS 禁用最后管理员被拒 409（LAST_ADMIN_PROTECTED/CANNOT_DISABLE_SELF） :: (409, {'code': 'CANNOT_DISABLE_SELF', 'message': '不能禁用当前登录的自己', 'timestamp': '2026-12-19T17:45:43.988824507+08:00'})
+PASS 内置 ADMIN 角色不可删除 409 :: (409, {'code': 'BUILTIN_ROLE_PROTECTED', 'message': '内置角色不可删除', 'timestamp': '2026-12-19T17:45:43.992169079+08:00'})
+PASS 仍被用户引用的角色不可删除 409 ROLE_IN_USE :: (409, {'code': 'ROLE_IN_USE', 'message': '角色仍被用户引用，不能删除', 'timestamp': '2026-12-19T17:45:43.99546319+08:00'})
+PASS 禁用普通用户 200 :: (200, {'id': 155926, 'username': 'w1user673535', 'displayName': 'W1 受限用户-改', 'status': 'DISABLED', 'mustChangePassword': False, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': '2026-12-19T17:45:38.445+08:00', 'createdAt': '2026-12-19T17:45:38.065+08:00', 'updatedAt': '2026-12-19T17:45:43.
+PASS 禁用后该用户已有会话立即失效 401 :: (401, {'code': 'UNAUTHENTICATED', 'message': '未登录或会话已过期，请重新登录', 'timestamp': '2026-12-19T17:45:44.00428165+08:00'})
+PASS 被禁用用户不能登录（401 BAD_CREDENTIALS） :: (401, {'code': 'BAD_CREDENTIALS', 'message': '账号或密码错误', 'timestamp': '2026-12-19T17:45:44.059983346+08:00'})
+PASS 重新启用后可登录 :: ACTIVE
+PASS 管理员重置普通用户口令 200，mustChangePassword=true :: (200, {'ok': True, 'userId': 155926, 'mustChangePassword': True, 'reloginRequired': True, 'sessionsRevoked': 1})
+PASS 重置口令后该用户旧会话失效 401 :: 401
+PASS 重置后的临时口令可登录且强制改密 :: True
+PASS 错误口令连续 5 次均为 401 BAD_CREDENTIALS :: [401, 401, 401, 401, 401]
+PASS 第 5 次失败后账号锁定：正确口令也返回 429 ACCOUNT_LOCKED :: (429, {'code': 'ACCOUNT_LOCKED', 'message': '账号连续登录失败已锁定，请稍后再试', 'timestamp': '2026-12-19T17:45:44.649369823+08:00'})
+PASS 锁定写入审计 auth.account.locked :: 1
+PASS 管理员恢复 ACTIVE 后锁定解除，可正常登录 :: (200, True)
+PASS 同一 IP 窗口内失败达阈值后 429 TOO_MANY_ATTEMPTS :: [401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 429]
+PASS IP 节流拒绝写入登录失败审计 :: 278
+PASS IP 节流后重启平台健康检查 UP
+PASS 节流窗口清除后管理员成功登录，IP 失败计数被重置（后续管理操作可用）
+PASS 重启前新建管理员会话可用 :: 200
+PASS 平台重启后健康检查 UP
+PASS 平台重启后未过期的 DB 会话仍有效（无需重登） :: 200
+PASS 重启后 me 仍认证为 admin 且 CSRF 有效 :: 200
+PASS logout 200 :: (200, {'ok': True})
+PASS logout 后原 Cookie 立即失效 401 :: 401
+PASS logout 后 me 返回未认证 :: {'authEnabled': True, 'authenticated': False}
+PASS 管理员主会话在重启 + 其他会话 logout 后仍有效
+PASS 审计按 action+resourceId 查到 user.create 成功记录，含操作人 admin/时间 :: 1
+PASS 审计按 userId+action 查到改密成功记录 :: 1
+PASS 角色授权变更写审计 role.update :: 37
+PASS 审计按资源对象查 HOST-B 相关成功/拒绝记录 :: 56
+PASS AUDIT_LOG.DETAIL_JSON 不含任何测试口令明文；所有口令均为 BCrypt 哈希 :: ['登录使用时间 : 2.640(ms)', '\x1b]0;127.0.0.1 : 5237 / DEMX_W1 \x07disql V8', '1          0', '1          0']
+PASS 审计中无 CSRF 明文；USER_SESSION.CSRF_HASH 存 SHA-256 非明文，且当前会话绑定该哈希（CSRF_HASH 命中 1、明文命中 0） :: ['0', '0', '1', '33']
+TOTAL 102/102

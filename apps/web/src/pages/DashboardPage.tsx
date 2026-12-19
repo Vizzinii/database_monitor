@@ -33,6 +33,9 @@ export default function DashboardPage() {
 
   function openNode(n: ResourceMapNode) {
     setSelected(n);
+  }
+
+  function openNodeDetail(n: ResourceMapNode) {
     if (n.resourceType === 'HOST') navigate('/hosts/' + n.resourceId);
     else if (n.resourceType === 'DB') navigate('/databases/' + n.resourceId);
     else navigate('/processes');
@@ -112,17 +115,22 @@ export default function DashboardPage() {
                   <span><span className="w2-dot w2-dot-err" />有未恢复告警</span>
                   <span><span className="w2-dot w2-dot-unknown" />未知</span>
                 </div>
-                <div className="form-hint">点击节点进入对应资源详情。颜色仅由真实状态/告警数映射，不表示虚构的评分；空态不渲染假点。</div>
+                <div className="form-hint">点击节点在下方查看该资源趋势（P2 修复：不再立刻跳离大盘）；“查看详情”进入资源详情。颜色仅由真实状态/告警数映射，不表示虚构的评分；空态不渲染假点。</div>
               </section>
             </div>
 
-            {selected && selected.resourceType !== 'PROCESS' && (
+            {selected && (
               <section style={{ marginTop: 12 }}>
-                <div className="form-hint">已选：{selected.resourceType} / {selected.name}（{selected.resourceId}）</div>
+                <div className="form-hint">已选：{selected.resourceType} / {selected.name}（{selected.resourceId}）
+                  {' '}<button type="button" className="link-btn" onClick={() => openNodeDetail(selected)} data-testid="dashboard-node-detail">查看详情</button>
+                </div>
                 <TrendSection resourceType={selected.resourceType} resourceId={selected.resourceId} testId="dashboard-trend"
                   specs={selected.resourceType === 'HOST' ? [
                     { metric: 'host.cpu.usage_percent', title: 'CPU 使用率', unit: '%', color: '#2f6bff' },
                     { metric: 'host.memory.usage_percent', title: '内存使用率', unit: '%', color: '#18a07c' },
+                  ] : selected.resourceType === 'PROCESS' ? [
+                    { metric: 'process.cpu.usage_percent', title: '进程 CPU 使用率', unit: '%', color: '#2f6bff' },
+                    { metric: 'process.memory.usage_percent', title: '进程内存占用率', unit: '%', color: '#18a07c' },
                   ] : [
                     { metric: 'db.sessions.total', title: '会话总数', unit: '', color: '#2f6bff' },
                     { metric: 'db.qps', title: 'QPS', unit: '/s', color: '#18a07c' },

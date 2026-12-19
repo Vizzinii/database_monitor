@@ -66,7 +66,7 @@ export default function AlertSilencesPage() {
                       <td>{s.active ? <span className="w2-chip w2-chip-ok">生效中</span> : <span className="w2-chip w2-chip-muted">未生效/已过期</span>}</td>
                       <td className="small">{s.reason || '—'}</td>
                       <td className="small">{s.createdByName || '—'}</td>
-                      <td>{canManage && s.active && <button type="button" className="link-btn link-danger" onClick={() => setCancelling(s)}>取消</button>}</td>
+                      <td>{canManage && !s.cancelledAt && <button type="button" className="link-btn link-danger" onClick={() => setCancelling(s)}>取消</button>}</td>
                     </tr>
                   ))}
                 </tbody>

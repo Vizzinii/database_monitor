@@ -1,0 +1,24 @@
+-- =====================================================================
+-- W2 审批整改（2026-12-19）：
+--   * P0-1：ALERT_CLOSE_SUPPRESSION 记录“人工 CLOSE 之后、条件尚未恢复”的抑制；
+--     （RULE_ID, RESOURCE_TYPE, RESOURCE_ID）唯一。CLOSED 事件是终态，不再进入活跃事件查询。
+--     条件恢复（OK 非命中样本）时删除该行并清零连续计数，之后新一轮连续命中可正常触发 ACTIVE。
+--   * P1-1：逻辑删除后同名重建：原先建在 NAME 上的全局唯一索引会阻止 reused name，
+--     改为普通索引 + 服务层仅对 DELETED_AT IS NULL 的记录做唯一性校验。
+-- 只增不改 V001–V013。
+-- =====================================================================
+
+CREATE TABLE ALERT_CLOSE_SUPPRESSION (
+    ID BIGINT PRIMARY KEY,
+    RULE_ID BIGINT NOT NULL,
+    RESOURCE_TYPE VARCHAR(16) NOT NULL,
+    RESOURCE_ID BIGINT NOT NULL,
+    EVENT_ID BIGINT NOT NULL,
+    CREATED_AT TIMESTAMP NOT NULL
+);
+CREATE UNIQUE INDEX UX_ALERT_CLOSE_SUPPRESSION ON ALERT_CLOSE_SUPPRESSION (RULE_ID, RESOURCE_TYPE, RESOURCE_ID);
+
+DROP INDEX UX_W2_ALERT_TEMPLATE_NAME;
+DROP INDEX UX_W2_NOTIFY_CHANNEL_NAME;
+CREATE INDEX IDX_W2_ALERT_TEMPLATE_LOOKUP ON ALERT_TEMPLATE (NAME, DELETED_AT);
+CREATE INDEX IDX_W2_NOTIFY_CHANNEL_LOOKUP ON NOTIFY_CHANNEL (NAME, DELETED_AT);

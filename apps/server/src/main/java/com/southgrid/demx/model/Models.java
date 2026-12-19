@@ -97,7 +97,22 @@ public final class Models {
                              int consecutiveCount, LocalDateTime lastEvaluatedAt, String message,
                              LocalDateTime createdAt, LocalDateTime updatedAt, String ruleName, String targetType,
                              String metric, String compareOp, Double thresholdValue, String severity,
-                             Integer durationSec, Integer consecutiveTimes) {
+                             Integer durationSec, Integer consecutiveTimes, LocalDateTime acknowledgedAt,
+                             String acknowledgedBy, LocalDateTime ignoredAt, String ignoredBy,
+                             LocalDateTime closedAt, String closedBy) {
+        /** W1/W2 兼容构造（无处置时间字段）。 */
+        public AlertEvent(long id, long ruleId, String resourceType, long resourceId, String status,
+                          LocalDateTime startedAt, LocalDateTime resolvedAt, Double triggerValue, Double lastValue,
+                          int consecutiveCount, LocalDateTime lastEvaluatedAt, String message,
+                          LocalDateTime createdAt, LocalDateTime updatedAt, String ruleName, String targetType,
+                          String metric, String compareOp, Double thresholdValue, String severity,
+                          Integer durationSec, Integer consecutiveTimes) {
+            this(id, ruleId, resourceType, resourceId, status, startedAt, resolvedAt, triggerValue, lastValue,
+                consecutiveCount, lastEvaluatedAt, message, createdAt, updatedAt, ruleName, targetType, metric,
+                compareOp, thresholdValue, severity, durationSec, consecutiveTimes, null, null, null, null,
+                null, null);
+        }
+
         /** W0-B/内存测试兼容构造（无快照）。 */
         public AlertEvent(long id, long ruleId, String resourceType, long resourceId, String status,
                           LocalDateTime startedAt, LocalDateTime resolvedAt, Double triggerValue, Double lastValue,

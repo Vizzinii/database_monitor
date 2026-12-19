@@ -26,7 +26,8 @@ public class AlertStore {
     private static final String EVENT_COLS =
         "ID, RULE_ID, RESOURCE_TYPE, RESOURCE_ID, STATUS, STARTED_AT, RESOLVED_AT, TRIGGER_VALUE, LAST_VALUE, "
             + "CONSECUTIVE_COUNT, LAST_EVALUATED_AT, MESSAGE, CREATED_AT, UPDATED_AT, RULE_NAME, TARGET_TYPE, "
-            + "METRIC, COMPARE_OP, THRESHOLD_VALUE, SEVERITY, DURATION_SEC, CONSECUTIVE_TIMES";
+            + "METRIC, COMPARE_OP, THRESHOLD_VALUE, SEVERITY, DURATION_SEC, CONSECUTIVE_TIMES, ACKNOWLEDGED_AT, "
+            + "ACKNOWLEDGED_BY, IGNORED_AT, IGNORED_BY, CLOSED_AT, CLOSED_BY";
     private static final String STATE_COLS =
         "ID, RULE_ID, RESOURCE_TYPE, RESOURCE_ID, CONSECUTIVE_COUNT, FIRST_HIT_AT, LAST_EVALUATED_AT, LAST_VALUE, "
             + "UPDATED_AT";
@@ -66,7 +67,9 @@ public class AlertStore {
             Rows.ldt(rs, "LAST_EVALUATED_AT"), rs.getString("MESSAGE"), Rows.ldt(rs, "CREATED_AT"),
             Rows.ldt(rs, "UPDATED_AT"), rs.getString("RULE_NAME"), rs.getString("TARGET_TYPE"),
             rs.getString("METRIC"), rs.getString("COMPARE_OP"), Rows.doubleObj(rs, "THRESHOLD_VALUE"),
-            rs.getString("SEVERITY"), Rows.intObj(rs, "DURATION_SEC"), Rows.intObj(rs, "CONSECUTIVE_TIMES"));
+            rs.getString("SEVERITY"), Rows.intObj(rs, "DURATION_SEC"), Rows.intObj(rs, "CONSECUTIVE_TIMES"),
+            Rows.ldt(rs, "ACKNOWLEDGED_AT"), rs.getString("ACKNOWLEDGED_BY"), Rows.ldt(rs, "IGNORED_AT"),
+            rs.getString("IGNORED_BY"), Rows.ldt(rs, "CLOSED_AT"), rs.getString("CLOSED_BY"));
     }
 
     public static AlertState mapState(ResultSet rs, int rowNum) throws SQLException {
@@ -177,6 +180,7 @@ public class AlertStore {
 
     public void deleteStatesForRule(long ruleId) {
         jdbc.update("DELETE FROM ALERT_STATE WHERE RULE_ID=?", ruleId);
+        jdbc.update("DELETE FROM ALERT_CLOSE_SUPPRESSION WHERE RULE_ID=?", ruleId);
     }
 
     public void deletePolicyForRule(long ruleId) {
@@ -192,10 +196,43 @@ public class AlertStore {
 
     public AlertEvent findActiveEvent(long ruleId, String resourceType, long resourceId) {
         List<AlertEvent> list = jdbc.query("SELECT " + EVENT_COLS + " FROM ALERT_EVENT WHERE RULE_ID=? "
-            + "AND RESOURCE_TYPE=? AND RESOURCE_ID=? AND STATUS IN ('ACTIVE','ACKNOWLEDGED','IGNORED','CLOSED') "
-            + "ORDER BY CASE WHEN STATUS='CLOSED' THEN 1 ELSE 0 END, ID", AlertStore::mapEvent,
+            + "AND RESOURCE_TYPE=? AND RESOURCE_ID=? AND STATUS IN ('ACTIVE','ACKNOWLEDGED','IGNORED') "
+            + "ORDER BY ID", AlertStore::mapEvent,
             ruleId, resourceType, resourceId);
         return list.isEmpty() ? null : list.get(0);
+    }
+
+    /**
+     * W2 审批整改 P0-2：评估事务内对“未结事件”行加数据库锁（规则行锁之后的第二把锁，与 dispose 的
+     * 规则→事件锁顺序一致）；CLOSED 是终态，不在此查询内（其抑制由 ALERT_CLOSE_SUPPRESSION 负责）。
+     */
+    public AlertEvent lockActiveEvent(long ruleId, String resourceType, long resourceId) {
+        List<AlertEvent> list = jdbc.query("SELECT " + EVENT_COLS + " FROM ALERT_EVENT WHERE RULE_ID=? "
+            + "AND RESOURCE_TYPE=? AND RESOURCE_ID=? AND STATUS IN ('ACTIVE','ACKNOWLEDGED','IGNORED') "
+            + "ORDER BY ID FOR UPDATE", AlertStore::mapEvent, ruleId, resourceType, resourceId);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    // ------------------------------------------------------------ W2 审批整改：CLOSED 抑制
+
+    public Long findCloseSuppression(long ruleId, String resourceType, long resourceId) {
+        List<Long> list = jdbc.queryForList("SELECT EVENT_ID FROM ALERT_CLOSE_SUPPRESSION WHERE RULE_ID=? "
+            + "AND RESOURCE_TYPE=? AND RESOURCE_ID=?", Long.class, ruleId, resourceType, resourceId);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
+    /** 人工关闭时登记抑制（同一 rule×resource 只保留一条）；由 dispose 在同一事务内调用。 */
+    public void insertCloseSuppression(long id, long ruleId, String resourceType, long resourceId, long eventId,
+                                       LocalDateTime now) {
+        jdbc.update("DELETE FROM ALERT_CLOSE_SUPPRESSION WHERE RULE_ID=? AND RESOURCE_TYPE=? AND RESOURCE_ID=?",
+            ruleId, resourceType, resourceId);
+        jdbc.update("INSERT INTO ALERT_CLOSE_SUPPRESSION (ID, RULE_ID, RESOURCE_TYPE, RESOURCE_ID, EVENT_ID, "
+            + "CREATED_AT) VALUES (?,?,?,?,?,?)", id, ruleId, resourceType, resourceId, eventId, Rows.ts(now));
+    }
+
+    public void deleteCloseSuppression(long ruleId, String resourceType, long resourceId) {
+        jdbc.update("DELETE FROM ALERT_CLOSE_SUPPRESSION WHERE RULE_ID=? AND RESOURCE_TYPE=? AND RESOURCE_ID=?",
+            ruleId, resourceType, resourceId);
     }
 
     public List<AlertEvent> listEvents(String status, Long ruleId, String resourceType, Long resourceId, int limit) {
@@ -280,6 +317,8 @@ public class AlertStore {
     /** 清理某资源在全部规则下的连续命中状态（资源删除 / 规则目标或指标变化时避免孤立状态）。 */
     public void deleteStatesForResource(String resourceType, long resourceId) {
         jdbc.update("DELETE FROM ALERT_STATE WHERE RESOURCE_TYPE=? AND RESOURCE_ID=?", resourceType, resourceId);
+        jdbc.update("DELETE FROM ALERT_CLOSE_SUPPRESSION WHERE RESOURCE_TYPE=? AND RESOURCE_ID=?",
+            resourceType, resourceId);
     }
 
     // ------------------------------------------------------------------ states

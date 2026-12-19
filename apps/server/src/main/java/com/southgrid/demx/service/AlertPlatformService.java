@@ -30,6 +30,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -101,7 +102,8 @@ public class AlertPlatformService {
     }
 
     public Map<String, Object> createTemplate(TemplateRequest req) {
-        permissions.require("alert.manage");
+        // W2 审批整改 P0-3：模板是全局治理对象，写操作仅超级管理员（与 W1 资源组/角色治理一致）。
+        permissions.requireSuperAdmin("alert.manage");
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
         }
@@ -127,7 +129,7 @@ public class AlertPlatformService {
     }
 
     public Map<String, Object> updateTemplate(long id, TemplateRequest req) {
-        permissions.require("alert.manage");
+        permissions.requireSuperAdmin("alert.manage");
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
         }
@@ -149,8 +151,7 @@ public class AlertPlatformService {
             store.updateTemplate(id, name, desc, enabled, times.now());
             if (req.rules() != null) {
                 List<RuleValue> rules = validateRules(req.rules(), true);
-                store.deleteTemplateRules(id);
-                insertRules(id, rules);
+                syncTemplateRules(id, rules);
             }
             // 模板/规则/启用态变化：把所有引用该模板的配置生成规则同步为最新定义。
             resyncConfigsOfTemplate(id);
@@ -160,7 +161,7 @@ public class AlertPlatformService {
     }
 
     public Map<String, Object> copyTemplate(long id) {
-        permissions.require("alert.manage");
+        permissions.requireSuperAdmin("alert.manage");
         TemplateRow src = store.findTemplate(id);
         if (src == null) {
             throw ApiException.notFound("告警模板不存在: " + id);
@@ -185,7 +186,7 @@ public class AlertPlatformService {
     }
 
     public Map<String, Object> deleteTemplate(long id) {
-        permissions.require("alert.manage");
+        permissions.requireSuperAdmin("alert.manage");
         TemplateRow existing = store.findTemplate(id);
         if (existing == null) {
             throw ApiException.notFound("告警模板不存在: " + id);
@@ -243,6 +244,7 @@ public class AlertPlatformService {
     }
 
     private static final class RuleValue {
+        Long id;
         String metric, op, severity, description, agg;
         double threshold;
         int window, consecutive, duration;
@@ -303,6 +305,7 @@ public class AlertPlatformService {
             }
             String desc = truncate(trim(r.description()), 500);
             RuleValue v = new RuleValue();
+            v.id = r.id();
             v.metric = metric;
             v.op = op;
             v.threshold = r.thresholdValue();
@@ -323,6 +326,44 @@ public class AlertPlatformService {
         for (RuleValue r : rules) {
             store.insertTemplateRule(store.nextId(), templateId, i++, r.metric, r.op, r.threshold, r.window,
                 r.agg, r.consecutive, r.duration, r.severity, r.enabled, r.description);
+        }
+    }
+
+    /**
+     * W2 审批整改 P0-6：编辑模板时按规则 ID 就地同步 —— 保留的规则沿用原 TEMPLATE_RULE_ID
+     * （配置生成的 ALERT_RULE 依旧按 TEMPLATE_RULE_ID 匹配，不会全部被停用而误关活动事件），
+     * 仅删除请求中移除的规则、仅插入新增规则；seq 按请求顺序重排。
+     */
+    private void syncTemplateRules(long templateId, List<RuleValue> rules) {
+        List<TemplateRuleRow> existing = store.listTemplateRules(templateId);
+        Set<Long> existingIds = new HashSet<>();
+        for (TemplateRuleRow row : existing) {
+            existingIds.add(row.id());
+        }
+        Set<Long> kept = new HashSet<>();
+        int seq = 0;
+        for (RuleValue r : rules) {
+            if (r.id != null) {
+                if (!existingIds.contains(r.id)) {
+                    throw ApiException.badRequest("rules[" + seq + "].id 不属于本模板: " + r.id);
+                }
+                if (!kept.add(r.id)) {
+                    throw ApiException.badRequest("rules 中重复的规则 id: " + r.id);
+                }
+                store.updateTemplateRule(r.id, seq, r.metric, r.op, r.threshold, 0, "last", r.consecutive,
+                    r.duration, r.severity, r.enabled, r.description);
+            } else {
+                long nid = store.nextId();
+                store.insertTemplateRule(nid, templateId, seq, r.metric, r.op, r.threshold, 0, "last",
+                    r.consecutive, r.duration, r.severity, r.enabled, r.description);
+                kept.add(nid);
+            }
+            seq++;
+        }
+        for (TemplateRuleRow row : existing) {
+            if (!kept.contains(row.id())) {
+                store.deleteTemplateRule(row.id());
+            }
         }
     }
 
@@ -577,6 +618,14 @@ public class AlertPlatformService {
      *   - 删除模板规则/删配置均走“停用不硬删”，历史事件通过 ALERT_EVENT 快照仍完整可读。
      */
     private void syncConfigRules(ConfigRow cfg) {
+        syncConfigRules(cfg, false);
+    }
+
+    /**
+     * @param internalCascade 资源删除级联路径（调用方只有 host.manage/db.manage，没有 alert.manage）：
+     *                        只是停用被删除资源配置所生成的规则，使用 AlertEngine 的内部同步入口。
+     */
+    private void syncConfigRules(ConfigRow cfg, boolean internalCascade) {
         TemplateRow template = store.findTemplate(cfg.templateId());
         List<TemplateRuleRow> trules = template == null ? List.of() : store.listTemplateRules(template.id());
         Map<String, TemplateRuleRow> desired = new LinkedHashMap<>();
@@ -599,14 +648,22 @@ public class AlertPlatformService {
             TemplateRuleRow want = desired.get(key);
             if (want == null) {
                 if (ex.enabled()) {
-                    alerts.updateConfiguredRule(ex.id(), requestFromExisting(ex, false));
+                    if (internalCascade) {
+                        alerts.updateConfiguredRuleInternal(ex.id(), requestFromExisting(ex, false));
+                    } else {
+                        alerts.updateConfiguredRule(ex.id(), requestFromExisting(ex, false));
+                    }
                 }
                 continue;
             }
             handled.add(want.id());
             AlertRuleRequest req = requestFromTemplate(cfg, template, want);
             if (differs(ex, req, cfg.targetId(), want.id())) {
-                alerts.updateConfiguredRule(ex.id(), req);
+                if (internalCascade) {
+                    alerts.updateConfiguredRuleInternal(ex.id(), req);
+                } else {
+                    alerts.updateConfiguredRule(ex.id(), req);
+                }
             }
         }
         for (TemplateRuleRow want : desired.values()) {
@@ -663,7 +720,7 @@ public class AlertPlatformService {
             store.softDeleteConfig(cfg.id(), now);
             ConfigRow disabled = new ConfigRow(cfg.id(), cfg.name(), cfg.description(), cfg.templateId(),
                 cfg.targetType(), cfg.targetId(), false, cfg.createdBy(), cfg.createdAt(), now);
-            syncConfigRules(disabled);
+            syncConfigRules(disabled, true);
             notifyStore.replaceConfigChannels(cfg.id(), List.of(), now);
         }
     }
@@ -721,12 +778,21 @@ public class AlertPlatformService {
         // 查看权限 + 对象范围（对已删除资源的历史事件由 AlertEngine 的规则处理）
         alerts.getEvent(id);
         String finalNote = note;
+        String[] fromRef = new String[1];
         tx.executeWithoutResult(status -> {
+            // W2 审批整改 P0-2：与 evaluateOne 采用同一数据库行锁顺序 —— 先锁 ALERT_RULE（若规则仍存在），
+            // 再锁 ALERT_EVENT。evaluate 持有规则锁后对事件行 FOR UPDATE，因此处置提交后 evaluate 会读到
+            // 最新状态，不会把 ACKNOWLEDGED/IGNORED/CLOSED 回写覆盖为 ACTIVE/RESOLVED。
+            AlertEvent probe = alertStore.findEvent(id);
+            if (probe != null) {
+                alertStore.lockRule(probe.ruleId());
+            }
             AlertEvent ev = store.lockEvent(id);
             if (ev == null) {
                 throw ApiException.notFound("告警事件不存在: " + id);
             }
             String from = ev.status();
+            fromRef[0] = from;
             if (!allowedFrom(action).contains(from)) {
                 throw ApiException.conflict("ILLEGAL_TRANSITION",
                     "事件当前状态 " + from + " 不允许 " + action + "（支持：" + allowedFrom(action) + "）");
@@ -750,6 +816,12 @@ public class AlertPlatformService {
                 throw ApiException.conflict("EVENT_TRANSITION_CONFLICT", "事件状态已变化，请刷新页面");
             }
             store.insertAction(store.nextId(), id, action, from, to, actorId, actor, finalNote, now);
+            boolean closed = "CLOSE".equals(action);
+            if (closed) {
+                // P0-1：人工关闭后到条件恢复前，该 rule×resource 的持续命中保持抑制、不新建/不重开事件。
+                alertStore.insertCloseSuppression(store.nextId(), ev.ruleId(), ev.resourceType(), ev.resourceId(),
+                    id, now);
+            }
             AlertRule rule = alertStore.findRule(ev.ruleId());
             Long configId = rule == null ? null : rule.configId();
             if (configId != null) {
@@ -764,7 +836,7 @@ public class AlertPlatformService {
             }
         });
         Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("from", null);
+        detail.put("from", fromRef[0]);
         detail.put("note", finalNote);
         if (audit != null) {
             audit.success("alert.event." + action.toLowerCase(Locale.ROOT), "ALERT_EVENT", id, detail);
@@ -827,6 +899,8 @@ public class AlertPlatformService {
         Long scopeId = req.scopeId();
         String resourceType = upper(req.resourceType());
         if ("GLOBAL".equals(scope)) {
+            // W2 审批整改 P0-3：全局静默影响全平台，非受限对象范围，只有超级管理员可创建。
+            permissions.requireSuperAdmin("alert.manage");
             scopeId = null;
             resourceType = null;
         } else if ("CONFIG".equals(scope)) {
@@ -879,6 +953,22 @@ public class AlertPlatformService {
         SilenceRow s = store.findSilence(id);
         if (s == null) {
             throw ApiException.notFound("静默不存在: " + id);
+        }
+        // W2 审批整改 P0-3：取消静默与创建同范围校验 —— 只能取消自己可见对象上的静默；
+        // GLOBAL / 已删除配置的静默只有超级管理员可取消。
+        if ("GLOBAL".equals(s.scopeType())) {
+            permissions.requireSuperAdmin("alert.manage");
+        } else if ("CONFIG".equals(s.scopeType())) {
+            ConfigRow c = s.scopeId() == null ? null : store.findConfig(s.scopeId());
+            if (c == null) {
+                permissions.requireSuperAdmin("alert.manage");
+            } else {
+                permissions.require("alert.manage", c.targetType(), c.targetId());
+            }
+        } else if ("RESOURCE".equals(s.scopeType()) && s.resourceType() != null && s.scopeId() != null) {
+            permissions.require("alert.manage", s.resourceType(), s.scopeId());
+        } else {
+            permissions.requireSuperAdmin("alert.manage");
         }
         if (s.cancelledAt() != null) {
             throw ApiException.conflict("SILENCE_ALREADY_CANCELLED", "静默已取消");

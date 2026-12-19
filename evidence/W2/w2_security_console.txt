@@ -3,26 +3,26 @@ SQL> COMMIT;
 SQL> 
 
 PASS 管理员创建模板 :: 201
-PASS 管理员创建绑定未授权主机 B 的配置 :: (201, "{'id': 7000, 'name': 'W2安全配置-B-666262', 'description': None, 'templateId': 6997, 'templateName': 'W2安全模板-666262', 'targetType': 'HOST', 'targetId': 90")
-PASS 创建只授权主机 A 的自定义只读角色 :: (201, "{'id': 7004, 'code': 'W2VIEW666262', 'name': 'W2 受限只读', 'description': None, 'builtin': False, 'permissions': ['host.view', 'db.view', 'alert.view'], ")
+PASS 管理员创建绑定未授权主机 B 的配置 :: (201, "{'id': 83807, 'name': 'W2安全配置-B-673099', 'description': None, 'templateId': 83804, 'templateName': 'W2安全模板-673099', 'targetType': 'HOST', 'targetId': ")
+PASS 创建只授权主机 A 的自定义只读角色 :: (201, "{'id': 83811, 'code': 'W2VIEW673099', 'name': 'W2 受限只读', 'description': None, 'builtin': False, 'permissions': ['host.view', 'db.view', 'alert.view'],")
 PASS 创建受限用户 :: 201
-PASS 受限用户首次改密并登录成功 :: w2user666262
-PASS 受限用户告警配置列表不含未授权主机 B 的配置 :: [1666, 2641, 3473, 5196, 5772]
+PASS 受限用户首次改密并登录成功 :: w2user673099
+PASS 受限用户告警配置列表不含未授权主机 B 的配置 :: [1666, 2641, 3473, 5196, 5772, 7041, 83490, 83721]
 PASS 受限用户读未授权配置详情 403 :: 403
 PASS 受限用户（无 alert.manage）创建配置 403 :: 403
-PASS 受限用户进程列表不含未授权主机 B 的进程 :: [2015, 2361, 2896, 3557, 3914, 5657, 5709]
+PASS 受限用户进程列表不含未授权主机 B 的进程 :: [2015, 2361, 2896, 3557, 3914, 5657, 5709, 79836]
 PASS 受限用户读未授权进程详情 403 :: 403
 PASS 受限用户总览主机数=1（只授权主机 A），不含主机 B :: {'total': 1, 'normal': 0, 'warning': 1, 'offline': 0, 'unknown': 0}
-PASS 受限用户资源云点图无主机 B/DB B/进程 B :: 9
+PASS 受限用户资源云点图无主机 B/DB B/进程 B :: 12
 PASS 受限用户查询未授权主机告警事件 403 :: 403
 PASS 受限用户查询未授权 DB 深度快照 403 :: 403
-PASS 受限用户不限筛选的告警事件列表不含未授权主机 B :: 8
+PASS 受限用户不限筛选的告警事件列表不含未授权主机 B :: 17
 PASS 受限用户创建静默 403（无 alert.manage） :: 403
 PASS 受限用户创建通知渠道 403 :: 403
 PASS 通知渠道 GET 不返回明文 secret/password（只掩码） :: 200
-PASS 审计包含 alert.config.create（操作人 admin） :: 10
-PASS 审计包含 alert.template.create :: 11
-PASS 创建 GLOBAL 静默 201 active=true :: (201, "{'id': 7037, 'name': 'W2静默夹具-666262', 'scopeType': 'GLOBAL', 'scopeId': None, 'resourceType': None, 'startAt': '2026-12-19T15:43:22+08:00', 'endAt': '")
+PASS 审计包含 alert.config.create（操作人 admin） :: 23
+PASS 审计包含 alert.template.create :: 27
+PASS 创建 GLOBAL 静默 201 active=true :: (201, "{'id': 83832, 'name': 'W2静默夹具-673099', 'scopeType': 'GLOBAL', 'scopeId': None, 'resourceType': None, 'startAt': '2026-12-19T17:37:20+08:00', 'endAt': ")
 PASS 创建带通知渠道的 HOST 配置（静默中） :: 201
 PASS 静默期间事件仍生成（ACTIVE）
 PASS 静默期间该事件未入队任何通知记录（只抑制通知）

@@ -110,6 +110,7 @@ async function apiMetricCatalog(): Promise<MetricInfo[]> {
 }
 
 interface RuleDraft {
+  id?: number | null;
   metric: string;
   compareOp: string;
   thresholdValue: string;
@@ -121,7 +122,7 @@ interface RuleDraft {
 }
 
 function fromRule(r: AlertTemplateRule): RuleDraft {
-  return { metric: r.metric, compareOp: r.compareOp, thresholdValue: String(r.thresholdValue),
+  return { id: r.id, metric: r.metric, compareOp: r.compareOp, thresholdValue: String(r.thresholdValue),
     consecutiveTimes: String(r.consecutiveTimes), durationSec: String(r.durationSec || 0),
     severity: r.severity || 'WARN', enabled: r.enabled !== false, description: r.description || '' };
 }
@@ -164,7 +165,7 @@ function TemplateDialog({ template, catalog, onClose, onSaved }: {
     try {
       const body = {
         name: name.trim(), description: description.trim(), enabled,
-        rules: rules.map((r) => ({ metric: r.metric, compareOp: r.compareOp, thresholdValue: Number(r.thresholdValue),
+        rules: rules.map((r) => ({ ...(r.id ? { id: r.id } : {}), metric: r.metric, compareOp: r.compareOp, thresholdValue: Number(r.thresholdValue),
           windowSec: 0, aggFunc: 'last', consecutiveTimes: Number(r.consecutiveTimes),
           durationSec: Number(r.durationSec), severity: r.severity, enabled: r.enabled, description: r.description.trim() })),
       };

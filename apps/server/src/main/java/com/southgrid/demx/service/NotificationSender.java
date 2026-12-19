@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.InetSocketAddress;
+import java.net.InetAddress;
 import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,6 +24,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.SSLParameters;
 import org.springframework.stereotype.Component;
 
 /**
@@ -33,6 +35,10 @@ import org.springframework.stereotype.Component;
 public class NotificationSender {
     public record SendResult(boolean ok, String error, long durationMs) {
     }
+
+    /** 复用的 HttpClient（避免每次 Webhook 发送创建新线程池）；每次请求仍受 request timeout 约束。 */
+    private final HttpClient sharedClient = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(10)).build();
 
     public SendResult send(String type, Map<String, Object> cfg, String payloadJson) {
         long start = System.currentTimeMillis();
@@ -57,6 +63,7 @@ public class NotificationSender {
     private void sendSmtp(Map<String, Object> cfg, String payloadJson) throws Exception {
         String host = str(cfg.get("host"), "");
         int port = integer(cfg.get("port"), 25);
+        assertHostAllowed(host, bool(cfg.get("allowPrivate")));
         if (host.isBlank() || port < 1 || port > 65535) {
             throw new IllegalArgumentException("SMTP host/port 配置无效");
         }
@@ -64,12 +71,17 @@ public class NotificationSender {
         String username = str(cfg.get("username"), "");
         String password = str(cfg.get("password"), "");
         String from = str(cfg.get("from"), username);
-        if (from.isBlank()) {
+        if (from.isBlank() || !validMailbox(from)) {
             throw new IllegalArgumentException("SMTP from 必填");
         }
         List<String> recipients = stringList(cfg.get("recipients"));
         if (recipients.isEmpty()) {
             throw new IllegalArgumentException("SMTP recipients 至少一个");
+        }
+        for (String rcpt : recipients) {
+            if (!validMailbox(rcpt)) {
+                throw new IllegalArgumentException("SMTP 收件人格式非法");
+            }
         }
         int timeoutMs = Math.max(1, Math.min(60, integer(cfg.get("timeoutSec"), 10))) * 1000;
         Socket socket = openSocket(host, port, timeoutMs, "SSL".equals(tls));
@@ -81,6 +93,7 @@ public class NotificationSender {
                 expect(io.command("STARTTLS"), 220);
                 SSLSocket ssl = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
                     .createSocket(socket, host, port, true);
+                verifyHostname(ssl);
                 ssl.startHandshake();
                 socket = ssl;
                 io = new SmtpIo(socket);
@@ -136,6 +149,7 @@ public class NotificationSender {
             Socket s = SSLSocketFactory.getDefault().createSocket();
             s.connect(new InetSocketAddress(host, port), timeoutMs);
             s.setSoTimeout(timeoutMs);
+            verifyHostname((SSLSocket) s);
             ((SSLSocket) s).startHandshake();
             return s;
         }
@@ -143,6 +157,71 @@ public class NotificationSender {
         s.connect(new InetSocketAddress(host, port), timeoutMs);
         s.setSoTimeout(timeoutMs);
         return s;
+    }
+
+    /** W2 审批整改 P0-4：SMTP TLS（SSL/STARTTLS）使用 HTTPS 的端点识别算法校验证书主机名。 */
+    private static void verifyHostname(SSLSocket ssl) {
+        SSLParameters params = ssl.getSSLParameters();
+        params.setEndpointIdentificationAlgorithm("HTTPS");
+        ssl.setSSLParameters(params);
+    }
+
+    /** 严格邮箱地址：单行、不含空白/尖括号/控制字符，长度 ≤ 320；用于 MAIL FROM/RCPT TO/头字段。 */
+    static boolean validMailbox(String s) {
+        if (s == null || s.length() > 320) {
+            return false;
+        }
+        if (s.indexOf('\r') >= 0 || s.indexOf('\n') >= 0 || s.indexOf('<') >= 0 || s.indexOf('>') >= 0) {
+            return false;
+        }
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c <= 0x20 || c == 0x7f) {
+                return false;
+            }
+        }
+        return s.matches("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+            + "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+");
+    }
+
+    /**
+     * W2 审批整改 P0-4：SSRF 目标校验（保存时 + 每次发送前都调用，防 DNS Rebinding）。
+     * allowPrivate=false 时拒绝 loopback/私网/link-local/CGNAT/ULA/组播/未指定地址。
+     */
+    public static void assertHostAllowed(String host, boolean allowPrivate) {
+        if (allowPrivate) {
+            return;
+        }
+        if (host == null || host.isBlank()) {
+            throw new IllegalArgumentException("通知目标主机为空");
+        }
+        try {
+            for (InetAddress a : InetAddress.getAllByName(host)) {
+                if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
+                    || a.isSiteLocalAddress() || a.isMulticastAddress() || isUniqueLocal(a) || isCgnat(a)) {
+                    throw new IllegalArgumentException("SSRF_GUARD: 目标主机属于本机/内网地址；如确认为受信任内网通知目标，"
+                        + "请在渠道配置显式开启 allowPrivate");
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("无法解析通知目标主机: " + host);
+        }
+    }
+
+    private static boolean isUniqueLocal(InetAddress a) {
+        byte[] b = a.getAddress();
+        return b.length == 16 && (b[0] & 0xfe) == 0xfc;
+    }
+
+    private static boolean isCgnat(InetAddress a) {
+        byte[] b = a.getAddress();
+        return b.length == 4 && (b[0] & 0xff) == 100 && (b[1] & 0xc0) == 64;
+    }
+
+    private static boolean bool(Object v) {
+        return v instanceof Boolean b ? b : (v != null && "true".equalsIgnoreCase(String.valueOf(v)));
     }
 
     private static final class SmtpIo {
@@ -198,6 +277,7 @@ public class NotificationSender {
     private void sendWebhook(Map<String, Object> cfg, String payloadJson) throws Exception {
         String url = str(cfg.get("url"), "");
         URI uri = URI.create(url);
+        assertHostAllowed(uri.getHost(), bool(cfg.get("allowPrivate")));
         if (uri.getScheme() == null || !(uri.getScheme().equalsIgnoreCase("http")
             || uri.getScheme().equalsIgnoreCase("https"))) {
             throw new IllegalArgumentException("Webhook URL 必须为 http 或 https");
@@ -207,7 +287,7 @@ public class NotificationSender {
             throw new IllegalArgumentException("Webhook method 必须为 POST/PUT/PATCH");
         }
         int timeoutSec = Math.max(1, Math.min(60, integer(cfg.get("timeoutSec"), 10)));
-        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(timeoutSec)).build();
+        HttpClient client = sharedClient;
         HttpRequest.Builder b = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(timeoutSec));
         boolean hasCt = false;
         Object h = cfg.get("headers");

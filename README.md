@@ -213,5 +213,21 @@ python tests/m3_security_scan.py      # 17：API 安全/凭据/交叉鉴权/本�
 - **基础大盘 & 主题（W2.6）**：/dashboard 资源总览、告警 TOP、资源云点图（HOST/DB/PROCESS 节点着色/点击下钻）；:root[data-theme=dark] 完整 token 覆盖；顶部主题按钮，localStorage demx.theme 持久化（刷新保持）。
 - **深度监控（V013）**：DB_DEEP_SNAPSHOT（KIND/STATUS/ROW_COUNT/DATA_JSON/ERROR_TEXT）；Agent AgentDeepCollector 每 60s 采 SQL_STAT（V$SQL_STAT）、SQL_DETAIL（V$LONG_EXEC_SQLS）、INI（V$DM_INI）、INSTANCE_LOG（V$INSTANCE_LOG_HISTORY）、BACKUP（V$BACKUP_HISTORY）、JOB（V$JOBS_RUNNING）；POST /agent/deep-snapshots；查询 API /api/db-instances/{id}/deep-snapshots|{kind}|sql-stats|sql-details|ini|logs|backups|jobs|deep-history；数据库详情 6 个页签；保留期 snapshot_retention_days 默认 30 天（W2Scheduler 租约清理）。**数据库级 CPU/内存/IO/QPS(IN PL/SQL)/健康度仍不做（—）**，口径文档 docs/metrics/w2-deep-metric-spec.md。
 - **文档**：[告警实体映射](docs/analysis/w2-alert-entity-mapping.md)、[W2 深度指标规格](docs/metrics/w2-deep-metric-spec.md)、[ADR-006](docs/adr/ADR-006-alert-templates-notifications-processes.md)、指标字典 §9（process）、协议 §10（processes / deep-snapshots）。
-- **验证**：JUnit 186/186；w2_e2e 55/55、w2_security 27/27、w2_ui 16/16；W1 auth 回归 102/102；新隔离实例 18085（V001–V013 / 39 表 / 新目录/端口/密钥）；18083 原位升级计数一致。产物 sha256：server 418af965…、Agent 1f6a4a98…、离线包 1a3d56ce…。
+- **验证**：JUnit 186/186（首版）；w2_e2e 55/55、w2_security 27/27、w2_ui 16/16（首版）；W1 auth 回归 102/102；新隔离实例 18085（V001–V013 / 39 表 / 新目录/端口/密钥）；18083 原位升级计数一致。产物 sha256：server 418af965…、Agent 1f6a4a98…、离线包 1a3d56ce…。**首版经审批提出 7 项 P0，见下方“W2 审批整改”。**
 - **W2 未做/遗留（见 W2-已知问题）**：窗口聚合/复合条件（P1）、数据库级 CPU/内存/IO/QPS(IN PL/SQL)/健康度（无口径→—）、通知用户/角色级接收人、JOB 仅运行时视图、SMTP STARTTLS/SSL 分支未 E2E、Windows 进程（W4）、独立 VM/DM 环境复验（沿用 W1-KI-01）。
+
+## W2 审批整改（2026-12-19 晚）
+
+首版交付（140022c / 7b29557，tag w2-accepted / w2-accepted-r2 记录）经审批提出 **7 项 P0 + 7 组 P1 + P2**，已全部整改，详见 [W2-审批整改记录_20261219.md](docs/acceptance/W2-审批整改记录_20261219.md)。
+
+- **P0-1**：新增 `V014 ALERT_CLOSE_SUPPRESSION`（模板规则 id 就地更新 V014 也含）。CLOSED 不再被当未结事件；关闭后持续命中受抑制、不新建；条件恢复删抑制、计数清零，新一轮命中按 consecutiveTimes/durationSec 正常触发。补 consecutiveTimes=3 / durationSec 回归 JUnit。
+- **P0-2**：dispose 先锁 ALERT_RULE 再锁 ALERT_EVENT，evaluateOne 在规则锁后对未结事件 FOR UPDATE（统一锁序），人工状态不再被并发评估回写覆盖。
+- **P0-3**：模板 create/update/copy/delete、通知渠道 create/update/delete/test、GLOBAL 静默 均 requireSuperAdmin；取消静默按作用域对象范围校验；通知记录/重试按关联事件资源对象范围（AlertEngine.canViewEvent）；配置生成规则列表/详情按 targetResource 过滤。
+- **P0-4**：SMTP from/recipients 严格邮箱校验（禁 CR/LF/<>）；SSRF 在保存时与**每次发送前**复验（allowPrivate=true 需超管创建）；SMTP SSL/STARTTLS 设置 SSLParameters endpoint identification=HTTPS。
+- **P0-5**：SSE tick 用 AuthService.validateSessionById 只读复验（登出/过期/禁用立即断开）+ 最新权限重建；全局 200 / 单会话 8 连接上限（429 SSE_LIMIT）；subscribe 不再调用全量 tick、不污染请求线程 AuthContext。
+- **P0-6**：模板规则编辑按 id 就地更新（保留 TEMPLATE_RULE_ID），仅增删差异项；前端回传规则 id；活动事件不被误关，无孤儿规则。
+- **P0-7**：AlertTabs 增加“通知渠道/通知记录”入口（7 页签）；Notify 页面统一 AlertTabs；后端空 url 保留旧 url、空 headers 保留旧 headers；UI 编辑 Webhook 不再 400/清 headers。
+- **P1/P2**：逻辑删除后同名重建（V014 drop NAME 唯一索引→(NAME,DELETED_AT)）；资源删除级联清理不再要求 alert.manage（内部专用入口）；PROCESS 直授/资源组成员支持；处置时间/操作人读回；乱序样本忽略；进程状态 process_invalid_time 新鲜度；Agent Deep jdbcUrl、CPU 基线 pid+starttime、retain、/proc IOException→ERROR、深度快照批次事务+时钟偏差；notify-channel 用途隔离测试；大盘趋势不再死代码、/dashboard 用 dashboard 刷新、导航/crumb、PROCESS 标签；（详见整改记录 §3）。
+- **整改后验证**：JUnit **196/196**（server 163 + Agent 33）；w2_e2e 55/55、w2_security 27/27、**w2_review 38/38**、w2_ui **22/22**；18085 V014 迁移 + 18083 升级 V014、计数一致；W1 auth/e2e 回归见 evidence/W2/w1_regression_review/。
+- **整改后产物** sha256：server `d532f56c9fcdaabe30119a83575210ac27dde9d0120f37669d135a1c5878c4b4`；Agent `3629bf48258793a5d6d2d697475b6f5860e3b298bb1acf6688fc310f4b94c7e5`；Agent 离线包 `9983ef30ffabb2925118245f090c2a1a41df21565fc1f7301f734609995e2158`。
+- **新残余 W2-KI-18**：SSRF 发送前复验后 HttpClient 仍会再解析 DNS（未钉死 IP），DNS rebinding TOCTOU 理论窗口保留；SMTP TLS E2E 夹具仍缺（W2-KI-06）。

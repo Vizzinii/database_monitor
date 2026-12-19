@@ -1,6 +1,6 @@
 -- =====================================================================
 -- W2.1 告警平台化：模板 / 配置 / 静默 / 事件处置。只增不改 V001-V009。
--- 语义（docs/design/W2-实现契约_20261219.md）：
+-- 语义（docs/analysis/w2-alert-entity-mapping.md / docs/adr/ADR-006-alert-templates-notifications-processes.md）：
 --   ALERT_TEMPLATE_RULE 是模板内的阈值规则；ALERT_CONFIG 把一个模板绑定到一个具体资源；
 --   绑定后由 AlertPlatformService 生成/同步 ALERT_RULE（CONFIG_ID/TARGET_RESOURCE_ID/
 --   TEMPLATE_RULE_ID），评估仍复用 W1.5 的 AlertEngine 行锁/ALERT_STATE 状态机。

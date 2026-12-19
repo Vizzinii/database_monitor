@@ -1,0 +1,39 @@
+PASS 审核夹具：创建模板 201 :: 201
+PASS 审核夹具：创建 HOST 配置 201 :: 201
+PASS 审核夹具：配置生成规则
+PASS 审核夹具：产生 ACTIVE 事件
+PASS P0-6 PUT 模板（回传规则 id）→ 200 :: 200
+PASS P0-6 编辑模板后生成规则 ID 不变（复用而非重建） :: (81296, 81296)
+PASS P0-6 编辑模板后 templateRuleId 不变 :: 81293
+PASS P0-6 无孤儿/重复生成规则（该配置仍只有 1 条） :: 1
+PASS P0-6 编辑模板后活动事件保持 ACTIVE（未被误关闭） :: ACTIVE
+PASS P0-6 追加规则后：原规则 ID 不变 + 新规则新增（共 2 条） :: (200, 81296, 2)
+PASS P0-6 追加规则后活动事件仍 ACTIVE :: ACTIVE
+PASS P1-1 逻辑删除模板后同名重建 201（不再 500 唯一键冲突） :: (201, 200, 201)
+PASS P1-1 逻辑删除通知渠道后同名重建 201 :: (201, 200, 201)
+PASS P0-4 SMTP from 含 CRLF 命令注入 → 400 :: 400
+PASS P0-4 SMTP from 含尖括号 → 400 :: 400
+PASS P0-4 SMTP recipient 含 CRLF → 400 :: 400
+PASS P0-4 SMTP recipient 含尖括号 → 400 :: 400
+PASS 创建含 alert.manage/host.manage 的受限 operator 角色 :: (201, "{'id': 81994, 'code': 'W2OPS672904', 'name': 'W2 运维操作员', 'description': None, 'builtin': False, 'permissions': ['host.vi")
+PASS operator 登录成功 :: ['host.view', 'host.manage', 'db.view', 'alert.view', 'alert.manage']
+PASS P0-3 非超管创建全局告警模板 → 403 :: 403
+PASS P0-3 非超管修改全局告警模板 → 403 :: 403
+PASS P0-3 非超管删除全局告警模板 → 403 :: 403
+PASS P0-3 非超管创建全局通知渠道 → 403 :: 403
+PASS P0-3 非超管改/测/删全局通知渠道均 403 :: (403, 403, 403)
+PASS P0-3 非超管创建 GLOBAL 静默 → 403 :: 403
+PASS P0-3 operator 对未授权主机 B 建静默 → 403 :: 403
+PASS operator 对授权主机 A 建静默 → 201 :: 201
+PASS P0-3 operator 取消未授权主机 B 的静默 → 403 :: 403
+PASS P0-3 受限用户 /api/alert-rules 不返回绑定未授权主机 B 的配置规则 :: 82032
+PASS P0-3 受限用户读取绑定未授权主机 B 的规则详情 → 403 :: 403
+PASS P1-2 创建进程缺 hostId → 400（不是 500 NPE） :: 400
+PASS host.manage 用户可登记受管进程 :: 201
+PASS 管理员为进程建告警配置 201 :: 201
+PASS P1-2 仅有 host.manage 的用户删除绑定告警配置的进程 → 200（内部级联不要求 alert.manage） :: (200, "{'deleted': True, 'id': 82065}")
+PASS P1-2 进程删除成功后其告警配置已逻辑删除（GET 404） :: 404
+PASS P1-4 ACK 响应含 acknowledgedAt/acknowledgedBy :: ('2026-12-19T17:37:02.873962+08:00', 'admin')
+PASS P1-4 审计 detail 含 from=ACTIVE（非 null） :: {'id': 82795, 'eventTime': '2026-12-19T17:37:02+08:00', 'actorUserId': 1029, 'actorName': 'admin', 'action': 'alert.event.acknowledge', 'result': 'SUCCESS', 'resourceType': 'ALERT_EVENT', 'resourceId'
+PASS P1-4 CLOSED 事件视图含 closedAt/closedBy :: ('2026-12-19T17:37:02.889582+08:00', 'admin')
+TOTAL 38/38

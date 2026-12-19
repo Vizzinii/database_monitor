@@ -157,7 +157,8 @@ public class NotificationService {
     }
 
     public Map<String, Object> createChannel(NotifyChannelRequest req) {
-        permissions.require("alert.manage");
+        // W2 审批整改 P0-3：通知渠道（含可开启 allowPrivate 的内网目标）是全局治理对象，仅超级管理员可写。
+        permissions.requireSuperAdmin("alert.manage");
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
         }
@@ -180,7 +181,7 @@ public class NotificationService {
     }
 
     public Map<String, Object> updateChannel(long id, NotifyChannelRequest req) {
-        permissions.require("alert.manage");
+        permissions.requireSuperAdmin("alert.manage");
         ChannelRow existing = store.findChannel(id);
         if (existing == null) {
             throw ApiException.notFound("通知渠道不存在: " + id);
@@ -213,7 +214,7 @@ public class NotificationService {
     }
 
     public Map<String, Object> deleteChannel(long id) {
-        permissions.require("alert.manage");
+        permissions.requireSuperAdmin("alert.manage");
         ChannelRow existing = store.findChannel(id);
         if (existing == null) {
             throw ApiException.notFound("通知渠道不存在: " + id);
@@ -228,7 +229,7 @@ public class NotificationService {
 
     /** 同步测试发送（管理操作，不走后台队列）；结果同时写一条 NOTIFY_RECORD 便于查询。 */
     public Map<String, Object> testChannel(long id) {
-        permissions.require("alert.manage");
+        permissions.requireSuperAdmin("alert.manage");
         ChannelRow ch = store.findChannel(id);
         if (ch == null) {
             throw ApiException.notFound("通知渠道不存在: " + id);
@@ -287,9 +288,27 @@ public class NotificationService {
         int n = limit == null ? 100 : Math.max(1, Math.min(limit, 500));
         List<Map<String, Object>> out = new ArrayList<>();
         for (RecordRow r : store.listRecords(status, channelId, eventId, n)) {
+            if (!recordVisible(r)) {
+                continue;
+            }
             out.add(recordView(r));
         }
         return out;
+    }
+
+    /**
+     * W2 审批整改 P0-3：通知记录按关联告警事件的对象范围过滤；无事件（TEST）记录对 alert.view 用户可见。
+     * 事件/资源已删除时只有超级管理员可见（与 AlertEngine 历史事件口径一致）。
+     */
+    private boolean recordVisible(RecordRow r) {
+        if (r.eventId() == null) {
+            return true;
+        }
+        AlertEvent ev = alertStore.findEvent(r.eventId());
+        if (ev == null) {
+            return permissions.isSuperAdmin();
+        }
+        return alerts.canViewEvent(ev);
     }
 
     public Map<String, Object> retryRecord(long id) {
@@ -298,6 +317,18 @@ public class NotificationService {
         if (r == null) {
             throw ApiException.notFound("通知记录不存在: " + id);
         }
+        if (r.eventId() != null) {
+            AlertEvent ev = alertStore.findEvent(r.eventId());
+            if (ev == null) {
+                if (!permissions.isSuperAdmin()) {
+                    throw ApiException.forbidden("FORBIDDEN", "事件已不存在，只有管理员可重试其通知");
+                }
+            } else if (!alerts.canViewEvent(ev)) {
+                permissions.require("alert.manage", ev.resourceType(), ev.resourceId());
+            } else {
+                permissions.require("alert.manage");
+            }
+        }
         if ("SENT".equals(r.status())) {
             throw ApiException.conflict("NOTIFY_ALREADY_SENT", "通知已发送成功，无需重试");
         }
@@ -305,7 +336,12 @@ public class NotificationService {
         if (n != 1) {
             throw ApiException.conflict("NOTIFY_RETRY_CONFLICT", "通知记录状态已变化，请刷新后重试");
         }
-        auditSuccess("notify.record.retry", id, Map.of("channelId", r.channelId(), "transition", r.transition()));
+        if (audit != null) {
+            Map<String, Object> d = new LinkedHashMap<>();
+            d.put("channelId", r.channelId());
+            d.put("transition", r.transition());
+            audit.success("notify.record.retry", "NOTIFY_RECORD", id, d);
+        }
         return recordView(store.findRecord(id));
     }
 
@@ -403,6 +439,14 @@ public class NotificationService {
                 if ((e.getKey().equals("password") || e.getKey().equals("secret")) && SECRET_MASK.equals(v)) {
                     continue;
                 }
+                // W2 审批整改 P0-7：编辑 Webhook 时前端不回显完整 URL；提交空 url/空 headers 表示保持不变。
+                if (old != null && ("url".equals(e.getKey())) && v instanceof String sv && sv.isBlank()) {
+                    continue;
+                }
+                if (old != null && "headers".equals(e.getKey()) && v instanceof Map<?, ?> hm0 && hm0.isEmpty()
+                    && old.get("headers") instanceof Map<?, ?> oldHm && !oldHm.isEmpty()) {
+                    continue;
+                }
                 src.put(e.getKey(), v);
             }
         }
@@ -419,11 +463,17 @@ public class NotificationService {
             if (host == null || port < 1 || port > 65535) {
                 throw ApiException.badRequest("SMTP host/port 配置无效");
             }
+            if (!host.matches("[A-Za-z0-9.:\\-\\[\\]]{1,255}")) {
+                throw ApiException.badRequest("SMTP host 格式非法");
+            }
             if (!Set.of("NONE", "STARTTLS", "SSL").contains(tls)) {
                 throw ApiException.badRequest("SMTP tls 必须为 NONE/STARTTLS/SSL");
             }
             if (from == null || from.isBlank() || recipients.isEmpty()) {
                 throw ApiException.badRequest("SMTP from 必填且 recipients 至少一个");
+            }
+            if (!NotificationSender.validMailbox(from)) {
+                throw ApiException.badRequest("SMTP from 邮箱格式非法（禁止尖括号/换行/空白）");
             }
             if (recipsInvalid(recipients)) {
                 throw ApiException.badRequest("SMTP 收件人格式非法");
@@ -495,7 +545,7 @@ public class NotificationService {
 
     private static boolean recipsInvalid(List<String> list) {
         for (String s : list) {
-            if (s.length() > 320 || !s.matches("[^\\s@]+@[^\\s@]+")) {
+            if (!NotificationSender.validMailbox(s)) {
                 return true;
             }
         }
@@ -503,21 +553,12 @@ public class NotificationService {
     }
 
     private void checkHostAllowed(String host, boolean allowPrivate) {
-        if (allowPrivate) {
-            return;
-        }
         try {
-            for (InetAddress a : InetAddress.getAllByName(host)) {
-                if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
-                    || a.isSiteLocalAddress() || a.isMulticastAddress() || isUniqueLocal(a)
-                    || isCgnat(a)) {
-                    throw ApiException.badRequest("SSRF_GUARD",
-                        "目标主机属于本机/内网地址；如确认为受信任内网通知目标，请在渠道配置显式开启 allowPrivate");
-                }
+            NotificationSender.assertHostAllowed(host, allowPrivate);
+        } catch (IllegalArgumentException e) {
+            if (e.getMessage() != null && e.getMessage().startsWith("SSRF_GUARD")) {
+                throw ApiException.badRequest("SSRF_GUARD", e.getMessage());
             }
-        } catch (ApiException e) {
-            throw e;
-        } catch (Exception e) {
             throw ApiException.badRequest("无法解析通知目标主机: " + host);
         }
     }

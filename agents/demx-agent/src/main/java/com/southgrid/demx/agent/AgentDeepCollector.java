@@ -54,9 +54,9 @@ public final class AgentDeepCollector {
         try {
             Class.forName("dm.jdbc.driver.DmDriver");
             DriverManager.setLoginTimeout(5);
-            String params = DbCollector.withTimeoutDefaults(DbCollector.normalizeParams(t.connectParams()));
-            c = DriverManager.getConnection("jdbc:dm://" + t.host() + ":" + t.port()
-                + (params.isEmpty() ? "" : "?" + params), t.username(), t.password());
+            // P1-6：统一走 DbTarget.jdbcUrl() —— 其中再次执行 validHost/端口校验与 connectParams 白名单 +
+            // connectTimeout/socketTimeout 默认注入，不绕过 W0-B 复审加入的防护。
+            c = DriverManager.getConnection(t.jdbcUrl(), t.username(), t.password());
         } catch (Exception e) {
             String msg = DbCollector.describe(e);
             for (String kind : KINDS) {

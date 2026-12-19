@@ -9,6 +9,7 @@ SHOTS = os.path.join(os.path.dirname(os.path.abspath(OUT)), 'screens')
 os.makedirs(SHOTS, exist_ok=True)
 GOTO = int(os.environ.get('DEMX_UI_GOTO_TIMEOUT_MS', '90000'))
 rec = w.Recorder(OUT, 'W2 页面走查（W2 fresh 18085）')
+SUF = str(int(time.time()))[-6:]
 
 def main():
     from playwright.sync_api import sync_playwright
@@ -87,6 +88,38 @@ def main():
         txt = page.locator('[data-testid=alerts-summary]').inner_text()
         rec.check('告警页 W2 页签含 告警模板/告警配置/静默 入口', page.locator('.page-tab', has_text='告警模板').count() >= 1 and page.locator('.page-tab', has_text='静默').count() >= 1, txt[:120])
         shot('w2_11_alerts_events')
+        rec.check('告警页页签含 通知渠道/通知记录 入口（P0-7）',
+                  page.locator('.page-tab', has_text='通知渠道').count() >= 1 and page.locator('.page-tab', has_text='通知记录').count() >= 1, '')
+        # P0-7：从告警页签点击进入通知渠道（此前 UI 无入口，只能直接输 URL）
+        page.locator('.page-tab', has_text='通知渠道').first.click()
+        page.wait_for_selector('[data-testid=notify-channels-table]', timeout=GOTO)
+        rec.check('点击告警页签“通知渠道”进入通知渠道页（URL/表格）', '/alerts/notify-channels' in page.url, page.url)
+        page.locator('.page-tab', has_text='通知记录').first.click()
+        page.wait_for_selector('[data-testid=notify-records-table]', timeout=GOTO)
+        rec.check('通知页仍显示完整告警页签（可切回/切到通知记录）', page.locator('.page-tab', has_text='告警模板').count() >= 1 and '/alerts/notify-records' in page.url, page.url)
+        # P0-7：UI 编辑已有 Webhook 渠道（URL 留空=保持不变；headers 不清空）
+        s, chs = admin.get('/api/notify-channels')
+        wh = next((c for c in chs.get('items', []) if c.get('type') == 'WEBHOOK' and c.get('enabled') and 'W2UIWebhook-' in c.get('name', '')), None)
+        if not wh:
+            s, wh = admin.post('/api/notify-channels', {'name': 'W2UIWebhook-' + SUF, 'type': 'WEBHOOK', 'enabled': True,
+                'config': {'url': 'http://127.0.0.1:1/ui-edit-hook', 'method': 'POST', 'allowPrivate': True, 'timeoutSec': 3, 'headers': {'X-Audit': 'yes'}}})
+        rec.check('P0-7 夹具：存在带自定义 header 的 Webhook 渠道', bool(wh and wh.get('id')), wh.get('name') if wh else None)
+        if wh:
+            page.goto(w.BASE + '/alerts/notify-channels', wait_until='domcontentloaded', timeout=GOTO)
+            page.wait_for_selector('[data-testid=notify-channels-table]', timeout=GOTO)
+            page.locator('tr[data-channel-id="%d"]' % wh['id']).locator('button', has_text='编辑').first.click()
+            page.wait_for_selector('[data-testid=channel-dialog]', timeout=15000)
+            page.click('[data-testid=channel-save]')
+            try:
+                page.wait_for_selector('[data-testid=channel-dialog]', state='detached', timeout=30000)
+            except Exception:
+                pass
+            s2, chs2 = admin.get('/api/notify-channels')
+            wh2 = next((c for c in chs2.get('items', []) if c.get('id') == wh['id']), None)
+            rec.check('P0-7 UI 编辑 Webhook 不填 URL 保存成功（不再 400 url 必填）', wh2 is not None and page.locator('[data-testid=channel-dialog]').count() == 0,
+                      (wh2.get('config', {}).get('headerNames') if wh2 else None))
+            rec.check('P0-7 UI 编辑 Webhook 保留原有自定义 Headers 与 URL', bool(wh2) and 'X-Audit' in (wh2.get('config', {}).get('headerNames') or []) and '127.0.0.1' in (wh2.get('config', {}).get('urlMasked') or ''), wh2 and wh2.get('config'))
+            admin.delete('/api/notify-channels/%d' % wh['id'])
 
         # DB depth tabs
         s, dbs = admin.get('/api/db-instances')

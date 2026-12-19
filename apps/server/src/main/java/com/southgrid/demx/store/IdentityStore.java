@@ -453,6 +453,36 @@ public class IdentityStore {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    /**
+     * W2 审批整改 P0-5：按会话 ID 只读复验（不滑动续期）——供 SSE 长连接在每次 tick 时确认
+     * 会话未撤销/未过期且账号未禁用。已撤销/已过期/账号禁用返回 null。
+     */
+    public SessionWithUser findValidSessionById(long sessionId, LocalDateTime now) {
+        List<SessionWithUser> rows = jdbc.query(
+            "SELECT S.ID S_ID, S.USER_ID S_USER_ID, S.TOKEN_HASH S_TOKEN_HASH, S.CSRF_HASH S_CSRF_HASH, "
+                + "S.CREATED_AT S_CREATED_AT, S.LAST_SEEN_AT S_LAST_SEEN_AT, S.EXPIRES_AT S_EXPIRES_AT, "
+                + "S.REVOKED_AT S_REVOKED_AT, S.CLIENT_IP S_CLIENT_IP, S.USER_AGENT S_USER_AGENT, "
+                + "U.ID, U.USERNAME, U.USERNAME_LOWER, U.DISPLAY_NAME, U.PASSWORD_HASH, U.STATUS, "
+                + "U.FAILED_LOGIN_COUNT, U.LOCKED_UNTIL, U.LAST_LOGIN_AT, U.MUST_CHANGE_PASSWORD, "
+                + "U.CREATED_AT, U.UPDATED_AT "
+                + "FROM USER_SESSION S JOIN USER_ACCOUNT U ON U.ID = S.USER_ID "
+                + "WHERE S.ID = ? AND S.REVOKED_AT IS NULL AND S.EXPIRES_AT > ? AND U.STATUS <> 'DISABLED'",
+            (rs, i) -> {
+                SessionRow s = new SessionRow(
+                    rs.getLong("S_ID"), rs.getLong("S_USER_ID"), rs.getString("S_TOKEN_HASH"),
+                    rs.getString("S_CSRF_HASH"), Rows.ldt(rs, "S_CREATED_AT"), Rows.ldt(rs, "S_LAST_SEEN_AT"),
+                    Rows.ldt(rs, "S_EXPIRES_AT"), Rows.ldt(rs, "S_REVOKED_AT"), rs.getString("S_CLIENT_IP"),
+                    rs.getString("S_USER_AGENT"));
+                UserRow u = new UserRow(
+                    rs.getLong("ID"), rs.getString("USERNAME"), rs.getString("DISPLAY_NAME"),
+                    rs.getString("PASSWORD_HASH"), rs.getString("STATUS"), rs.getInt("FAILED_LOGIN_COUNT"),
+                    Rows.ldt(rs, "LOCKED_UNTIL"), Rows.ldt(rs, "LAST_LOGIN_AT"), Rows.bool(rs, "MUST_CHANGE_PASSWORD"),
+                    Rows.ldt(rs, "CREATED_AT"), Rows.ldt(rs, "UPDATED_AT"));
+                return new SessionWithUser(s, u);
+            }, sessionId, Rows.ts(now));
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
     /** 条件撤销当前会话：只撤销未撤销的会话；不触碰 LAST_SEEN_AT/EXPIRES_AT。 */
     public int revokeSession(String tokenHash, LocalDateTime now) {
         if (tokenHash == null || tokenHash.isEmpty()) {

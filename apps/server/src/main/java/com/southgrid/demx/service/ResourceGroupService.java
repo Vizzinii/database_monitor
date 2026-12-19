@@ -320,8 +320,8 @@ public class ResourceGroupService {
             throw ApiException.badRequest("INVALID_MEMBER", "resourceType 不能为空（HOST 或 DB）");
         }
         String type = raw.trim().toUpperCase(Locale.ROOT);
-        if (!"HOST".equals(type) && !"DB".equals(type)) {
-            throw ApiException.badRequest("INVALID_MEMBER", "资源组成员只允许 HOST 或 DB");
+        if (!"HOST".equals(type) && !"DB".equals(type) && !"PROCESS".equals(type)) {
+            throw ApiException.badRequest("INVALID_MEMBER", "资源组成员只允许 HOST、DB 或 PROCESS");
         }
         return type;
     }
@@ -336,7 +336,8 @@ public class ResourceGroupService {
         if (rid == null || rid <= 0) {
             throw ApiException.badRequest("INVALID_MEMBER", "resourceId 必须为正整数");
         }
-        boolean exists = "HOST".equals(type) ? identityStore.hostExists(rid) : identityStore.dbExists(rid);
+        boolean exists = "HOST".equals(type) ? identityStore.hostExists(rid)
+            : ("DB".equals(type) ? identityStore.dbExists(rid) : identityStore.processExists(rid));
         if (!exists) {
             throw ApiException.badRequest("INVALID_MEMBER", "成员对象不存在：" + type + "/" + rid);
         }

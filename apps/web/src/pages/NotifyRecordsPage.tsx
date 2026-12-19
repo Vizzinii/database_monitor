@@ -5,6 +5,7 @@ import { useAsync, ErrorBanner, EmptyState, Spinner, useToast } from '../ui';
 import { useRefreshOnTick, useShell } from '../Shell';
 import { fmtTime } from '../format';
 import { NotifyTabs } from './NotifyChannelsPage';
+import { AlertTabs } from './AlertTabs';
 
 export default function NotifyRecordsPage() {
   const toast = useToast();
@@ -24,7 +25,7 @@ export default function NotifyRecordsPage() {
   }
   return (
     <>
-      <NotifyTabs active="records" />
+      <AlertTabs active="notify-records" />
       <div className="content-inner">
         <div className="toolbar">
           <div className="toolbar-title">通知记录（{records.length}）</div>

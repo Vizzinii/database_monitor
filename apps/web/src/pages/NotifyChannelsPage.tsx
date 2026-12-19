@@ -5,12 +5,10 @@ import { useAsync, ErrorBanner, EmptyState, Modal, ConfirmDialog, Spinner, useTo
 import { useRefreshOnTick, useShell, PageTabs } from '../Shell';
 import { fmtTime } from '../format';
 import { IconAlert, IconBell } from '../Icons';
+import { AlertTabs } from './AlertTabs';
 
 export function NotifyTabs({ active }: { active: 'channels' | 'records' }) {
-  return <PageTabs items={[
-    { label: '通知渠道', to: '/alerts/notify-channels', icon: <IconBell size={16} /> },
-    { label: '通知记录', to: '/alerts/notify-records', icon: <IconAlert size={16} /> },
-  ]} />;
+  return <AlertTabs active={active === 'channels' ? 'notify-channels' : 'notify-records'} />;
 }
 
 export default function NotifyChannelsPage() {
@@ -39,7 +37,7 @@ export default function NotifyChannelsPage() {
   }
   return (
     <>
-      <NotifyTabs active="channels" />
+      <AlertTabs active="notify-channels" />
       <div className="content-inner">
         <div className="toolbar">
           <div className="toolbar-title">通知渠道（{channels.length}）</div>
@@ -176,7 +174,8 @@ function ChannelDialog({ channel, onClose, onSaved }: { channel: NotifyChannel |
           <label className="form-label">Secret（HMAC-SHA256 签名）</label>
           <input className="input" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder={editing ? '留空保持不变' : '可选'} autoComplete="new-password" />
           <label className="form-label">Headers（每行 Key: Value）</label>
-          <textarea className="input textarea" rows={2} value={headers} onChange={(e) => setHeaders(e.target.value)} />
+          <textarea className="input textarea" rows={2} value={headers} onChange={(e) => setHeaders(e.target.value)}
+            placeholder={editing ? ('留空保持不变（已存 header 名：' + ((cfg.headerNames || []).join(', ') || '无') + '）') : '每行一个，如 X-Token: abc'} data-testid="webhook-headers" />
         </>)}
         <label className="form-label">超时秒数</label>
         <input className="input" value={timeoutSec} onChange={(e) => setTimeoutSec(e.target.value)} inputMode="numeric" />

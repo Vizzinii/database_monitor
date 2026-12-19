@@ -44,6 +44,8 @@ public class ProcessCollector {
     private static final class CpuBaseline {
         long cpuTicks;
         long nanos;
+        long pid;
+        long starttimeTicks;
     }
 
     static final class ProcInfo {
@@ -78,9 +80,11 @@ public class ProcessCollector {
         out.add(AgentSample.ok(fam, "PROCESS", processId, "process.exists", 1, "bool"));
         long ticks = match.utimeTicks + match.stimeTicks;
         CpuBaseline prev = baselines.get(processId);
-        if (prev == null) {
+        // W2 审批整改 P1-6：基线与 pid+starttime 绑定 —— 进程重启或换了匹配进程后不得沿用旧基线
+        // （否则累计 ticks 差会算出虚假 CPU 尖峰），重新当首次采样（NO_DATA）。
+        if (prev == null || prev.pid != match.pid || prev.starttimeTicks != match.starttimeTicks) {
             out.add(AgentSample.noData(fam, "PROCESS", processId, "process.cpu.usage_percent", "%",
-                "首次采样无 CPU 时间基线"));
+                prev == null ? "首次采样无 CPU 时间基线" : "进程已重启/匹配进程变化，等待新的 CPU 基线"));
         } else {
             long elapsed = nowNanos - prev.nanos;
             long deltaTicks = ticks - prev.cpuTicks;
@@ -98,6 +102,8 @@ public class ProcessCollector {
         CpuBaseline nb = new CpuBaseline();
         nb.cpuTicks = ticks;
         nb.nanos = nowNanos;
+        nb.pid = match.pid;
+        nb.starttimeTicks = match.starttimeTicks;
         baselines.put(processId, nb);
 
         long memTotalKb = hostMemTotalKb();
@@ -154,7 +160,12 @@ public class ProcessCollector {
                     continue;
                 }
                 long pid = Long.parseLong(name);
-                ProcInfo info = readProc(pid);
+                ProcInfo info;
+                try {
+                    info = readProc(pid);
+                } catch (IOException e) {
+                    continue; // 单个进程在读的过程中退出/不可读；整体 /proc 不可读由 DirectoryStream 抛错
+                }
                 if (info == null) {
                     continue; // 进程可能刚退出
                 }
@@ -194,10 +205,17 @@ public class ProcessCollector {
         return true;
     }
 
-    ProcInfo readProc(long pid) {
+    ProcInfo readProc(long pid) throws IOException {
+        Path dir = procRoot.resolve(Long.toString(pid));
+        String stat;
         try {
-            Path dir = procRoot.resolve(Long.toString(pid));
-            String stat = Files.readString(dir.resolve("stat"), StandardCharsets.UTF_8);
+            stat = Files.readString(dir.resolve("stat"), StandardCharsets.UTF_8);
+        } catch (java.nio.file.NoSuchFileException e) {
+            return null; // 进程不存在（或刚退出）
+        }
+        // 其他 IOException（权限不足、I/O 错误）必须向上抛 → 调度器记为整族 ERROR，
+        // 不能当作“进程不存在 exists=0 (OK)”。
+        try {
             int lp = stat.lastIndexOf(')');
             int lpar = stat.indexOf('(');
             if (lp < 0 || lpar < 0 || lp < lpar) {
@@ -225,8 +243,8 @@ public class ProcessCollector {
                 info.cmdline = "";
             }
             return info;
-        } catch (IOException | RuntimeException e) {
-            return null;
+        } catch (RuntimeException e) {
+            return null; // 解析异常视为不可读进程（瞬态），不当作不存在
         }
     }
 

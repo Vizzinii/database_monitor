@@ -9,6 +9,7 @@ import com.southgrid.demx.store.AgentStore;
 import com.southgrid.demx.store.ConfigStore;
 import com.southgrid.demx.store.ProcessStore;
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** W2.4 进程监控：受管进程定义 CRUD、列表/详情、状态与最新指标。只读监控，不提供启停。 */
 @Service
@@ -31,6 +33,7 @@ public class ProcessService {
     private final TimeService times;
     private final ConfigStore configs;
     private AlertPlatformService alertPlatform;
+    private final TransactionTemplate tx;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setAlertPlatform(AlertPlatformService alertPlatform) {
@@ -38,7 +41,8 @@ public class ProcessService {
     }
 
     public ProcessService(ProcessStore store, AgentStore agents, @Lazy PlatformService platform, AlertEngine alerts,
-                          PermissionService permissions, AuditService audit, TimeService times, ConfigStore configs) {
+                          PermissionService permissions, AuditService audit, TimeService times, ConfigStore configs,
+                          org.springframework.transaction.PlatformTransactionManager txManager) {
         this.store = store;
         this.agents = agents;
         this.platform = platform;
@@ -47,6 +51,7 @@ public class ProcessService {
         this.audit = audit;
         this.times = times;
         this.configs = configs;
+        this.tx = new TransactionTemplate(txManager);
     }
 
     public List<Map<String, Object>> list(Long hostId) {
@@ -67,13 +72,17 @@ public class ProcessService {
         if (p == null) {
             throw ApiException.notFound("受管进程不存在: " + id);
         }
-        permissions.require("host.view", "HOST", p.hostId());
+        // W2 审批整改 P1-3：与 list()/visibleProcessIds() 同一口径 —— 直接 PROCESS 授权或主机授权都可见。
+        permissions.require("host.view", "PROCESS", id);
         return map(p, true);
     }
 
     public Map<String, Object> create(ProcessRequest req) {
         if (req == null) {
             throw ApiException.badRequest("请求体不能为空");
+        }
+        if (req.hostId() == null) {
+            throw ApiException.badRequest("hostId 必填");
         }
         Host host = requireHostForManage(req.hostId());
         Valid v = validate(req, null, host.id());
@@ -116,12 +125,15 @@ public class ProcessService {
             throw ApiException.notFound("受管进程不存在: " + id);
         }
         permissions.require("host.manage", "HOST", existing.hostId());
-        store.delete(id);
-        configs.bumpConfigVersion(times.now());
-        if (alertPlatform != null) {
-            alertPlatform.handleResourceDeleted("PROCESS", id);
-        }
-        alerts.resolveActiveEventsForDeletedResource("PROCESS", id, "受管进程已删除，活动告警关闭");
+        // W2 审批整改 P1-2：删除 + 告警配置/事件级联清理放在同一事务；中途异常整体回滚，不留半删除状态。
+        tx.executeWithoutResult(status -> {
+            store.delete(id);
+            configs.bumpConfigVersion(times.now());
+            if (alertPlatform != null) {
+                alertPlatform.handleResourceDeleted("PROCESS", id);
+            }
+            alerts.resolveActiveEventsForDeletedResource("PROCESS", id, "受管进程已删除，活动告警关闭");
+        });
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("deleted", true);
         m.put("id", id);
@@ -254,9 +266,20 @@ public class ProcessService {
         m.put("updatedAt", times.iso(p.updatedAt()));
         boolean hostOnline = host != null && "ONLINE".equals(host.status());
         Map<String, Object> latest = hostOnline ? platform.latestMetrics("PROCESS", p.id(), 200) : Map.of();
+        // W2 审批整改 P1-5：进程状态必须基于新鲜样本（process_invalid_time，默认 300s）。
+        // 停用进程/主机在线但样本过期 → UNKNOWN，不能永远显示旧的 RUNNING。
+        int invalidSec = Math.max(10, configs.systemConfigInt("process_invalid_time", 300));
+        Long ageSec = latestAgeSec(latest);
+        boolean stale = hostOnline && (ageSec == null || ageSec > invalidSec);
+        if (stale) {
+            latest = Map.of();
+        }
         m.put("latest", latest);
+        m.put("stale", stale);
+        m.put("dataAgeSec", ageSec);
+        m.put("invalidTimeSec", invalidSec);
         String status = "UNKNOWN";
-        if (hostOnline) {
+        if (hostOnline && !stale) {
             Object ex = latest.get("process.exists");
             if (ex instanceof Map<?, ?> em) {
                 Object value = em.get("value");
@@ -270,5 +293,22 @@ public class ProcessService {
         m.put("hostStatus", host == null ? "UNKNOWN" : host.status());
         m.put("activeAlerts", alerts.countActive("PROCESS", p.id()));
         return m;
+    }
+
+    private Long latestAgeSec(Map<String, Object> latest) {
+        LocalDateTime newest = null;
+        for (Object v : latest.values()) {
+            if (v instanceof Map<?, ?> sm && sm.get("collectedAt") instanceof String iso) {
+                try {
+                    LocalDateTime at = times.toLocal(times.parseOffset(iso));
+                    if (newest == null || at.isAfter(newest)) {
+                        newest = at;
+                    }
+                } catch (RuntimeException ignored) {
+                    // 无法解析的时间忽略
+                }
+            }
+        }
+        return newest == null ? null : Math.max(0, Duration.between(newest, times.now()).getSeconds());
     }
 }

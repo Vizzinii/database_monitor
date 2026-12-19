@@ -110,7 +110,8 @@ public class AlertEngine {
         }
     }
 
-    private boolean canViewEvent(AlertEvent e) {
+    /** W2：事件是否在当前用户可见范围内（对象授权 + alert.view）。通知记录/重试复用此判断。 */
+    public boolean canViewEvent(AlertEvent e) {
         if (permissions == null) {
             return true;
         }
@@ -151,6 +152,11 @@ public class AlertEngine {
         }
         List<Map<String, Object>> out = new ArrayList<>();
         for (AlertRule r : alerts.listRules()) {
+            // W2 审批整改 P0-3：配置生成规则绑定某个资源；只有能看该资源的用户才可见该规则。
+            if (permissions != null && r.targetResourceId() != null
+                && !permissions.canAccess("alert.view", r.targetType(), r.targetResourceId())) {
+                continue;
+            }
             out.add(ruleMap(r));
         }
         return out;
@@ -163,6 +169,9 @@ public class AlertEngine {
         AlertRule rule = alerts.findRule(id);
         if (rule == null) {
             throw ApiException.notFound("告警规则不存在: " + id);
+        }
+        if (permissions != null && rule.targetResourceId() != null) {
+            permissions.require("alert.view", rule.targetType(), rule.targetResourceId());
         }
         return ruleMap(rule);
     }
@@ -233,7 +242,20 @@ public class AlertEngine {
     }
 
     private Map<String, Object> updateRuleInternal(long id, AlertRuleRequest req, boolean allowConfigured) {
-        if (permissions != null) {
+        return updateRuleInternal(id, req, allowConfigured, true);
+    }
+
+    /**
+     * W2 审批整改 P1-2：资源删除的级联清理（handleResourceDeleted → syncConfigRules）需要停用配置生成规则，
+     * 但调用方只有 host.manage/db.manage，没有 alert.manage。只有服务内部级联路径使用，不暴露为 HTTP。
+     */
+    public Map<String, Object> updateConfiguredRuleInternal(long id, AlertRuleRequest req) {
+        return updateRuleInternal(id, req, true, false);
+    }
+
+    private Map<String, Object> updateRuleInternal(long id, AlertRuleRequest req, boolean allowConfigured,
+                                                    boolean checkPermission) {
+        if (checkPermission && permissions != null) {
             permissions.require("alert.manage");
         }
         LocalDateTime now = times.now();
@@ -266,6 +288,11 @@ public class AlertEngine {
             }
         });
         auditSuccess("alert.rule.update", "ALERT_RULE", id, ruleDetail(alerts.findRule(id)));
+        if (!checkPermission) {
+            // 内部级联路径：调用方（资源删除）没有 alert.view，不能用 getRule 的可见性校验。
+            AlertRule after = alerts.findRule(id);
+            return after == null ? Map.of() : ruleMap(after);
+        }
         return getRule(id);
     }
 
@@ -490,7 +517,16 @@ public class AlertEngine {
     private void evaluateOne(AlertRule rule, String resourceType, long resourceId, double value,
                              LocalDateTime evalAt) {
         AlertState state = alerts.findState(rule.id(), resourceType, resourceId);
-        AlertEvent active = alerts.findActiveEvent(rule.id(), resourceType, resourceId);
+        // W2 审批整改 P1：乱序/迟到样本不得推进连续计数，也不得把已有活动事件误恢复。
+        if (state != null && state.lastEvaluatedAt() != null && evalAt.isBefore(state.lastEvaluatedAt())) {
+            log.debug("Out-of-order sample ignored: ruleId={} resource={} evalAt={} lastEval={}", rule.id(),
+                resourceType + ":" + resourceId, evalAt, state.lastEvaluatedAt());
+            return;
+        }
+        // W2 审批整改 P0-2：先锁规则（调用方已 FOR UPDATE）再锁事件行；处置路径同样先规则后事件。
+        // CLOSED 不属于未结事件：其“持续命中不重复报警”的语义由 ALERT_CLOSE_SUPPRESSION 表达。
+        AlertEvent active = alerts.lockActiveEvent(rule.id(), resourceType, resourceId);
+        boolean closedSuppressed = alerts.findCloseSuppression(rule.id(), resourceType, resourceId) != null;
         LocalDateTime now = times.now();
         int oldCount = state == null ? 0 : state.consecutiveCount();
         LocalDateTime oldFirst = state == null ? null : state.firstHitAt();
@@ -499,11 +535,6 @@ public class AlertEngine {
         long stateId = state == null ? alerts.nextId() : state.id();
         boolean hit = compare(value, rule.compareOp(), rule.thresholdValue());
         if (hit) {
-            // W2：「已关闭」是当前事件的终态，但条件恢复正常后新一轮连续命中应能产生新事件。
-            // 判定“新一轮”的依据是持久化状态在恢复时已清零（oldCount==0）；失败/无数据不清零。
-            if (active != null && "CLOSED".equals(active.status()) && oldCount == 0) {
-                active = null;
-            }
             int count = oldCount + 1;
             LocalDateTime first = oldCount == 0 || oldFirst == null ? evalAt : oldFirst;
             long elapsed = first == null ? 0 : Math.max(0L, Duration.between(first, evalAt).getSeconds());
@@ -514,6 +545,12 @@ public class AlertEngine {
                 alerts.insertState(newState);
             } else {
                 alerts.updateState(newState);
+            }
+            if (closedSuppressed) {
+                // 人工关闭后、条件尚未恢复：继续累计状态（供恢复判定与 duration 追踪），但不新建/不更新事件。
+                log.debug("Closed alarm suppressed until recovery: ruleId={} resource={} value={} count={}",
+                    rule.id(), resourceType + ":" + resourceId, value, count);
+                return;
             }
             if (active == null) {
                 if (count >= rule.consecutiveTimes() && durationOk) {
@@ -545,11 +582,11 @@ public class AlertEngine {
             } else {
                 alerts.updateState(newState);
             }
+            if (closedSuppressed) {
+                // 条件恢复：清除抑制并清零连续计数；之后新一轮连续命中可正常产生新的 ACTIVE 事件。
+                alerts.deleteCloseSuppression(rule.id(), resourceType, resourceId);
+            }
             if (active != null) {
-                if ("CLOSED".equals(active.status())) {
-                    // 人工关闭是终态；条件恢复只清零连续计数，不把 CLOSED 改回 RESOLVED。
-                    return;
-                }
                 String msg = active.message();
                 String note = "已恢复正常：当前值 " + fmt(value) + " 不满足 " + rule.compareOp() + " " + fmt(rule.thresholdValue());
                 msg = msg == null ? note : (msg.length() + note.length() + 1 > 1000 ? msg : msg + "；" + note);
@@ -687,6 +724,12 @@ public class AlertEngine {
         m.put("lastEvaluatedAt", times.iso(e.lastEvaluatedAt()));
         m.put("message", e.message());
         m.put("open", OPEN_STATUSES.contains(e.status()));
+        m.put("acknowledgedAt", times.iso(e.acknowledgedAt()));
+        m.put("acknowledgedBy", e.acknowledgedBy());
+        m.put("ignoredAt", times.iso(e.ignoredAt()));
+        m.put("ignoredBy", e.ignoredBy());
+        m.put("closedAt", times.iso(e.closedAt()));
+        m.put("closedBy", e.closedBy());
         return m;
     }
 

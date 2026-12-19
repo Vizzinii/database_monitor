@@ -56,6 +56,9 @@ class AlertEngineTest {
         final List<AlertRule> archived = new ArrayList<>();
         /** W1 审批整改 P0-5：记录 FOR UPDATE 行锁的获取顺序（用于验证全局 ID 升序，避免 AB-BA 死锁）。 */
         final List<Long> lockOrder = new ArrayList<>();
+        /** W2 审批整改：CLOSED 抑制（rule×resource → eventId）。 */
+        final java.util.Map<String, Long> closeSuppressions = new java.util.LinkedHashMap<>();
+        final List<String> eventLockOrder = new ArrayList<>();
 
         InMemoryAlertStore() {
         }
@@ -141,6 +144,7 @@ class AlertEngineTest {
         @Override
         public void deleteStatesForRule(long ruleId) {
             states.removeIf(s -> s.ruleId() == ruleId);
+            closeSuppressions.keySet().removeIf(k -> k.startsWith(ruleId + "|"));
         }
 
         @Override
@@ -151,11 +155,38 @@ class AlertEngineTest {
         @Override
         public AlertEvent findActiveEvent(long ruleId, String resourceType, long resourceId) {
             return events.stream().filter(e -> e.ruleId() == ruleId && e.resourceType().equals(resourceType)
-                    && e.resourceId() == resourceId && java.util.Set.of("ACTIVE", "ACKNOWLEDGED", "IGNORED", "CLOSED")
+                    && e.resourceId() == resourceId && java.util.Set.of("ACTIVE", "ACKNOWLEDGED", "IGNORED")
                     .contains(e.status()))
-                .sorted(Comparator.comparing((AlertEvent e) -> "CLOSED".equals(e.status()))
-                    .thenComparing(AlertEvent::id))
                 .findFirst().orElse(null);
+        }
+
+        @Override
+        public AlertEvent lockActiveEvent(long ruleId, String resourceType, long resourceId) {
+            AlertEvent e = findActiveEvent(ruleId, resourceType, resourceId);
+            if (e != null) {
+                eventLockOrder.add(ruleId + ":" + e.id());
+            }
+            return e;
+        }
+
+        private static String sk(long ruleId, String rt, long rid) {
+            return ruleId + "|" + rt + "|" + rid;
+        }
+
+        @Override
+        public Long findCloseSuppression(long ruleId, String resourceType, long resourceId) {
+            return closeSuppressions.get(sk(ruleId, resourceType, resourceId));
+        }
+
+        @Override
+        public void insertCloseSuppression(long id, long ruleId, String resourceType, long resourceId, long eventId,
+                                           LocalDateTime now) {
+            closeSuppressions.put(sk(ruleId, resourceType, resourceId), eventId);
+        }
+
+        @Override
+        public void deleteCloseSuppression(long ruleId, String resourceType, long resourceId) {
+            closeSuppressions.remove(sk(ruleId, resourceType, resourceId));
         }
 
         @Override
@@ -181,7 +212,8 @@ class AlertEngineTest {
 
         @Override
         public List<AlertEvent> listActiveEvents() {
-            return events.stream().filter(e -> "ACTIVE".equals(e.status())).toList();
+            return events.stream().filter(e -> "ACTIVE".equals(e.status()) || "ACKNOWLEDGED".equals(e.status())
+                || "IGNORED".equals(e.status())).toList();
         }
 
         @Override
@@ -619,6 +651,11 @@ class AlertEngineTest {
         for (int i = 0; i < store.events.size(); i++) {
             AlertEvent e = store.events.get(i);
             if (e.id() == eventId) {
+                if ("CLOSED".equals(status)) {
+                    // 模拟 dispose 事务的副作用：人工关闭时登记 CLOSED 抑制。
+                    store.insertCloseSuppression(store.nextId(), e.ruleId(), e.resourceType(), e.resourceId(),
+                        e.id(), t0);
+                }
                 store.events.set(i, new AlertEvent(e.id(), e.ruleId(), e.resourceType(), e.resourceId(), status,
                     e.startedAt(), e.resolvedAt(), e.triggerValue(), e.lastValue(), e.consecutiveCount(),
                     e.lastEvaluatedAt(), e.message(), e.createdAt(), e.updatedAt(), e.ruleName(), e.targetType(),
@@ -687,4 +724,84 @@ class AlertEngineTest {
         return List.of(new SampleInput("host.stat", "HOST", 1020L, "host.memory.usage_percent", value, null, "%",
             status, "ERROR".equals(status) ? "读取 /proc/meminfo 失败" : null));
     }
+
+    // ==================================================== W2 审批整改 P0-1 回归
+
+    @Test
+    void closedSuppressionDoesNotBlockNewAlertForConsecutiveTimesThreeRule() {
+        long rid = ((Number) engine.createRule(new AlertRuleRequest("W2 连续3次规则", "HOST",
+            "host.memory.usage_percent", ">", 80.0, 3, 0, "WARN", true, null)).get("id")).longValue();
+        eval(memSample(90.0), 0);
+        eval(memSample(91.0), 1);
+        eval(memSample(92.0), 2);
+        assertEquals(1, store.countEvents(), "连续 3 次后触发首条事件");
+        AlertEvent first = store.listActiveEvents().get(0);
+        forceStatus(first.id(), "CLOSED");
+        // 关闭后条件持续命中：抑制期间不新建
+        eval(memSample(93.0), 3);
+        eval(memSample(94.0), 4);
+        eval(memSample(95.0), 5);
+        assertEquals(1, store.countEvents(), "CLOSED 持续命中期间不得新建事件");
+        assertEquals("CLOSED", store.findEvent(first.id()).status());
+        // 条件恢复：清除抑制并清零计数
+        eval(memSample(10.0), 6);
+        assertNull(store.findCloseSuppression(rid, "HOST", 1020L));
+        assertEquals(0, store.findState(rid, "HOST", 1020L).consecutiveCount());
+        // 新一轮：第 1、2 次命中只计数，第 3 次才新建 ACTIVE（P0-1 关键：旧实现第 2 次后永远卡住）
+        eval(memSample(96.0), 7);
+        assertEquals(1, store.countEvents(), "新一轮第 1 次命中未达阈值");
+        eval(memSample(97.0), 8);
+        assertEquals(1, store.countEvents(), "新一轮第 2 次命中未达阈值（不得误更新 CLOSED）");
+        eval(memSample(98.0), 9);
+        assertEquals(2, store.countEvents(), "新一轮第 3 次命中应创建新 ACTIVE 事件");
+        AlertEvent newest = store.listActiveEvents().stream().filter(e -> e.id() != first.id()).findFirst().orElse(null);
+        assertNotNull(newest);
+        assertEquals("ACTIVE", newest.status());
+        assertEquals(3, newest.consecutiveCount());
+        assertEquals("CLOSED", store.findEvent(first.id()).status(), "历史 CLOSED 事件不被改写");
+    }
+
+    @Test
+    void closedSuppressionDoesNotBlockNewAlertForDurationRule() {
+        long rid = ((Number) engine.createRule(new AlertRuleRequest("W2 持续120s规则", "HOST",
+            "host.memory.usage_percent", ">", 80.0, 1, 120, "WARN", true, null)).get("id")).longValue();
+        eval(memSample(90.0), 0);
+        eval(memSample(91.0), 1);
+        assertTrue(store.countActive() == 0 || store.countEvents() == 0, "持续时长未满 120s 不应触发");
+        eval(memSample(92.0), 2);
+        assertEquals(1, store.countEvents(), "持续 120s 后触发首条 ACTIVE");
+        AlertEvent first = store.listActiveEvents().get(0);
+        forceStatus(first.id(), "CLOSED");
+        eval(memSample(93.0), 3);
+        assertEquals(1, store.countEvents(), "CLOSED 抑制期间持续命中不新建");
+        eval(memSample(10.0), 4);
+        assertNull(store.findCloseSuppression(rid, "HOST", 1020L));
+        // 新一轮：第 5 分钟首次命中重置 firstHitAt，第 6 分钟 elapsed=60 不够，第 7 分钟 120s → 新 ACTIVE
+        eval(memSample(94.0), 5);
+        assertEquals(1, store.countEvents());
+        eval(memSample(95.0), 6);
+        assertEquals(1, store.countEvents(), "新一轮持续时间未满仍不触发");
+        eval(memSample(96.0), 7);
+        assertEquals(2, store.countEvents(), "新一轮满足持续时长后应产生新 ACTIVE");
+        assertEquals("CLOSED", store.findEvent(first.id()).status());
+    }
+
+    @Test
+    void outOfOrderSampleDoesNotAdvanceStreakOrResolveActiveEvent() {
+        long rid = ((Number) engine.createRule(new AlertRuleRequest("W2 乱序规则", "HOST",
+            "host.memory.usage_percent", ">", 80.0, 2, 0, "WARN", true, null)).get("id")).longValue();
+        eval(memSample(90.0), 10);
+        eval(memSample(91.0), 11);
+        assertEquals(1, store.countActive(), "正常时序两次命中触发");
+        AlertEvent active = store.listActiveEvents().get(0);
+        // 乱序（更早的）命中不得推进/触发重复事件，也不得改变 activity
+        eval(memSample(95.0), 5);
+        assertEquals(1, store.countEvents(), "乱序命中不得推进计数或产生新事件");
+        assertEquals(11, store.findState(rid, "HOST", 1020L).lastEvaluatedAt().getMinute(), "乱序样本不得改写 lastEvaluatedAt");
+        // 乱序的“正常”样本不得把活动事件误恢复
+        eval(memSample(10.0), 6);
+        assertEquals("ACTIVE", store.findEvent(active.id()).status(), "乱序非命中不得误恢复 ACTIVE");
+        assertEquals(1, store.countActive());
+    }
+
 }

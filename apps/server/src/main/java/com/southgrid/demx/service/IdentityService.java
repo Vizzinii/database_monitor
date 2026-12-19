@@ -47,7 +47,7 @@ public class IdentityService {
     private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_.@-]{3,64}");
     private static final Pattern ROLE_CODE = Pattern.compile("[A-Z][A-Z0-9_]{1,63}");
     private static final Set<String> USER_STATUSES = Set.of("ACTIVE", "DISABLED", "LOCKED");
-    private static final Set<String> GRANT_TYPES = Set.of("HOST", "DB", "RESOURCE_GROUP");
+    private static final Set<String> GRANT_TYPES = Set.of("HOST", "DB", "PROCESS", "RESOURCE_GROUP");
 
     private final IdentityStore store;
     private final PasswordHasher hasher;
@@ -547,6 +547,8 @@ public class IdentityService {
                 exists = store.hostExists(rid);
             } else if ("DB".equals(type)) {
                 exists = store.dbExists(rid);
+            } else if ("PROCESS".equals(type)) {
+                exists = store.processExists(rid);
             } else {
                 exists = store.resourceGroupExists(rid);
             }

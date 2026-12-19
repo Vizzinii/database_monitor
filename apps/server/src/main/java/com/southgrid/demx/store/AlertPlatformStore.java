@@ -130,6 +130,17 @@ public class AlertPlatformStore {
         return jdbc.update("DELETE FROM ALERT_TEMPLATE_RULE WHERE TEMPLATE_ID=?", templateId);
     }
 
+    /** W2 审批整改 P0-6：就地更新保留的模板规则（ID 不变，配置生成规则可继续按 TEMPLATE_RULE_ID 匹配）。 */
+    public int updateTemplateRule(long id, int seq, String metric, String compareOp, double threshold, int windowSec,
+                                  String aggFunc, int consecutive, int durationSec, String severity, boolean enabled,
+                                  String description) {
+        return jdbc.update("UPDATE ALERT_TEMPLATE_RULE SET SEQ=?, METRIC=?, COMPARE_OP=?, THRESHOLD_VALUE=?, "
+                + "WINDOW_SEC=?, AGG_FUNC=?, CONSECUTIVE_TIMES=?, DURATION_SEC=?, SEVERITY=?, ENABLED=?, "
+                + "DESCRIPTION=? WHERE ID=?",
+            seq, metric, compareOp, threshold, windowSec, aggFunc, consecutive, durationSec, severity,
+            enabled ? 1 : 0, description, id);
+    }
+
     public void deleteTemplateRule(long id) {
         jdbc.update("DELETE FROM ALERT_TEMPLATE_RULE WHERE ID=?", id);
     }

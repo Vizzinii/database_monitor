@@ -117,7 +117,8 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
     void reloadConfig();
   }, [reloadConfig]);
 
-  const interval = location.pathname === '/' ? dashboardInterval : pageInterval;
+  const interval = (location.pathname === '/' || location.pathname === '/dashboard')
+    ? dashboardInterval : pageInterval;
   const [countdown, setCountdown] = useState(interval);
 
   useEffect(() => {
@@ -203,7 +204,7 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
           </div>
           <nav className="rail-nav">
             <RailItem to="/" end icon={<IconHome size={22} />} label="首页" />
-            {canMonitor && <RailItem to={monitorTo} icon={<IconMonitor size={22} />} label="监控" match={['/hosts', '/databases']} />}
+{canMonitor && <RailItem to={monitorTo} icon={<IconMonitor size={22} />} label="监控" match={['/hosts', '/databases', '/processes', '/dashboard']} />}
             {canAlerts && <RailItem to="/alerts" icon={<IconBell size={22} />} label="告警" match={['/alerts']} />}
             {canSystem && <RailItem to={systemTo} icon={<IconSettings size={22} />} label="系统" match={['/system']} />}
           </nav>
@@ -279,8 +280,16 @@ function crumbFor(pathname: string): string {
   if (pathname.startsWith('/system/audit')) return '系统 / 审计日志';
   if (pathname.startsWith('/system')) return '系统 / 系统配置';
   if (/^\/hosts\/[^/]+\/commands/.test(pathname)) return '监控 / 主机 / 远程命令';
+  if (pathname.startsWith('/dashboard')) return '基础大盘';
+  if (pathname.startsWith('/processes')) return '监控 / 进程';
   if (pathname.startsWith('/hosts')) return '监控 / 主机';
   if (pathname.startsWith('/databases')) return '监控 / 数据库';
+  if (pathname.startsWith('/alerts/templates')) return '告警 / 告警模板';
+  if (pathname.startsWith('/alerts/configs')) return '告警 / 告警配置';
+  if (pathname.startsWith('/alerts/silences')) return '告警 / 静默';
+  if (pathname.startsWith('/alerts/notify-channels')) return '告警 / 通知渠道';
+  if (pathname.startsWith('/alerts/notify-records')) return '告警 / 通知记录';
+  if (pathname.startsWith('/alerts/rules')) return '告警 / 告警规则';
   if (pathname.startsWith('/alerts')) return '告警';
   return '';
 }

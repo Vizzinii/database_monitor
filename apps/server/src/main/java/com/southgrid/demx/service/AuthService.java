@@ -217,6 +217,22 @@ public class AuthService {
         return new Authenticated(swu.session().id(), tokenHash, swu.session().csrfHash(), user);
     }
 
+    /**
+     * W2 审批整改 P0-5：按会话 ID 只读复验（SSE 长连接 tick 用）。不滑动续期；
+     * 会话撤销/过期、账号禁用都返回 null，并重建当前权限（角色/授权变更即时生效）。
+     */
+    public Authenticated validateSessionById(long sessionId) {
+        if (!enabled()) {
+            return null;
+        }
+        SessionWithUser swu = store.findValidSessionById(sessionId, now());
+        if (swu == null) {
+            return null;
+        }
+        PermissionService.CurrentUser user = buildCurrentUser(swu.user());
+        return new Authenticated(swu.session().id(), swu.session().tokenHash(), swu.session().csrfHash(), user);
+    }
+
     /** 撤销当前令牌对应会话（条件更新；已撤销/不存在无副作用），并写退出审计。 */
     public void logout(String token) {
         if (!enabled() || token == null || token.isBlank()) {

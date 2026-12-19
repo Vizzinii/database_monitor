@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.southgrid.demx.common.ApiException;
 import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.common.TimeWindow;
+import com.southgrid.demx.config.DemxProperties;
 import com.southgrid.demx.model.Models.AgentNode;
 import com.southgrid.demx.model.Models.DbInstance;
 import com.southgrid.demx.model.Models.Host;
@@ -14,6 +16,8 @@ import com.southgrid.demx.store.ConfigStore;
 import com.southgrid.demx.store.DeepSnapshotStore;
 import com.southgrid.demx.store.DeepSnapshotStore.SnapshotRow;
 import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,6 +27,7 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * W2.7 数据库深度监控：接受 Agent 上报的结构化快照（SQL_STAT/SQL_DETAIL/INI/INSTANCE_LOG/BACKUP/JOB），
@@ -41,15 +46,21 @@ public class DeepSnapshotService {
     private final PermissionService permissions;
     private final ObjectMapper json;
     private final TimeService times;
+    private final DemxProperties props;
+    private final TransactionTemplate tx;
 
     public DeepSnapshotService(DeepSnapshotStore store, ConfigStore configs, AgentStore agents,
-                               PermissionService permissions, ObjectMapper json, TimeService times) {
+                               PermissionService permissions, ObjectMapper json, TimeService times,
+                               DemxProperties props,
+                               org.springframework.transaction.PlatformTransactionManager txManager) {
         this.store = store;
         this.configs = configs;
         this.agents = agents;
         this.permissions = permissions;
         this.json = json;
         this.times = times;
+        this.props = props;
+        this.tx = new TransactionTemplate(txManager);
     }
 
     /** Agent 上报入口（X-Agent-Id/Key 鉴权后调用）：只允许本 Agent 所属主机的数据库实例。 */
@@ -69,7 +80,9 @@ public class DeepSnapshotService {
             dbIds.add(d.id());
         }
         LocalDateTime now = times.now();
-        int accepted = 0;
+        int[] acceptedBox = {0};
+        // P1-6：整批在一个事务里校验+入库；任一条非法 → 整批回滚（不会半批落库后返回 400）。
+        tx.executeWithoutResult(txStatus -> {
         for (DeepSnapshotRequest s : batch.snapshots()) {
             if (s == null || s.dbInstanceId() == null) {
                 throw ApiException.badRequest("dbInstanceId 必填");
@@ -96,10 +109,17 @@ public class DeepSnapshotService {
                 rows = new ArrayList<>(rows.subList(0, MAX_ROWS.get(kind)));
             }
             LocalDateTime collectedAt;
+            OffsetDateTime collectedOffset;
             try {
-                collectedAt = times.toLocal(times.parseOffset(s.collectedAt() == null ? "" : s.collectedAt().trim()));
+                collectedOffset = times.parseOffset(s.collectedAt() == null ? "" : s.collectedAt().trim());
+                collectedAt = times.toLocal(collectedOffset);
             } catch (RuntimeException e) {
                 throw ApiException.badRequest("collectedAt 缺失或不是合法 ISO-8601 带偏移时间");
+            }
+            // P1-6：时钟偏差校验，未来时间戳/过期时间戳不能入库（否则 latest() 永久被钉死）。
+            if (!TimeWindow.within(collectedOffset, Instant.now(), props.getAgent().getMaxClockSkewSec())) {
+                throw ApiException.badRequest("TIME_OUT_OF_WINDOW",
+                    "快照 collectedAt 与平台时间偏差超过允许窗口 " + props.getAgent().getMaxClockSkewSec() + "s");
             }
             String data;
             try {
@@ -114,8 +134,10 @@ public class DeepSnapshotService {
                 : s.error());
             store.insert(store.nextId(), s.dbInstanceId(), kind, collectedAt, status, rows.size(), data, errorText,
                 now);
-            accepted++;
+            acceptedBox[0]++;
         }
+        });
+        int accepted = acceptedBox[0];
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("accepted", accepted);
         out.put("serverTime", times.iso(now));
