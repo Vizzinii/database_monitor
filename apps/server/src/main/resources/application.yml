@@ -43,6 +43,8 @@ server:
 demx:
   timezone: ${DEMX_TIMEZONE:Asia/Shanghai}
   master-key: ${DEMX_MASTER_KEY:}
+  # W3：巡检报告/资源包等运行期文件根目录（默认 ${DEMX_HOME}/data）
+  data-dir: ${DEMX_DATA_DIR:${DEMX_HOME:./data}/data}
   agent:
     enroll-key: ${DEMX_ENROLL_KEY:}
     heartbeat-interval-sec: 15

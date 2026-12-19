@@ -89,8 +89,13 @@ public class AuthFilter extends OncePerRequestFilter {
             writeError(response, 400, "INVALID_PATH", "请求路径不合法");
             return;
         }
+        if (path.equals("/api/v2") || path.startsWith("/api/v2/")) {
+            // W3.7 DEM API v2 兼容层：使用自己的 token 请求头（ApiTokenService），不混用浏览器 Cookie/CSRF。
+            chain.doFilter(request, response);
+            return;
+        }
         if (!path.equals("/api") && !path.startsWith("/api/")) {
-            // 非 /api：SPA 静态页面或 /agent/**（Agent 密钥在控制器内校验）；/api/v2/** 不在此前缀。
+            // 非 /api：SPA 静态页面或 /agent/**（Agent 密钥在控制器内校验）。
             chain.doFilter(request, response);
             return;
         }

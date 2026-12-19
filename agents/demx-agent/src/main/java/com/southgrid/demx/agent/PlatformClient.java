@@ -105,6 +105,11 @@ public final class PlatformClient {
         return jsonPost("/agent/probes/result", agentId, agentKey, body, 10000);
     }
 
+    /** W3.3：上报自定义监控结果（monitorId/version/executionId 幂等）。 */
+    public Resp customResults(String agentId, String agentKey, Map<String, Object> body) {
+        return jsonPost("/agent/custom-results", agentId, agentKey, body, 10000);
+    }
+
     /** W2.7：上报数据库深度结构化快照（SQL/INI/日志/备份/作业）。 */
     public Resp deepSnapshots(String agentId, String agentKey, Map<String, Object> body) {
         return jsonPost("/agent/deep-snapshots", agentId, agentKey, body, 20000);

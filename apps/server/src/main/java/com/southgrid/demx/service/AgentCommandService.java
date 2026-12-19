@@ -3,6 +3,7 @@ package com.southgrid.demx.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.southgrid.demx.common.ApiException;
 import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.config.CryptoService;
 import com.southgrid.demx.model.AgentCommandModels.AgentCommandRow;
 import com.southgrid.demx.model.AgentCommandModels.CommandClaimRequest;
 import com.southgrid.demx.model.AgentCommandModels.CommandCreateRequest;
@@ -54,8 +55,18 @@ public class AgentCommandService {
     public static final Set<String> TERMINAL_STATUSES = Set.of(SUCCEEDED, FAILED, TIMEOUT, CANCELLED, EXPIRED);
     public static final Set<String> RESULT_STATUSES = Set.of(SUCCEEDED, FAILED, TIMEOUT);
 
-    /** W1 命令白名单（平台/Agent 双重校验）；不含任何 shell/脚本/文件写/进程控制。 */
-    public static final Set<String> COMMAND_TYPES = Set.of("agent.ping", "agent.sync_config", "collect.now");
+    /**
+     * 命令白名单（平台/Agent 双重校验）。W1 仅 agent.ping/sync_config/collect.now；
+     * W3 按计划新增受控 script.run：必须系统配置 agent_script_enabled=1、Agent 声明 script.v1、
+     * 参数 script+sha256 校验、超时 ≤ 120s、输出由 Agent 截断；仍不开放任意 shell 会话/文件写/进程控制。
+     */
+    public static final Set<String> COMMAND_TYPES = Set.of("agent.ping", "agent.sync_config", "collect.now",
+        "script.run");
+    public static final String SCRIPT_RUN = "script.run";
+    public static final String CAPABILITY_SCRIPT = "script.v1";
+    public static final int MAX_SCRIPT_CHARS = 4000;
+    public static final int MAX_SCRIPT_PARAMS_JSON_CHARS = 7000;
+    public static final int MAX_SCRIPT_TIMEOUT_SEC = 120;
     public static final Set<String> COLLECT_TARGETS = Set.of("ALL", "HOST");
     public static final String CAPABILITY_COMMANDS = "commands.v1";
     public static final String BEARER_CAPABILITY_PREFIX = CAPABILITY_COMMANDS;
@@ -93,6 +104,7 @@ public class AgentCommandService {
     private final PermissionService permissions;
     private final AuditService auditService;
     private final ObjectMapper json;
+    private SystemConfigProxy systemConfig;
 
     public AgentCommandService(AgentCommandStore store, AgentStore agents, TimeService times,
                                PermissionService permissions, AuditService auditService, ObjectMapper json) {
@@ -102,6 +114,27 @@ public class AgentCommandService {
         this.permissions = permissions;
         this.auditService = auditService;
         this.json = json;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSystemConfig(SystemConfigProxy systemConfig) {
+        this.systemConfig = systemConfig;
+    }
+
+    private boolean scriptEnabled() {
+        return systemConfig != null && systemConfig.getInt("agent_script_enabled", 0) == 1;
+    }
+
+    public static boolean supportsCapability(AgentNode agent, String capability) {
+        if (agent == null || agent.capabilities() == null || capability == null) {
+            return false;
+        }
+        for (String part : agent.capabilities().split(",")) {
+            if (capability.equals(part.trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ capabilities
@@ -163,7 +196,15 @@ public class AgentCommandService {
                 throw ApiException.badRequest("type 必填");
             }
             if (!COMMAND_TYPES.contains(type)) {
-                throw ApiException.badRequest("命令类型不在白名单: " + type + "（仅支持 agent.ping / agent.sync_config / collect.now）");
+                throw ApiException.badRequest("命令类型不在白名单: " + type + "（仅支持 agent.ping / agent.sync_config / collect.now / script.run）");
+            }
+            if (SCRIPT_RUN.equals(type)) {
+                if (!scriptEnabled()) {
+                    throw ApiException.badRequest("SCRIPT_DISABLED", "脚本命令未开启（需管理员先置 agent_script_enabled=1）");
+                }
+                if (!supportsCapability(agent, CAPABILITY_SCRIPT)) {
+                    throw ApiException.conflict("AGENT_UPGRADE_REQUIRED", "该 Agent 未声明 script.v1 能力，请升级");
+                }
             }
             Map<String, Object> params = req.params() == null ? Map.of() : req.params();
             validateParams(type, params);
@@ -175,12 +216,14 @@ public class AgentCommandService {
             if (paramsJson == null) {
                 paramsJson = "{}";
             }
-            if (paramsJson.length() > MAX_PARAMS_JSON_CHARS) {
-                throw ApiException.badRequest("params 过大（JSON 序列化后需 <= " + MAX_PARAMS_JSON_CHARS + " 字符）");
+            int paramsLimit = SCRIPT_RUN.equals(type) ? MAX_SCRIPT_PARAMS_JSON_CHARS : MAX_PARAMS_JSON_CHARS;
+            if (paramsJson.length() > paramsLimit) {
+                throw ApiException.badRequest("params 过大（JSON 序列化后需 <= " + paramsLimit + " 字符）");
             }
             timeoutSec = req.timeoutSec() == null ? DEFAULT_TIMEOUT_SEC : req.timeoutSec();
-            if (timeoutSec < 1 || timeoutSec > MAX_TIMEOUT_SEC) {
-                throw ApiException.badRequest("timeoutSec 范围 1-" + MAX_TIMEOUT_SEC);
+            int maxTimeout = SCRIPT_RUN.equals(type) ? MAX_SCRIPT_TIMEOUT_SEC : MAX_TIMEOUT_SEC;
+            if (timeoutSec < 1 || timeoutSec > maxTimeout) {
+                throw ApiException.badRequest("timeoutSec 范围 1-" + maxTimeout);
             }
             expiresInSec = req.expiresInSec() == null ? DEFAULT_EXPIRES_IN_SEC : req.expiresInSec();
             if (expiresInSec < MIN_EXPIRES_IN_SEC || expiresInSec > MAX_EXPIRES_IN_SEC) {
@@ -257,6 +300,37 @@ public class AgentCommandService {
     }
 
     private static void validateParams(String type, Map<String, Object> params) {
+        if (SCRIPT_RUN.equals(type)) {
+            for (String key : params.keySet()) {
+                if (!Set.of("script", "sha256", "interpreter", "label").contains(key)) {
+                    throw ApiException.badRequest("script.run 仅支持参数 script/sha256/interpreter/label");
+                }
+            }
+            Object scriptObj = params.get("script");
+            if (!(scriptObj instanceof String script) || script.isBlank()) {
+                throw ApiException.badRequest("script.run.script 必填且为字符串");
+            }
+            if (script.length() > MAX_SCRIPT_CHARS) {
+                throw ApiException.badRequest("script 长度不能超过 " + MAX_SCRIPT_CHARS + " 字符");
+            }
+            Object hashObj = params.get("sha256");
+            if (!(hashObj instanceof String hash) || !hash.matches("[0-9a-fA-F]{64}")) {
+                throw ApiException.badRequest("script.run.sha256 必须是 64 位十六进制");
+            }
+            if (!CryptoService.constantTimeEquals(hash.toLowerCase(Locale.ROOT),
+                com.southgrid.demx.config.CryptoService.sha256Hex(script))) {
+                throw ApiException.badRequest("script.run.sha256 与 script 内容不一致");
+            }
+            Object interp = params.get("interpreter");
+            if (interp != null && (!(interp instanceof String s) || !"sh".equals(s))) {
+                throw ApiException.badRequest("script.run.interpreter 仅支持 sh");
+            }
+            Object label = params.get("label");
+            if (label != null && (!(label instanceof String s) || s.length() > 80)) {
+                throw ApiException.badRequest("script.run.label 必须为字符串且 <= 80 字符");
+            }
+            return;
+        }
         if ("collect.now".equals(type)) {
             for (String key : params.keySet()) {
                 if (!"target".equals(key)) {
@@ -414,6 +488,10 @@ public class AgentCommandService {
             boolean lostRace = false;
             for (AgentCommandRow c : candidates) {
                 if (TERMINAL_STATUSES.contains(c.status())) {
+                    continue;
+                }
+                if (SCRIPT_RUN.equals(c.type()) && !scriptEnabled()) {
+                    store.complete(c.id(), FAILED, now, "SCRIPT_DISABLED", "脚本命令已被管理员禁用", null, c.attempts());
                     continue;
                 }
                 boolean pending = PENDING.equals(c.status());

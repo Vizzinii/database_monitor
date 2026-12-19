@@ -313,6 +313,11 @@ public class AuditService {
      */
     public Map<String, Object> query(String from, String to, Long userId, String action, String result,
                                       String resourceType, String resourceId, Integer page, Integer size) {
+        return query(from, to, userId, action, result, resourceType, resourceId, null, page, size);
+    }
+
+    public Map<String, Object> query(String from, String to, Long userId, String action, String result,
+                                      String resourceType, String resourceId, String requestId, Integer page, Integer size) {
         int p = page == null ? 1 : page;
         int s = size == null ? DEFAULT_PAGE_SIZE : size;
         if (p < 1) {
@@ -348,8 +353,12 @@ public class AuditService {
         if (resIdFilter != null && resIdFilter.length() > 128) {
             throw ApiException.badRequest("resourceId 过长");
         }
+        String reqIdFilter = blankToNull(requestId);
+        if (reqIdFilter != null && reqIdFilter.length() > 64) {
+            throw ApiException.badRequest("requestId 过长");
+        }
         AuditStore.Query q = new AuditStore.Query(fromLocal, toLocal, userId, actionFilter, resultFilter,
-            typeFilter, resIdFilter);
+            typeFilter, resIdFilter, reqIdFilter);
         long total = store.count(q);
         long offset = (p - 1L) * s;
         List<Map<String, Object>> items = new ArrayList<>();

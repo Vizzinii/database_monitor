@@ -1,0 +1,5 @@
+2026-12-19T20:39:19.070+08:00  INFO 874445 --- [southgrid-dem-server] [main] c.s.demx.bootstrap.SchemaMigrator        : Schema migration check complete: 0 migrations already applied, 16 newly applied
+2026-12-19T20:39:19.091+08:00  INFO 874445 --- [southgrid-dem-server] [main] c.s.demx.bootstrap.SchemaMigrator        : DEMX schema tables (excluding OLD_DEMX_*): 56
+2026-12-19T20:45:08.753+08:00  INFO 876417 --- [southgrid-dem-server] [main] c.s.demx.bootstrap.SchemaMigrator        : Schema migration check complete: 16 migrations already applied, 0 newly applied
+2026-12-19T20:45:08.796+08:00  INFO 876417 --- [southgrid-dem-server] [main] c.s.demx.bootstrap.SchemaMigrator        : DEMX schema tables (excluding OLD_DEMX_*): 56
+fresh instance: schema DEMX_W3, root /home/demxdev/w3-fresh, port 18086, new master/enroll keys and admin password

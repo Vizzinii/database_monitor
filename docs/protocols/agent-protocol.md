@@ -550,3 +550,62 @@ W2 起 `GET /agent/config` 响应新增 `processes` 数组（旧 Agent 忽略未
 - 单批 ≤60 条快照；每类行数上限（服务端硬限：SQL 50/INI 1000/LOG 200/BACKUP 100/JOB 100）；
   超限服务端截断；DATA_JSON 上限 4MB；collectedAt 必须为带偏移 ISO-8601。
 - 响应 `{accepted, serverTime}`。失败/解析错误返回结构化 400；不因一条坏快照拖垮其它已采集指标（Agent 每类独立 try/catch）。
+
+
+---
+
+## 11. 协议 v1.3（W3 增量）：自定义监控与受控 script.run
+
+> 2026-12-19 追加；v1.1/v1.2 的注册、心跳、上报、探针、命令、深度快照协议全部保持兼容。
+
+### 11.1 能力声明
+
+Agent 注册时 `capabilities` 在原有 `host,db,probe,commands.v1,agent.ping,agent.sync_config,collect.now` 之外
+新增 **`script.v1`**；平台只对声明该能力的 Agent 接受 `script.run` 命令。旧 v1.2 Agent 仍可注册/心跳/上报，
+仅不支持 `script.run`（平台返回 409 AGENT_UPGRADE_REQUIRED，不会静默丢弃）。
+
+### 11.2 GET /agent/config 新增 customMonitors
+
+`configVersion` 变化时，`GET /agent/config` 响应新增：
+
+```json
+{
+  "customMonitors": [
+    {"id": 1001, "name": "会话数", "type": "SQL|SCRIPT", "targetType": "DB|HOST", "targetId": 42,
+     "definition": "SELECT COUNT(*) FROM V$SESSIONS", "intervalSec": 60, "timeoutMs": 10000, "version": 1}
+  ]
+}
+```
+
+- 只下发本 Agent 主机及其 DB 的启用定义；`intervalSec` 10–86400，`timeoutMs` 500–30000。
+- Agent 本地调度（不通过 AGENT_COMMAND 每周期建行）；SQL 使用本 Agent 的数据库凭据（既有二次加密段）。
+- 定义变更通过全局 `configVersion` bump 触发重取；Agent 版本变化会重置首次执行时间。
+
+### 11.3 POST /agent/custom-results（专用结果端点）
+
+鉴权：`X-Agent-Id` / `X-Agent-Key`（与 /agent/** 相同；不使用浏览器 Cookie/CSRF）。
+
+```json
+{"results": [
+  {"monitorId": "1001", "version": 1, "executionId": "1001-1-1760000000000-abcd1234",
+   "status": "SUCCESS|FAILED|TIMEOUT|ERROR", "startedAt": 1760000000000, "finishedAt": 1760000005000,
+   "value": 42, "resultText": "COUNT\n42", "errorText": null, "elapsedMs": 5000}
+]}
+```
+
+- 幂等：`(monitorId, executionId)` 唯一；重复回传返回 `duplicate=true` 且不覆盖原记录。
+- 校验：monitorId 必存在且目标属于本 Agent 主机范围（否则 rejected）；status 在四态内；单批 ≤50。
+- 响应 `{accepted, duplicate, rejected, items[{monitorId,executionId,duplicate|error}]}`；单条坏结果不影响其它条。
+
+### 11.4 script.run 受控命令（平台侧开关默认关）
+
+`POST /api/hosts/{hostId}/commands` 的 type 新增 `script.run`，前提：
+
+- 系统配置 `agent_script_enabled=1`（默认 0，需管理员显式开启并审计）；
+- Agent 声明 `script.v1`；
+- params 仅允许 `{script, sha256, interpreter:"sh", label}`；
+  `script` ≤4000 字符，`sha256` = SHA-256(script) 的 64 位十六进制（平台与 Agent 双重校验）；
+- `timeoutSec` 1–120；Agent 以 `/bin/sh -c script` 在受控执行器执行，超时/输出上限（约 3000 字符）。
+
+结果体：`SUCCEEDED`+resultCode=SCRIPT_OK 或 FAILED(`SCRIPT_FAILED`)/TIMEOUT(`SCRIPT_TIMEOUT`)。
+仍不开放任意交互式 shell 会话、文件写 API 或进程控制命令。

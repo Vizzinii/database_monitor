@@ -109,13 +109,21 @@ class AuthFilterTest {
         assertNotNull(lastChain.getRequest(), "/hosts 是 SPA 静态路由，应放行到后续处理器");
         call("POST", "/agent/heartbeat", false);
         assertNotNull(lastChain.getRequest(), "/agent/** 由控制器做 Agent 密钥鉴权，认证过滤器不拦截");
-        // /api/v2/** 位于 /api 前缀下，匿名访问同样被会话过滤器拒绝（W3 才实现其自身 token 头）
+        // W3.7 语义更新（已登记 W3 验收记录 §语义更新）：/api/v2/** 不再走浏览器会话 Cookie/CSRF 过滤器，
+        // 改由 DemV2Controller 用其自己的 token 请求头鉴权（无 token 时控制器返回 401，不使用 Cookie）。
         MockHttpServletRequest v2 = new MockHttpServletRequest("POST", "/api/v2/getToken");
         MockHttpServletResponse v2res = new MockHttpServletResponse();
         MockFilterChain v2chain = new MockFilterChain();
         filter.doFilter(v2, v2res, v2chain);
-        assertEquals(401, v2res.getStatus());
-        assertNull(v2chain.getRequest());
+        assertNotNull(v2chain.getRequest(), "/api/v2/** 由兼容层自身 token 鉴权，认证过滤器不拦截");
+        // 不能混用浏览器会话：带合法会话 Cookie 也不应在 AuthFilter 建立 AuthContext
+        MockHttpServletRequest v2cookie = new MockHttpServletRequest("POST", "/api/v2/resource");
+        v2cookie.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", CSRF));
+        MockHttpServletResponse v2cookieRes = new MockHttpServletResponse();
+        MockFilterChain v2cookieChain = new MockFilterChain();
+        filter.doFilter(v2cookie, v2cookieRes, v2cookieChain);
+        assertNotNull(v2cookieChain.getRequest(), "/api/v2/** 不受 Cookie 会话影响");
+        assertNull(AuthContext.get(), "浏览器会话 Cookie 不会为 /api/v2/** 建立用户上下文");
         MockHttpServletRequest claim = new MockHttpServletRequest("POST", "/agent/commands/claim");
         MockFilterChain claimChain = new MockFilterChain();
         filter.doFilter(claim, new MockHttpServletResponse(), claimChain);

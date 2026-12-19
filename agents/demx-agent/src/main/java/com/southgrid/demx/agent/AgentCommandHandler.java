@@ -9,6 +9,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -17,6 +18,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 /**
  * Agent 端最小远程命令执行器（协议 v1.2，W1.6）。
@@ -174,7 +177,14 @@ public final class AgentCommandHandler implements AutoCloseable {
     private Outcome executeWithTimeout(String type, JsonNode params, int timeoutSec) {
         Future<Outcome> future;
         try {
-            future = executor.submit(() -> execute(type, params));
+            future = executor.submit(() -> {
+                SCRIPT_TIMEOUT.set(timeoutSec);
+                try {
+                    return execute(type, params);
+                } finally {
+                    SCRIPT_TIMEOUT.remove();
+                }
+            });
         } catch (RejectedExecutionException e) {
             return Outcome.failed("AGENT_BUSY", "命令执行队列不可用");
         }
@@ -208,6 +218,22 @@ public final class AgentCommandHandler implements AutoCloseable {
                 Map<String, Object> result = actions.collectNow(target);
                 return Outcome.success("COLLECT_TRIGGERED", "collection triggered", result);
             }
+            case "script.run": {
+                String script = params.path("script").asText("");
+                int timeoutMs = Math.max(1000, Math.min(120000, timeoutSecOf(params) * 1000));
+                CustomMonitorExecutor.Execution ex = CustomMonitorExecutor.executeScript(script, timeoutMs,
+                    System.currentTimeMillis());
+                Map<String, Object> result = new LinkedHashMap<>();
+                result.put("output", ex.resultText());
+                result.put("exitStatus", ex.status());
+                if ("SUCCESS".equals(ex.status())) {
+                    return Outcome.success("SCRIPT_OK", "script completed", result);
+                }
+                if ("TIMEOUT".equals(ex.status())) {
+                    return Outcome.timeout("SCRIPT_TIMEOUT", ex.errorText());
+                }
+                return Outcome.failed("SCRIPT_FAILED", ex.errorText() == null ? "script failed" : ex.errorText());
+            }
             default:
                 return Outcome.failed("UNSUPPORTED_COMMAND", "命令类型不在白名单: " + type);
         }
@@ -217,6 +243,42 @@ public final class AgentCommandHandler implements AutoCloseable {
     static String validateParams(String type, JsonNode params) {
         if (!AgentProtocol.COMMANDS.contains(type)) {
             return "命令类型不在白名单: " + type;
+        }
+        if ("script.run".equals(type)) {
+            if (params == null || !params.isObject()) {
+                return "script.run params 必须是 JSON 对象";
+            }
+            Iterator<String> fields = params.fieldNames();
+            while (fields.hasNext()) {
+                String f = fields.next();
+                if (!Set.of("script", "sha256", "interpreter", "label").contains(f)) {
+                    return "script.run 未知参数: " + f;
+                }
+            }
+            JsonNode scriptNode = params.get("script");
+            if (scriptNode == null || !scriptNode.isTextual() || scriptNode.asText().isBlank()) {
+                return "script.run.script 必填";
+            }
+            String script = scriptNode.asText();
+            if (script.length() > 4000) {
+                return "script.run.script 过长（<= 4000）";
+            }
+            JsonNode hashNode = params.get("sha256");
+            if (hashNode == null || !hashNode.isTextual() || !hashNode.asText().matches("[0-9a-fA-F]{64}")) {
+                return "script.run.sha256 必须是 64 位十六进制";
+            }
+            if (!sha256Hex(script).equalsIgnoreCase(hashNode.asText())) {
+                return "script.run.sha256 与 script 内容不一致";
+            }
+            JsonNode interp = params.get("interpreter");
+            if (interp != null && !interp.isNull() && (!interp.isTextual() || !"sh".equals(interp.asText()))) {
+                return "script.run.interpreter 仅支持 sh";
+            }
+            JsonNode label = params.get("label");
+            if (label != null && !label.isNull() && (!label.isTextual() || label.asText().length() > 80)) {
+                return "script.run.label 非法";
+            }
+            return null;
         }
         boolean absent = params == null || params.isMissingNode() || params.isNull();
         if (absent) {
@@ -240,6 +302,22 @@ public final class AgentCommandHandler implements AutoCloseable {
             }
         }
         return null;
+    }
+
+    private static final java.lang.ThreadLocal<Integer> SCRIPT_TIMEOUT = new java.lang.ThreadLocal<>();
+
+    private static int timeoutSecOf(JsonNode params) {
+        Integer v = SCRIPT_TIMEOUT.get();
+        return v == null ? 30 : Math.max(1, Math.min(120, v));
+    }
+
+    static String sha256Hex(String s) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(s.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static String collectTarget(JsonNode params) {

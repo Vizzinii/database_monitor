@@ -26,6 +26,11 @@ import AlertSilencesPage from './pages/AlertSilencesPage';
 import NotifyChannelsPage from './pages/NotifyChannelsPage';
 import NotifyRecordsPage from './pages/NotifyRecordsPage';
 import ProcessesPage from './pages/ProcessesPage';
+import InspectPage from './pages/InspectPage';
+import CustomMonitorsPage from './pages/CustomMonitorsPage';
+import BatchPage from './pages/BatchPage';
+import PackagesPage from './pages/PackagesPage';
+import SystemStatusPage from './pages/SystemStatusPage';
 
 function NotFound() {
   return (
@@ -140,6 +145,11 @@ function AuthGate() {
   <Route path="/system/roles" element={<RequirePerm perm="role.manage" adminOnly><SystemRolesPage /></RequirePerm>} />
   <Route path="/system/groups" element={<RequirePerm perm="group.manage" adminOnly><SystemGroupsPage /></RequirePerm>} />
         <Route path="/system/audit" element={<RequirePerm perm="audit.view"><SystemAuditPage /></RequirePerm>} />
+        <Route path="/system/status" element={<RequirePerm perm="system.config" adminOnly><SystemStatusPage /></RequirePerm>} />
+        <Route path="/ops/inspect" element={<RequirePerm perm="inspect.view"><InspectPage /></RequirePerm>} />
+        <Route path="/ops/custom" element={<RequirePerm perm="custom.view"><CustomMonitorsPage /></RequirePerm>} />
+        <Route path="/ops/batch" element={<RequirePerm perm="batch.view"><BatchPage /></RequirePerm>} />
+        <Route path="/ops/packages" element={<RequirePerm perm="package.view"><PackagesPage /></RequirePerm>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

@@ -175,10 +175,14 @@ class AgentMainTest {
         assertTrue(AgentProtocol.CAPABILITIES.contains("collect.now"));
         // 旧能力保留
         assertTrue(AgentProtocol.CAPABILITIES.containsAll(List.of("host", "db", "probe")));
-        assertEquals(Set.of("agent.ping", "agent.sync_config", "collect.now"), AgentProtocol.COMMANDS);
+        // W3 语义更新：script.run 作为受控脚本命令加入白名单（平台侧 agent_script_enabled 默认关，
+        // 参数必须带 script+sha256 并由平台/Agent 双重校验）；任意 shell/文件写/进程控制仍不在白名单。
+        assertEquals(Set.of("agent.ping", "agent.sync_config", "collect.now", "script.run"), AgentProtocol.COMMANDS);
         assertEquals("1.2", AgentProtocol.PROTOCOL_VERSION);
         assertFalse(AgentProtocol.COMMANDS.contains("shell.run"));
-        assertFalse(AgentProtocol.COMMANDS.contains("script.run"));
+        assertFalse(AgentProtocol.COMMANDS.contains("file.write"));
+        assertFalse(AgentProtocol.COMMANDS.contains("process.start"));
+        assertTrue(AgentProtocol.CAPABILITIES.contains("script.v1"));
     }
 
     private static void waitFor(java.util.function.BooleanSupplier c, long ms) throws Exception {

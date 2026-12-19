@@ -1,0 +1,180 @@
+package com.southgrid.demx.service;
+
+import com.southgrid.demx.common.ApiException;
+import com.southgrid.demx.common.TimeService;
+import com.southgrid.demx.config.CryptoService;
+import com.southgrid.demx.store.ApiTokenStore;
+import com.southgrid.demx.store.IdentityStore;
+import com.southgrid.demx.store.IdentityStore.UserRow;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+
+/**
+ * W3.7 DEM API v2 令牌与传输口令：token 仅返回一次（库中只存 SHA-256），继承用户权限与对象范围，
+ * 不混用浏览器 Cookie 会话。getToken 的 demPwd 需先用 encrypt 动作加密（自研兼容编码，官方算法未验证）。
+ */
+@Service
+public class ApiTokenService {
+    private final ApiTokenStore tokens;
+    private final IdentityStore identity;
+    private final PasswordHasher hasher;
+    private final AuthService authService;
+    private final PermissionService permissions;
+    private final AuditService audit;
+    private final SystemConfigProxy systemConfig;
+    private final TimeService times;
+    private final CryptoService crypto;
+    private final SecureRandom random = new SecureRandom();
+
+    public ApiTokenService(ApiTokenStore tokens, IdentityStore identity, PasswordHasher hasher,
+                           AuthService authService, PermissionService permissions, AuditService audit,
+                           SystemConfigProxy systemConfig, TimeService times, CryptoService crypto) {
+        this.tokens = tokens;
+        this.identity = identity;
+        this.hasher = hasher;
+        this.authService = authService;
+        this.permissions = permissions;
+        this.audit = audit;
+        this.systemConfig = systemConfig;
+        this.times = times;
+        this.crypto = crypto;
+    }
+
+    /** encrypt 动作：返回大写十六进制字符串（enc:p1:... 整体 hex），供 demPwd 使用。 */
+    public String encryptForApi(String content) {
+        if (content == null || content.isEmpty()) {
+            throw ApiException.badRequest("content 必填");
+        }
+        if (content.length() > 1000) {
+            throw ApiException.badRequest("content 过长");
+        }
+        String sealed = crypto.encryptPurpose(CryptoService.PURPOSE_DEM_API_SECRET, content);
+        return HexFormat.of().withUpperCase().formatHex(sealed.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    public String decryptApi(String hex) {
+        if (hex == null || hex.isBlank()) {
+            throw ApiException.badRequest("demPwd 必填");
+        }
+        try {
+            byte[] bytes = HexFormat.of().parseHex(hex.trim());
+            String sealed = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+            return crypto.decryptPurpose(CryptoService.PURPOSE_DEM_API_SECRET, sealed);
+        } catch (RuntimeException e) {
+            throw ApiException.badRequest("demPwd 不是本平台 encrypt 生成的密文");
+        }
+    }
+
+    public record IssuedToken(String token, long expiresAtEpochMs) {
+    }
+
+    public IssuedToken issue(String username, String encryptedPwd, Long validTimeSec) {
+        if (username == null || username.isBlank()) {
+            throw ApiException.badRequest("demUser 必填");
+        }
+        String password = decryptApi(encryptedPwd);
+        String lower = username.trim().toLowerCase(Locale.ROOT);
+        UserRow user = identity.findUserByUsernameLower(lower);
+        if (user == null || !hasher.matches(password, user.passwordHash())) {
+            audit.record(username.trim(), null, "api.token.issue", "FAILURE", "USER", null,
+                Map.of("reason", "BAD_CREDENTIALS"));
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "BAD_CREDENTIALS", "用户名或密码错误");
+        }
+        if (!"ACTIVE".equals(user.status())) {
+            audit.record(user.username(), user.id(), "api.token.issue", "FAILURE", "USER", user.id(),
+                Map.of("reason", "ACCOUNT_" + user.status()));
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "ACCOUNT_UNAVAILABLE", "账号不可用");
+        }
+        int max = systemConfig.getInt("api_token_max_ttl_sec", 86400);
+        int def = systemConfig.getInt("api_token_default_ttl_sec", 3600);
+        long ttl = validTimeSec == null || validTimeSec <= 0 ? def : validTimeSec;
+        if (ttl > max) {
+            throw ApiException.badRequest("validTime 超过最大有效期 " + max + " 秒");
+        }
+        if (ttl < 1) {
+            throw ApiException.badRequest("validTime 必须大于 0");
+        }
+        String token = newToken();
+        LocalDateTime now = times.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime expires = now.plusSeconds(ttl);
+        W3RequestContext ctx = current();
+        long id = tokens.insert(CryptoService.sha256Hex(token), user.id(), now, expires,
+            ctx == null ? null : ctx.clientIp(), ctx == null ? null : ctx.userAgent());
+        audit.record(user.username(), user.id(), "api.token.issue", "SUCCESS", "API_TOKEN", id,
+            Map.of("expiresAt", times.iso(expires), "ttlSec", ttl));
+        return new IssuedToken(token, expires.atZone(times.zone()).toInstant().toEpochMilli());
+    }
+
+    public record ValidatedToken(long tokenId, PermissionService.CurrentUser user) {
+    }
+
+    public record W3RequestContext(String clientIp, String userAgent) {
+    }
+
+    private W3RequestContext current() {
+        AuthContext.Session s = AuthContext.get();
+        com.southgrid.demx.common.WebRequestContext.Meta meta = com.southgrid.demx.common.WebRequestContext.get();
+        if (meta == null) {
+            return null;
+        }
+        return new W3RequestContext(meta.clientIp(), null);
+    }
+
+    /** 校验 token 头；无效/过期/吊销/用户禁用返回 null。读取时刷新 LAST_USED_AT。 */
+    public ValidatedToken validate(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            return null;
+        }
+        String hash = CryptoService.sha256Hex(rawToken.trim());
+        Map<String, Object> row = tokens.findByHash(hash);
+        if (row == null) {
+            return null;
+        }
+        if (row.get("revokedAt") != null) {
+            return null;
+        }
+        LocalDateTime now = times.now();
+        LocalDateTime expires = (LocalDateTime) row.get("expiresAt");
+        if (expires == null || !expires.isAfter(now)) {
+            return null;
+        }
+        long userId = ((Number) row.get("userId")).longValue();
+        UserRow user = identity.findUserById(userId);
+        if (user == null || !"ACTIVE".equals(user.status())) {
+            return null;
+        }
+        PermissionService.CurrentUser cu = authService.buildCurrentUser(user);
+        long tokenId = ((Number) row.get("id")).longValue();
+        try {
+            tokens.touchLastUsed(tokenId, now);
+        } catch (RuntimeException ignored) {
+        }
+        return new ValidatedToken(tokenId, cu);
+    }
+
+    public void revoke(long tokenId) {
+        tokens.revoke(tokenId, times.now());
+    }
+
+    public List<Map<String, Object>> listTokens() {
+        return tokens.listAll();
+    }
+
+    public List<Map<String, Object>> listMyTokens() {
+        return tokens.listByUser(permissions.currentUserId());
+    }
+
+    private String newToken() {
+        byte[] raw = new byte[32];
+        random.nextBytes(raw);
+        return HexFormat.of().formatHex(raw);
+    }
+}

@@ -3,6 +3,8 @@ package com.southgrid.demx.service;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.model.Models.AlertEvent;
 import com.southgrid.demx.store.AlertStore;
+import com.southgrid.demx.store.InspectStore;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -23,6 +25,12 @@ public class OverviewService {
     private final AlertStore alertStore;
     private final PermissionService permissions;
     private final TimeService times;
+    private InspectStore inspectStore;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setInspectStore(InspectStore inspectStore) {
+        this.inspectStore = inspectStore;
+    }
 
     public OverviewService(PlatformService platform, ProcessService processes, AlertEngine alerts,
                            AlertStore alertStore, PermissionService permissions, TimeService times) {
@@ -109,6 +117,15 @@ public class OverviewService {
         resp.put("canViewDatabases", canDb);
         resp.put("canViewAlerts", canAlert);
         resp.put("processesSupported", true);
+        if (inspectStore != null && (permissions == null || permissions.has("inspect.view"))) {
+            LocalDateTime since = times.now().minusDays(7);
+            java.util.Set<Long> visible = permissions == null ? null : permissions.visibleDbIds();
+            Map<String, Object> ins = new LinkedHashMap<>();
+            ins.put("windowDays", 7);
+            ins.put("total", inspectStore.countRunsSince(since, visible));
+            ins.put("abnormal", inspectStore.countBadRunsSince(since, visible));
+            resp.put("inspection7d", ins);
+        }
         return resp;
     }
 

@@ -297,6 +297,16 @@ class AgentCommandHandlerTest {
         assertNotNull(AgentCommandHandler.validateParams("collect.now", mapper.readTree("{\"target\":1}")));
         assertNotNull(AgentCommandHandler.validateParams("collect.now", mapper.readTree("{\"other\":\"ALL\"}")));
         assertNotNull(AgentCommandHandler.validateParams("script.run", mapper.readTree("{}")));
+        // W3: script.run 必须带内容匹配的 sha256，且仅允许白名单参数
+        String script = "echo 42";
+        String good = "{\"script\":\"echo 42\",\"sha256\":\"" + AgentCommandHandler.sha256Hex(script) + "\",\"interpreter\":\"sh\"}";
+        assertNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(good)));
+        String badHash = "{\"script\":\"echo 42\",\"sha256\":\"" + "0".repeat(64) + "\"}";
+        assertNotNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(badHash)));
+        String badInterp = "{\"script\":\"echo 42\",\"sha256\":\"" + AgentCommandHandler.sha256Hex(script) + "\",\"interpreter\":\"bash\"}";
+        assertNotNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(badInterp)));
+        String badField = "{\"script\":\"echo 42\",\"sha256\":\"" + AgentCommandHandler.sha256Hex(script) + "\",\"cwd\":\"/tmp\"}";
+        assertNotNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(badField)));
         assertEquals("ALL", AgentCommandHandler.collectTarget(mapper.readTree("{}")));
         assertEquals("HOST", AgentCommandHandler.collectTarget(mapper.readTree("{\"target\":\"HOST\"}")));
     }

@@ -1,0 +1,69 @@
+openapi: 3.0.3
+info:
+  title: DEMX DEM API v2 兼容层（W3.7 P0 域）
+  version: "1.0.0-w3"
+  description: |
+    兼容入口 POST /api/v2/{domain}?action={action}。鉴权：token 请求头（getToken 返回）。
+    统一响应 data/successful/timestamp/duration/status/message；响应头 X-Api-Stage。
+    已实现动作见 docs/api/dem-v2-matrix.md；未实现/实验动作返回 501 NOT_IMPLEMENTED。
+servers:
+  - url: http://127.0.0.1:18086
+paths:
+  /api/v2/sysconfig:
+    post:
+      summary: sysconfig 域：encrypt / getToken / getSYSConfig / modifySYSConfig
+      parameters:
+        - { name: action, in: query, required: true, schema: { type: string } }
+        - { name: token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200':
+          description: 统一 envelope
+          headers:
+            X-Api-Stage: { schema: { type: string }, description: GA/Beta/Deprecated }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION }
+        '401': { description: UNAUTHENTICATED / BAD_CREDENTIALS }
+        '501': { description: NOT_IMPLEMENTED（不伪造成功） }
+  /api/v2/sysstat:
+    post:
+      summary: sysstat 域：getSYSStatus
+      parameters:
+        - { name: action, in: query, required: true, schema: { type: string } }
+        - { name: token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 统一 envelope }
+  /api/v2/resource:
+    post:
+      summary: resource 域：getMainframes / getMainframe / getDatabases / getDatabase / getMetricGroups / getMetrics / getDatabaseSqlStatistic
+      parameters:
+        - { name: action, in: query, required: true, schema: { type: string } }
+        - { name: token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 统一 envelope }
+  /api/v2/alert:
+    post:
+      summary: alert 域：getAlertRuleGroups / getAlertRuleGroup / getAlertRuleItems / getAlertHistories / getAlertHistory
+      parameters:
+        - { name: action, in: query, required: true, schema: { type: string } }
+        - { name: token, in: header, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 统一 envelope }
+components:
+  schemas:
+    Envelope:
+      type: object
+      required: [successful, timestamp, duration, status, message]
+      properties:
+        data: {}
+        successful: { type: boolean }
+        timestamp: { type: string, example: "2026-12-19 20:50:00" }
+        duration: { type: integer, example: 12 }
+        status: { type: integer, example: 200 }
+        message: { type: string }
+        code: { type: string, description: 失败时的结构化错误码 }

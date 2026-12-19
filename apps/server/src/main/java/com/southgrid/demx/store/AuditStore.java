@@ -30,7 +30,7 @@ public class AuditStore {
 
     /** 审计查询条件（全部可空，时间已转平台本地时间且为闭区间）。 */
     public record Query(LocalDateTime from, LocalDateTime to, Long userId, String action, String result,
-                        String resourceType, String resourceId) {
+                        String resourceType, String resourceId, String requestId) {
     }
 
     private static final String COLS = "ID, EVENT_TIME, ACTOR_USER_ID, ACTOR_NAME, ACTION, RESULT, RESOURCE_TYPE, "
@@ -91,6 +91,10 @@ public class AuditStore {
         if (q.resourceId() != null && !q.resourceId().isBlank()) {
             sql.append(" AND RESOURCE_ID = ?");
             args.add(q.resourceId());
+        }
+        if (q.requestId() != null && !q.requestId().isBlank()) {
+            sql.append(" AND REQUEST_ID = ?");
+            args.add(q.requestId());
         }
         return sql.toString();
     }

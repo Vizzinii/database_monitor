@@ -6,6 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class DemxProperties {
     private String timezone = "Asia/Shanghai";
     private String masterKey = "";
+    /** W3：报告/资源包等运行期文件的根目录（默认 ${DEMX_HOME}/data）。 */
+    private String dataDir = "./data";
     private final Agent agent = new Agent();
     private final Auth auth = new Auth();
 
@@ -23,6 +25,14 @@ public class DemxProperties {
 
     public void setMasterKey(String masterKey) {
         this.masterKey = masterKey;
+    }
+
+    public String getDataDir() {
+        return dataDir;
+    }
+
+    public void setDataDir(String dataDir) {
+        this.dataDir = dataDir;
     }
 
     public Agent getAgent() {

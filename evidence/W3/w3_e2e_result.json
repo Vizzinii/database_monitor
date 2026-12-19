@@ -1,0 +1,323 @@
+{
+  "suite": "w3_e2e",
+  "base": "http://127.0.0.1:18086",
+  "passed": 63,
+  "total": 63,
+  "results": [
+    {
+      "name": "admin login",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "admin me superAdmin",
+      "pass": true,
+      "detail": "{'authenticated': True, 'authEnabled': True, 'userId': 1046, 'username': 'admin', 'displayName': 'admin', 'roles': ['ADMIN'], 'roleRefs': [{'id': 1, 'code': 'ADMIN', 'name': '超级管理员'}], 'permissions': ['host.view', 'host.manage', 'db.view', 'db.manage', 'alert.view', 'alert.manage', 'command.view', 'command.execute', 'audit.view', 'system.config', 'user.manage', 'role.manage', 'group.manage', 'export', 'inspect.view', 'inspect.manage', 'custom.view', 'custom.manage', 'batch.view', 'batch.manage',"
+    },
+    {
+      "name": "W3.1 system status 200",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "W3.1 system status db up + schema V016",
+      "pass": true,
+      "detail": "{'connected': True, 'schemaVersion': '016', 'migrationCount': 16, 'schemaVersions': ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '013', '014', '015', '016'], 'tableCount': 56}"
+    },
+    {
+      "name": "W3.1 system status no secrets",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "W3.1 config out-of-range 400",
+      "pass": true,
+      "detail": "(400, {'code': 'INVALID_REQUEST', 'message': 'agent_script_enabled 取值范围 0-1', 'timestamp': '2026-12-19T21:01:33.628495413+08:00'})"
+    },
+    {
+      "name": "W3.1 config valid update",
+      "pass": true,
+      "detail": "(200, {'configKey': 'dem_page_refresh_freq', 'configValue': 61, 'saved': True, 'updatedAt': '2026-12-19T21:01:33.645462599+08:00'})"
+    },
+    {
+      "name": "hosts list",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "fresh agent registered host ONLINE",
+      "pass": true,
+      "detail": "ONLINE"
+    },
+    {
+      "name": "create EXAMDB db instance",
+      "pass": true,
+      "detail": "(201, {'id': 2971, 'hostId': 1052, 'name': 'W3_EXAMDB', 'dbType': 'DM8', 'host': '127.0.0.1', 'port': 5238, 'instanceName': 'EXAMDB', 'serviceName': None, 'siteType': 'DB', 'monitorMode': 'agent', 'enabled': True, 'status': 'UNKNOWN', 'version': None, 'connectParams': None, 'description': None, 'lastSuccessAt': None, 'lastError': None, 'lastReportAt': None, 'reportAgeSec': None, 'username': 'SYSDBA', 'hasPassword': True, 'createdAt': '2026-12-19T21:01:33.75653+08:00', 'updatedAt': '2026-12-19T21"
+    },
+    {
+      "name": "db instance id present",
+      "pass": true,
+      "detail": "2971"
+    },
+    {
+      "name": "W3.2 builtin inspection template seeded",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "W3.2 create template with read-only gate",
+      "pass": true,
+      "detail": "(400, {'code': 'INVALID_REQUEST', 'message': '仅允许只读 SELECT/WITH 查询；DML/DDL/存储过程不在 W3 范围', 'timestamp': '2026-12-19T21:01:33.795708906+08:00'})"
+    },
+    {
+      "name": "W3.2 template create valid (after write-SQL reject)",
+      "pass": true,
+      "detail": "(201, {'id': 2981, 'name': 'W3-E2E-巡检模板-1797685293', 'description': 'e2e', 'enabled': True, 'builtin': False, 'createdBy': 'admin', 'createdAt': '2026-12-19T21:01:33+08:00', 'updatedAt': '2026-12-19T21:01:33+08:00', 'itemCount': 3, 'items': [{'id': 2982, 'templateId': 2981, 'seq': 1, 'name': '安全常量', 'itemType': 'SQL', 'sql': 'SELECT 1 FROM DUAL', 'expectType': 'EQ', 'expectValue': '1', 'severity': 'FAIL', 'timeoutMs': 5000, 'enabled': True}, {'id': 2983, 'templateId': 2981, 'seq': 2, 'name': '会话"
+    },
+    {
+      "name": "W3.2 create plan",
+      "pass": true,
+      "detail": "(201, {'id': 2986, 'name': 'W3-E2E-巡检计划-1797685293', 'templateId': 2981, 'templateName': 'W3-E2E-巡检模板-1797685293', 'targetType': 'DB', 'targetId': 2971, 'targetName': 'W3_EXAMDB', 'cron': '0 0 3 * * ?', 'enabled': True, 'nextRunAt': '2026-12-20T03:00:00+08:00', 'lastRunAt': None, 'runningRunId': None, 'createdBy': 'admin', 'createdAt': '2026-12-19T21:01:33+08:00', 'updatedAt': '2026-12-19T21:01:33+08:00'})"
+    },
+    {
+      "name": "W3.2 manual run 200",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "W3.2 run has isolated results",
+      "pass": true,
+      "detail": "['PASS', 'PASS', 'ERROR']"
+    },
+    {
+      "name": "W3.2 one success, one none, one error",
+      "pass": true,
+      "detail": "共 3 项：通过 2，警告 0，失败 0，错误 1"
+    },
+    {
+      "name": "W3.2 failure isolation total completed",
+      "pass": true,
+      "detail": "ERROR"
+    },
+    {
+      "name": "W3.2 report HTML view",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "W3.2 report download attachment",
+      "pass": true,
+      "detail": "attachment; filename=\"inspection-2988.html\""
+    },
+    {
+      "name": "W3.2 report escapes SQL",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "W3.3 create custom monitor SQL",
+      "pass": true,
+      "detail": "201"
+    },
+    {
+      "name": "W3.3 agent EXECUTED custom SQL and reported result",
+      "pass": true,
+      "detail": "{'id': 3054, 'monitorId': 2996, 'monitorName': 'W3-E2E-自定义SQL-1797685293', 'executionId': '2996-1-1797685314661-272aef52', 'monitorVersion': 1, 'startedAt': '2026-12-19T21:01:54.657+08:00', 'finishedAt': '2026-12-19T21:01:54.661+08:00', 'status': 'SUCCESS', 'value': 42.0, 'resultText': '42\\n', 'errorText': None, 'elapsedMs': 4, 'receivedAt': '2026-12-19T21:01:54+08:00'}"
+    },
+    {
+      "name": "W3.3 custom result value 42",
+      "pass": true,
+      "detail": "{'id': 3054, 'monitorId': 2996, 'monitorName': 'W3-E2E-自定义SQL-1797685293', 'executionId': '2996-1-1797685314661-272aef52', 'monitorVersion': 1, 'startedAt': '2026-12-19T21:01:54.657+08:00', 'finishedAt': '2026-12-19T21:01:54.661+08:00', 'status': 'SUCCESS', 'value': 42.0, 'resultText': '42\\n', 'errorText': None, 'elapsedMs': 4, 'receivedAt': '2026-12-19T21:01:54+08:00'}"
+    },
+    {
+      "name": "W3.4 create batch task SQL",
+      "pass": true,
+      "detail": "(201, {'id': 3056, 'name': 'W3-E2E-批量SQL-1797685293', 'taskType': 'SQL', 'content': 'SELECT 1 FROM DUAL', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 15000, 'enabled': True, 'description': 'e2e', 'createdBy': 'admin', 'createdAt': '2026-12-19T21:01:56+08:00', 'updatedAt': '2026-12-19T21:01:56+08:00'})"
+    },
+    {
+      "name": "W3.4 start batch run 200",
+      "pass": true,
+      "detail": "(200, {'id': 3058, 'taskId': 3056, 'taskName': 'W3-E2E-批量SQL-1797685293', 'taskType': 'SQL', 'taskContent': 'SELECT 1 FROM DUAL', 'status': 'RUNNING', 'startedAt': '2026-12-19T21:01:56+08:00', 'finishedAt': None, 'createdBy': 'admin', 'totalItems': 1, 'okCount': 0, 'failCount': 0, 'cancelRequested': False, 'errorText': None, 'createdAt': '2026-12-19T21:01:56+08:00', 'items': [{'id': 3059, 'runId': 3058, 'resourceType': 'DB', 'resourceId': 2971, 'resourceName': 'W3_EXAMDB', 'status': 'PENDING', '"
+    },
+    {
+      "name": "W3.4 batch SQL run SUCCESS",
+      "pass": true,
+      "detail": "SUCCESS"
+    },
+    {
+      "name": "W3.4 batch item result visible",
+      "pass": true,
+      "detail": "[{'id': 3059, 'runId': 3058, 'resourceType': 'DB', 'resourceId': 2971, 'resourceName': 'W3_EXAMDB', 'status': 'SUCCESS', 'startedAt': '2026-12-19T21:01:56+08:00', 'finishedAt': '2026-12-19T21:01:56+08:00', 'exitCode': 0, 'resultText': '1\\n1\\n', 'errorText': None, 'elapsedMs': 16, 'commandId': None}]"
+    },
+    {
+      "name": "W3.4 SSH without credential fails explicitly (no fake success)",
+      "pass": true,
+      "detail": "FAILED"
+    },
+    {
+      "name": "W3.4 script task blocked while agent_script_enabled=0",
+      "pass": true,
+      "detail": "(400, {'code': 'SCRIPT_DISABLED', 'message': '脚本批量未开启（需管理员先置 agent_script_enabled=1）', 'timestamp': '2026-12-19T21:01:58.164893777+08:00'})"
+    },
+    {
+      "name": "W3.4 script task create when enabled",
+      "pass": true,
+      "detail": "(201, {'id': 3075, 'name': 'W3-E2E-批量脚本-1797685293', 'taskType': 'SCRIPT', 'content': 'echo w3-script-ok', 'targetSelector': None, 'parallelism': 1, 'timeoutMs': 15000, 'enabled': True, 'description': None, 'createdBy': 'admin', 'createdAt': '2026-12-19T21:01:58+08:00', 'updatedAt': '2026-12-19T21:01:58+08:00'})"
+    },
+    {
+      "name": "W3.4 SCRIPT via Agent succeeded",
+      "pass": true,
+      "detail": "('SUCCESS', 0)"
+    },
+    {
+      "name": "W3.4 script output visible",
+      "pass": true,
+      "detail": "{output=w3-script-ok\n, exitStatus=SUCCESS}"
+    },
+    {
+      "name": "W3.5 upload resource package",
+      "pass": true,
+      "detail": "(201, {'id': 3086, 'name': 'w3-e2e-pack-1797685293', 'version': '1.0.0', 'platform': 'LINUX', 'arch': 'X86_64', 'filename': 'w3-e2e-pack-1797685293.tar.gz', 'sha256': '893a37c1c2cd235478b14a6d6d3f87a10c6fbed364f6398f8685a5ffcfa76030', 'sizeBytes': 37, 'description': 'e2e package', 'uploadedBy': 'admin', 'createdAt': '2026-12-19T21:02:02+08:00', 'downloads': 0, 'uploadedFilename': 'w3-e2e-pack-1797685293.tar.gz'})"
+    },
+    {
+      "name": "W3.5 upload sha256 matches",
+      "pass": true,
+      "detail": "893a37c1c2cd235478b14a6d6d3f87a10c6fbed364f6398f8685a5ffcfa76030"
+    },
+    {
+      "name": "W3.5 download content equals upload",
+      "pass": true,
+      "detail": "(200, 37)"
+    },
+    {
+      "name": "W3.5 delete resource package",
+      "pass": true,
+      "detail": "(200, {'deleted': True, 'id': 3086})"
+    },
+    {
+      "name": "W3.6 hosts CSV with UTF-8 BOM",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "W3.6 config export schema",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "W3.6 config export no secrets",
+      "pass": true,
+      "detail": "None"
+    },
+    {
+      "name": "W3.6 config import dry-run",
+      "pass": true,
+      "detail": "(200, 0, 0)"
+    },
+    {
+      "name": "W3.6 config import bad schema 400",
+      "pass": true,
+      "detail": "400"
+    },
+    {
+      "name": "W3.6 audit filter by action works",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "W3.7 encrypt returns data + GA stage",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "W3.7 getToken with encrypted password",
+      "pass": true,
+      "detail": "(200, 'success')"
+    },
+    {
+      "name": "W3.7 getMainframes with token",
+      "pass": true,
+      "detail": "(200, 'success')"
+    },
+    {
+      "name": "W3.7 getDatabases with token",
+      "pass": true,
+      "detail": "(200, 'success')"
+    },
+    {
+      "name": "W3.7 getSYSStatus with token",
+      "pass": true,
+      "detail": "(200, 'success')"
+    },
+    {
+      "name": "W3.7 getSYSConfig with token",
+      "pass": true,
+      "detail": "(200, 'success')"
+    },
+    {
+      "name": "W3.7 no token -> 401 structured",
+      "pass": true,
+      "detail": "(401, 'token 缺失、无效、已过期或已吊销')"
+    },
+    {
+      "name": "W3.7 invalid token -> 401",
+      "pass": true,
+      "detail": "401"
+    },
+    {
+      "name": "W3.7 unimplemented -> 501 structured, no fake success",
+      "pass": true,
+      "detail": "(501, 'action createAlertRuleGroup 未在本平台 W3 兼容层实现（不支持，不返回伪成功）')"
+    },
+    {
+      "name": "viewer login",
+      "pass": true,
+      "detail": "(200, ['authenticated', 'authEnabled', 'userId', 'username', 'displayName', 'roles', 'roleRefs', 'permissions', 'superAdmin', 'mustChangePassword', 'csrfToken'])"
+    },
+    {
+      "name": "ordinary user cannot access system status (403)",
+      "pass": true,
+      "detail": "403"
+    },
+    {
+      "name": "viewer cannot access audit logs (403)",
+      "pass": true,
+      "detail": "403"
+    },
+    {
+      "name": "viewer can view inspect templates (200)",
+      "pass": true,
+      "detail": "200"
+    },
+    {
+      "name": "viewer cannot create inspect plan (403)",
+      "pass": true,
+      "detail": "403"
+    },
+    {
+      "name": "audit records include inspect.run",
+      "pass": true,
+      "detail": "['inspect.manage', 'audit.view', 'system.config', 'auth.login', 'api.token.issue', 'config.export', 'export.csv', 'package.delete', 'package.download', 'package.upload', 'batch.run.finish', 'batch.run.item', 'command.result', 'command.claim', 'command.create', 'batch.run.create', 'batch.task.create', 'system.config.update', 'system.config.update', 'batch.run.finish']"
+    },
+    {
+      "name": "audit records include custom.monitor.create",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "audit records include batch.run.create",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "audit records include package.upload",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "audit records include system.config.update",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}

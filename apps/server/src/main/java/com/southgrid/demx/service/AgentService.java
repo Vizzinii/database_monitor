@@ -58,10 +58,16 @@ public class AgentService {
     private final AlertEngine alerts;
     private final TransactionTemplate tx;
     private ProcessStore processStore;
+    private CustomMonitorService customMonitorService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setProcessStore(ProcessStore processStore) {
         this.processStore = processStore;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCustomMonitorService(CustomMonitorService customMonitorService) {
+        this.customMonitorService = customMonitorService;
     }
 
     public AgentService(AgentStore agents, ConfigStore configs, IngestStore ingest, ProbeStore probes,
@@ -292,6 +298,9 @@ public class AgentService {
                 processes.add(pm);
             }
             resp.put("processes", processes);
+        }
+        if (customMonitorService != null) {
+            resp.put("customMonitors", customMonitorService.listForAgent(agent.agentId()));
         }
         return resp;
     }

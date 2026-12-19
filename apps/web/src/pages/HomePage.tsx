@@ -56,6 +56,7 @@ export default function HomePage() {
   const dbEmpty = !dbCard || dbCard.total === 0;
   const hostEmpty = !hostCard || hostCard.total === 0;
   const procCard = data?.ov?.processes;
+  const inspection7d = data?.ov?.inspection7d;
 
   return (
     <>
@@ -141,6 +142,20 @@ export default function HomePage() {
               </div>
               {procCard && procCard.total === 0 && <EmptyState>尚未登记受管进程。前往“监控 → 进程”登记；仅监控，不提供启停。</EmptyState>}
             </section>
+
+            {inspection7d && (
+              <section className="card overview-block" data-testid="home-inspection-overview">
+                <div className="overview-head">
+                  <div className="card-title">近 7 天联机巡检</div>
+                  <div className="overview-total">运行次数：{inspection7d.total}</div>
+                  <button type="button" className="link-btn" onClick={() => navigate('/ops/inspect')}>查看巡检 <IconArrowRight size={13} /></button>
+                </div>
+                <div className="stat-box-row">
+                  <StatBox label="正常/通过" value={inspection7d.total - inspection7d.abnormal} tone="normal" testId="home-inspect-ok" onClick={() => navigate('/ops/inspect')} />
+                  <StatBox label="警告/失败/错误" value={inspection7d.abnormal} tone="danger" testId="home-inspect-abnormal" onClick={() => navigate('/ops/inspect')} />
+                </div>
+              </section>
+            )}
 
             <section className="card latest-alerts-card" data-testid="home-latest-alerts">
               <div className="overview-head">

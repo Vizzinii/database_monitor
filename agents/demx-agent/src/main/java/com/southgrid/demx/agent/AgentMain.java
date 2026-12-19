@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -58,6 +60,14 @@ public final class AgentMain {
     private volatile CollectionScheduler scheduler;
     private volatile AgentCommandHandler commandHandler;
     private volatile Thread mainThread;
+    private volatile Map<Long, JsonNode> customMonitors = new LinkedHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<Long, Long> customNextRunAt = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ConcurrentHashMap<Long, Integer> customVersions = new java.util.concurrent.ConcurrentHashMap<>();
+    private final ExecutorService customExecutor = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "demx-custom-exec");
+        t.setDaemon(true);
+        return t;
+    });
 
     private static final class PendingReport {
         final String batchId;
@@ -127,6 +137,7 @@ public final class AgentMain {
             handler.close();
         }
         probeExecutor.close();
+        customExecutor.shutdownNow();
     }
 
     private void run() {
@@ -187,6 +198,8 @@ public final class AgentMain {
                 lastCommandPollAt[0] = System.currentTimeMillis();
             }
         }));
+        // W3.3 自定义监控本地调度（按定义 interval 到期执行，结果走 /agent/custom-results 专用端点）
+        addLoop(AgentLoops.start("demx-custom", 500, this::pollCustomMonitors));
         // W2.7 深度快照独立线程：与指标采集/心跳隔离，慢 JDBC 不阻塞心跳；每次按 DB 逐个采集。
         addLoop(AgentLoops.start("demx-deep", 1000, () -> {
             long now = System.currentTimeMillis();
@@ -430,6 +443,27 @@ public final class AgentMain {
                     () -> processCollector.collect(pid, matchType, matchValue, argsFilter, hostId)));
             }
         }
+        // W3.3 自定义监控定义（configVersion 下发；版本变化时重置首次到期时间）
+        Map<Long, JsonNode> newMonitors = new LinkedHashMap<>();
+        JsonNode cms = b.path("customMonitors");
+        if (cms.isArray()) {
+            for (JsonNode n : cms) {
+                long mid = n.path("id").asLong(-1);
+                if (mid < 0) {
+                    continue;
+                }
+                newMonitors.put(mid, n);
+                int ver = n.path("version").asInt(1);
+                Integer old = customVersions.put(mid, ver);
+                if (old == null || old != ver) {
+                    long interval = Math.max(10, n.path("intervalSec").asInt(60)) * 1000L;
+                    customNextRunAt.put(mid, System.currentTimeMillis() + interval);
+                }
+            }
+        }
+        customMonitors = newMonitors;
+        customNextRunAt.keySet().retainAll(newMonitors.keySet());
+        customVersions.keySet().retainAll(newMonitors.keySet());
         // W2 修复：必须把 PROCESS 槽一并加入后才 setSlots（此前在追加进程槽之前调用，导致槽从未生效）。
         CollectionScheduler sched = scheduler;
         if (sched != null) {
@@ -769,6 +803,75 @@ public final class AgentMain {
         m.put("databases", dbGroups);
         m.put("requestedSlots", requested);
         return m;
+    }
+
+    // ------------------------------------------------------------------ W3.3 custom monitors
+
+    private void pollCustomMonitors() {
+        if (agentId == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        for (Map.Entry<Long, JsonNode> e : customMonitors.entrySet()) {
+            long mid = e.getKey();
+            JsonNode m = e.getValue();
+            Long next = customNextRunAt.get(mid);
+            if (next == null || now < next) {
+                continue;
+            }
+            long interval = Math.max(10, m.path("intervalSec").asInt(60)) * 1000L;
+            if (!customNextRunAt.replace(mid, next, now + interval)) {
+                continue;
+            }
+            try {
+                customExecutor.submit(() -> runCustomMonitor(mid, m));
+            } catch (RuntimeException ex) {
+                Log.warn("Custom monitor submit failed: monitorId=" + mid + " :: " + ex.getMessage());
+            }
+        }
+    }
+
+    private void runCustomMonitor(long mid, JsonNode m) {
+        long started = System.currentTimeMillis();
+        String type = m.path("type").asText("SQL");
+        int timeoutMs = Math.max(500, Math.min(30000, m.path("timeoutMs").asInt(10000)));
+        int version = m.path("version").asInt(1);
+        CustomMonitorExecutor.Execution ex;
+        if ("SQL".equals(type)) {
+            long targetId = m.path("targetId").asLong(-1);
+            DbCollector.DbTarget t = databases.get(targetId);
+            ex = t == null
+                ? new CustomMonitorExecutor.Execution("FAILED", null, null, "该 DB 目标未在本 Agent 配置中（Agent 只能执行本机 DB）", 0)
+                : CustomMonitorExecutor.executeSql(t, m.path("definition").asText(""), timeoutMs, started);
+        } else if ("SCRIPT".equals(type)) {
+            ex = CustomMonitorExecutor.executeScript(m.path("definition").asText(""), timeoutMs, started);
+        } else {
+            return;
+        }
+        long finished = System.currentTimeMillis();
+        String execId = mid + "-" + version + "-" + finished + "-" + UUID.randomUUID().toString().substring(0, 8);
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("monitorId", String.valueOf(mid));
+        r.put("version", version);
+        r.put("executionId", execId);
+        r.put("status", ex.status());
+        r.put("startedAt", started);
+        r.put("finishedAt", finished);
+        r.put("value", ex.value());
+        r.put("resultText", ex.resultText());
+        r.put("errorText", ex.errorText());
+        r.put("elapsedMs", ex.elapsedMs());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("results", List.of(r));
+        try {
+            PlatformClient.Resp resp = client.customResults(agentId, config.agentKey, body);
+            if (!resp.ok()) {
+                Log.warn("Custom monitor result rejected: monitorId=" + mid + " HTTP " + resp.status()
+                    + " " + resp.body().path("message").asText(""));
+            }
+        } catch (Exception e) {
+            Log.warn("Custom monitor result upload failed: monitorId=" + mid + " :: " + e.getMessage());
+        }
     }
 
     // ------------------------------------------------------------------ W2.7 deep snapshots

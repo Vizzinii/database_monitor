@@ -204,9 +204,10 @@ public class IdentityController {
                                          @RequestParam(value = "result", required = false) String result,
                                          @RequestParam(value = "resourceType", required = false) String resourceType,
                                          @RequestParam(value = "resourceId", required = false) String resourceId,
+                                         @RequestParam(value = "requestId", required = false) String requestId,
                                          @RequestParam(value = "page", required = false) Integer page,
                                          @RequestParam(value = "size", required = false) Integer size) {
         permissions.require(PermissionCatalog.AUDIT_VIEW);
-        return audit.query(from, to, userId, action, result, resourceType, resourceId, page, size);
+        return audit.query(from, to, userId, action, result, resourceType, resourceId, requestId, page, size);
     }
 }

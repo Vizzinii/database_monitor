@@ -178,6 +178,14 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
   ].filter((x) => can(x.perm) && (!x.adminOnly || !!me.superAdmin));
   const canSystem = systemLinks.length > 0;
   const systemTo = systemLinks[0]?.to || '/system';
+  const canOps = can('inspect.view') || can('custom.view') || can('batch.view') || can('package.view');
+  const opsLinks: { to: string; perm: string }[] = [
+    { to: '/ops/inspect', perm: 'inspect.view' },
+    { to: '/ops/custom', perm: 'custom.view' },
+    { to: '/ops/batch', perm: 'batch.view' },
+    { to: '/ops/packages', perm: 'package.view' },
+  ].filter((x) => can(x.perm));
+  const opsTo = opsLinks[0]?.to || '/ops/inspect';
 
   const displayName = me.displayName || me.username || '—';
   const roleText = meRoleLabels(me).join(' / ');
@@ -206,6 +214,7 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
             <RailItem to="/" end icon={<IconHome size={22} />} label="首页" />
 {canMonitor && <RailItem to={monitorTo} icon={<IconMonitor size={22} />} label="监控" match={['/hosts', '/databases', '/processes', '/dashboard']} />}
             {canAlerts && <RailItem to="/alerts" icon={<IconBell size={22} />} label="告警" match={['/alerts']} />}
+            {canOps && <RailItem to={opsTo} icon={<IconSettings size={22} />} label="运维" match={['/ops']} />}
             {canSystem && <RailItem to={systemTo} icon={<IconSettings size={22} />} label="系统" match={['/system']} />}
           </nav>
           <div className="rail-bottom">
@@ -274,6 +283,11 @@ function RailItem({ to, icon, label, end, match }: { to: string; icon: React.Rea
 
 function crumbFor(pathname: string): string {
   if (pathname === '/') return '首页';
+  if (pathname.startsWith('/ops/inspect')) return '运维 / 联机巡检';
+  if (pathname.startsWith('/ops/custom')) return '运维 / 自定义监控';
+  if (pathname.startsWith('/ops/batch')) return '运维 / 批量执行';
+  if (pathname.startsWith('/ops/packages')) return '运维 / 资源包';
+  if (pathname.startsWith('/system/status')) return '系统 / 系统状态';
   if (pathname.startsWith('/system/users')) return '系统 / 用户管理';
   if (pathname.startsWith('/system/roles')) return '系统 / 角色权限';
   if (pathname.startsWith('/system/groups')) return '系统 / 资源组';

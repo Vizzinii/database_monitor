@@ -1,0 +1,2 @@
+f2fb4fde041f086f26a6db37161348c9e0c81a67df791ebb9bb74a6e5042b724  apps/server/target/southgrid-dem-server.jar
+36ba26cec3bc94994387116d84414e7f4a34753c2b82a69f10bae91f34228f0d  agents/demx-agent/target/demx-agent.jar

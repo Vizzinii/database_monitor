@@ -13,6 +13,7 @@ export function SystemTabs() {
     ...(can('role.manage') && admin ? [{ label: '角色权限', to: '/system/roles', icon: <IconShield size={16} /> }] : []),
     ...(can('group.manage') && admin ? [{ label: '资源组', to: '/system/groups', icon: <IconUsers size={16} /> }] : []),
     ...(can('audit.view') ? [{ label: '审计日志', to: '/system/audit', icon: <IconList size={16} /> }] : []),
+    ...(can('system.config') && admin ? [{ label: '系统状态', to: '/system/status', icon: <IconList size={16} /> }] : []),
   ];
   return <PageTabs items={items} />;
 }

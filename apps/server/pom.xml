@@ -53,6 +53,12 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
+        <!-- W3.4 SSH 批量执行（中心直连主机）：Apache MINA SSHD 客户端（Apache-2.0），见 ADR-007 -->
+        <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-core</artifactId>
+            <version>2.13.2</version>
+        </dependency>
     </dependencies>
 
     <build>

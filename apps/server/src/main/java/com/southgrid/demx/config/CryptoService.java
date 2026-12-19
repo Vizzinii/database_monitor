@@ -34,9 +34,13 @@ public class CryptoService {
     public static final String PURPOSE_AGENT_KEY = "agent-key";
     public static final String PURPOSE_PROBE_TASK = "probe-task";
     public static final String PURPOSE_NOTIFY_CHANNEL = "notify-channel";
+    /** W3：主机 SSH 直连凭据（HOST_SSH_CREDENTIAL.PASSWORD_ENC），与其他用途密文域隔离。 */
+    public static final String PURPOSE_SSH_CREDENTIAL = "host-ssh-credential";
+    /** W3.7 DEM API v2 encrypt 动作：仅用于 getToken 的 demPwd 兼容编码（自研 AES-GCM hex 编码）。 */
+    public static final String PURPOSE_DEM_API_SECRET = "dem-api-secret";
     public static final String PURPOSE_PREFIX = "enc:p1:";
     private static final Set<String> PURPOSES = Set.of(PURPOSE_DB_CREDENTIAL, PURPOSE_AGENT_KEY, PURPOSE_PROBE_TASK,
-        PURPOSE_NOTIFY_CHANNEL);
+        PURPOSE_NOTIFY_CHANNEL, PURPOSE_SSH_CREDENTIAL, PURPOSE_DEM_API_SECRET);
 
     private final SecretKeySpec masterKey;
     private final SecureRandom random = new SecureRandom();

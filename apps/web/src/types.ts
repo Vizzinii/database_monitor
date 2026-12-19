@@ -545,6 +545,7 @@ export interface OverviewDataW2 {
   canViewHosts?: boolean;
   canViewDatabases?: boolean;
   canViewAlerts?: boolean;
+  inspection7d?: { windowDays: number; total: number; abnormal: number };
 }
 
 export interface TopAlertItem {

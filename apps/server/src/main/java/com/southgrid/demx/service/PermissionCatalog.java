@@ -38,6 +38,15 @@ public final class PermissionCatalog {
     public static final String GROUP_MANAGE = "group.manage";
     // 导出（W1 仅登记/授权，W3 使用）
     public static final String EXPORT = "export";
+    // W3 日常运维（巡检 / 自定义监控 / 批量执行 / 资源包）
+    public static final String INSPECT_VIEW = "inspect.view";
+    public static final String INSPECT_MANAGE = "inspect.manage";
+    public static final String CUSTOM_VIEW = "custom.view";
+    public static final String CUSTOM_MANAGE = "custom.manage";
+    public static final String BATCH_VIEW = "batch.view";
+    public static final String BATCH_MANAGE = "batch.manage";
+    public static final String PACKAGE_VIEW = "package.view";
+    public static final String PACKAGE_MANAGE = "package.manage";
 
     public static final String ROLE_ADMIN = "ADMIN";
     public static final String ROLE_OPERATOR = "OPERATOR";
@@ -60,7 +69,15 @@ public final class PermissionCatalog {
         new Item(USER_MANAGE, "用户管理", "身份与权限"),
         new Item(ROLE_MANAGE, "角色与授权管理", "身份与权限"),
         new Item(GROUP_MANAGE, "资源组管理（W1 仅超级管理员可执行管理操作）", "身份与权限"),
-        new Item(EXPORT, "导出", "数据")
+        new Item(EXPORT, "导出", "数据"),
+        new Item(INSPECT_VIEW, "查看联机巡检模板/计划/运行/报告", "日常运维"),
+        new Item(INSPECT_MANAGE, "管理巡检模板、计划并执行巡检", "日常运维"),
+        new Item(CUSTOM_VIEW, "查看自定义监控定义与结果", "日常运维"),
+        new Item(CUSTOM_MANAGE, "管理自定义监控定义、启停与删除", "日常运维"),
+        new Item(BATCH_VIEW, "查看批量任务、运行与明细", "日常运维"),
+        new Item(BATCH_MANAGE, "管理批量任务、发起运行与取消", "日常运维"),
+        new Item(PACKAGE_VIEW, "查看与下载资源包", "日常运维"),
+        new Item(PACKAGE_MANAGE, "上传与删除资源包", "日常运维")
     );
 
     private static final Set<String> ALL_CODES;
@@ -98,10 +115,12 @@ public final class PermissionCatalog {
         if (ROLE_OPERATOR.equals(roleCode)) {
             return new LinkedHashSet<>(List.of(
                 HOST_VIEW, HOST_MANAGE, DB_VIEW, DB_MANAGE, ALERT_VIEW, ALERT_MANAGE,
-                COMMAND_VIEW, COMMAND_EXECUTE, EXPORT));
+                COMMAND_VIEW, COMMAND_EXECUTE, EXPORT, INSPECT_VIEW, INSPECT_MANAGE,
+                CUSTOM_VIEW, CUSTOM_MANAGE, BATCH_VIEW, BATCH_MANAGE, PACKAGE_VIEW, PACKAGE_MANAGE));
         }
         if (ROLE_VIEWER.equals(roleCode)) {
-            return new LinkedHashSet<>(List.of(HOST_VIEW, DB_VIEW, ALERT_VIEW, COMMAND_VIEW, EXPORT));
+            return new LinkedHashSet<>(List.of(HOST_VIEW, DB_VIEW, ALERT_VIEW, COMMAND_VIEW, EXPORT,
+                INSPECT_VIEW, CUSTOM_VIEW, BATCH_VIEW, PACKAGE_VIEW));
         }
         return new LinkedHashSet<>();
     }

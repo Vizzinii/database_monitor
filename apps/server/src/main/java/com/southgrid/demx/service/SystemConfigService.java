@@ -52,6 +52,12 @@ public class SystemConfigService implements ApplicationRunner {
         DEFAULTS.put("notify_max_attempts", "5");
         DEFAULTS.put("notify_retry_base_sec", "30");
         DEFAULTS.put("snapshot_retention_days", "30");
+        DEFAULTS.put("agent_script_enabled", "0");
+        DEFAULTS.put("inspect_retention_days", "90");
+        DEFAULTS.put("custom_run_retention_days", "90");
+        DEFAULTS.put("batch_run_retention_days", "90");
+        DEFAULTS.put("api_token_max_ttl_sec", "86400");
+        DEFAULTS.put("api_token_default_ttl_sec", "3600");
         NUMERIC_BOUNDS.put("mf_invalid_time", new int[] {10, 86400});
         NUMERIC_BOUNDS.put("db_invalid_time", new int[] {10, 86400});
         NUMERIC_BOUNDS.put("process_invalid_time", new int[] {10, 86400});
@@ -64,6 +70,18 @@ public class SystemConfigService implements ApplicationRunner {
         NUMERIC_BOUNDS.put("notify_max_attempts", new int[] {1, 20});
         NUMERIC_BOUNDS.put("notify_retry_base_sec", new int[] {1, 3600});
         NUMERIC_BOUNDS.put("snapshot_retention_days", new int[] {1, 3650});
+        NUMERIC_BOUNDS.put("agent_script_enabled", new int[] {0, 1});
+        NUMERIC_BOUNDS.put("inspect_retention_days", new int[] {1, 3650});
+        NUMERIC_BOUNDS.put("custom_run_retention_days", new int[] {1, 3650});
+        NUMERIC_BOUNDS.put("batch_run_retention_days", new int[] {1, 3650});
+        NUMERIC_BOUNDS.put("api_token_max_ttl_sec", new int[] {60, 604800});
+        NUMERIC_BOUNDS.put("api_token_default_ttl_sec", new int[] {60, 604800});
+        GROUP.put("agent_script_enabled", "日常运维与安全");
+        GROUP.put("inspect_retention_days", "日常运维与安全");
+        GROUP.put("custom_run_retention_days", "日常运维与安全");
+        GROUP.put("batch_run_retention_days", "日常运维与安全");
+        GROUP.put("api_token_max_ttl_sec", "DEM API 兼容");
+        GROUP.put("api_token_default_ttl_sec", "DEM API 兼容");
         GROUP.put("notify_max_attempts", "通知与深度监控");
         GROUP.put("notify_retry_base_sec", "通知与深度监控");
         GROUP.put("snapshot_retention_days", "通知与深度监控");
@@ -155,6 +173,22 @@ public class SystemConfigService implements ApplicationRunner {
         return stored != null && stored.startsWith(ENC_PREFIX);
     }
 
+    public boolean isKnownKey(String key) {
+        return key != null && DEFAULTS.containsKey(key);
+    }
+
+    /** 当前生效的配置值（仅非服务端秘密；service_key 返回掩码）。 */
+    public String effectiveValue(String key) {
+        if (!isKnownKey(key)) {
+            return null;
+        }
+        if ("service_key".equals(key)) {
+            return MASK;
+        }
+        String v = configs.systemConfig(key);
+        return v == null ? DEFAULTS.get(key) : v;
+    }
+
     public List<Map<String, Object>> list() {
         if (permissions != null) {
             permissions.require("system.config");
@@ -171,6 +205,13 @@ public class SystemConfigService implements ApplicationRunner {
             m.put("description", row.get("description"));
             m.put("group", GROUP.getOrDefault(key, "其他"));
             m.put("editable", true);
+            m.put("type", masked ? "SECRET" : ("agent_script_enabled".equals(key) ? "BOOL" : "INT"));
+            int[] bounds = NUMERIC_BOUNDS.get(key);
+            if (bounds != null) {
+                m.put("min", bounds[0]);
+                m.put("max", bounds[1]);
+            }
+            m.put("effective", "立即生效");
             m.put("updatedAt", times.iso((LocalDateTime) row.get("updatedAt")));
             out.add(m);
         }
@@ -219,7 +260,7 @@ public class SystemConfigService implements ApplicationRunner {
             throw ApiException.badRequest("配置项 " + key + " 必须为整数");
         }
         if (number < bounds[0] || number > bounds[1]) {
-            throw ApiException.badRequest(key + " 取值范围 " + bounds[0] + "-" + bounds[1] + "（秒）");
+            throw ApiException.badRequest(key + " 取值范围 " + bounds[0] + "-" + bounds[1]);
         }
         configs.updateSystemConfig(key, Integer.toString(number), now);
         Map<String, Object> resp = new LinkedHashMap<>();

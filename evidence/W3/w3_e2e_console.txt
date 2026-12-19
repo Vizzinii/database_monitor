@@ -1,0 +1,64 @@
+PASS admin login
+PASS admin me superAdmin
+PASS W3.1 system status 200
+PASS W3.1 system status db up + schema V016
+PASS W3.1 system status no secrets
+PASS W3.1 config out-of-range 400
+PASS W3.1 config valid update
+PASS hosts list
+PASS fresh agent registered host ONLINE
+PASS create EXAMDB db instance
+PASS db instance id present
+PASS W3.2 builtin inspection template seeded
+PASS W3.2 create template with read-only gate
+PASS W3.2 template create valid (after write-SQL reject)
+PASS W3.2 create plan
+PASS W3.2 manual run 200
+PASS W3.2 run has isolated results
+PASS W3.2 one success, one none, one error
+PASS W3.2 failure isolation total completed
+PASS W3.2 report HTML view
+PASS W3.2 report download attachment
+PASS W3.2 report escapes SQL
+PASS W3.3 create custom monitor SQL
+PASS W3.3 agent EXECUTED custom SQL and reported result
+PASS W3.3 custom result value 42
+PASS W3.4 create batch task SQL
+PASS W3.4 start batch run 200
+PASS W3.4 batch SQL run SUCCESS
+PASS W3.4 batch item result visible
+PASS W3.4 SSH without credential fails explicitly (no fake success)
+PASS W3.4 script task blocked while agent_script_enabled=0
+PASS W3.4 script task create when enabled
+PASS W3.4 SCRIPT via Agent succeeded
+PASS W3.4 script output visible
+PASS W3.5 upload resource package
+PASS W3.5 upload sha256 matches
+PASS W3.5 download content equals upload
+PASS W3.5 delete resource package
+PASS W3.6 hosts CSV with UTF-8 BOM
+PASS W3.6 config export schema
+PASS W3.6 config export no secrets
+PASS W3.6 config import dry-run
+PASS W3.6 config import bad schema 400
+PASS W3.6 audit filter by action works
+PASS W3.7 encrypt returns data + GA stage
+PASS W3.7 getToken with encrypted password
+PASS W3.7 getMainframes with token
+PASS W3.7 getDatabases with token
+PASS W3.7 getSYSStatus with token
+PASS W3.7 getSYSConfig with token
+PASS W3.7 no token -> 401 structured
+PASS W3.7 invalid token -> 401
+PASS W3.7 unimplemented -> 501 structured, no fake success
+PASS viewer login
+PASS ordinary user cannot access system status (403)
+PASS viewer cannot access audit logs (403)
+PASS viewer can view inspect templates (200)
+PASS viewer cannot create inspect plan (403)
+PASS audit records include inspect.run
+PASS audit records include custom.monitor.create
+PASS audit records include batch.run.create
+PASS audit records include package.upload
+PASS audit records include system.config.update
+W3_E2E 63/63
