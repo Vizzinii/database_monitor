@@ -19,3 +19,12 @@
 生成方式：所有 JSON 均由 `tests/w2_e2e.py`、`tests/w2_security.py`、`tests/w2_ui_walk.py`、`tests/w1_auth_rbac.py`（w1_e2e）自动写出，未手工修改。测试口令/密钥仅在非同步目录（宿主 ~/.dem-lab/w2/admin.pass、VM w2-fresh/secrets），未入仓库或证据；证据中的渠道 secret/password 均为掩码。
 
 整改后产物 sha256：server jar `d532f56c9fcdaabe30119a83575210ac27dde9d0120f37669d135a1c5878c4b4`；Agent jar `3629bf48258793a5d6d2d697475b6f5860e3b298bb1acf6688fc310f4b94c7e5`；Agent 离线包 `9983ef30ffabb2925118245f090c2a1a41df21565fc1f7301f734609995e2158`。（首版：server 418af965… / Agent 1f6a4a98… / 离线包 1a3d56ce…）
+
+## 二审尾项（2026-12-19 更晚，最终状态以本段为准）
+
+- JUnit **200/200**（server 167 + Agent 33）；w2_e2e **55/55**、w2_security **27/27**、w2_review **51/51**（含尾项：PROCESS 删除清理成员/直授，delete 与 deleteByHost 两条路径；TEST 记录重试非超管 403 / 超管 200）、w2_ui **26/26**（含非超管：模板无“新建模板”、渠道无“新建渠道/测试发送”、静默对话框无 GLOBAL 选项；console error 0）。
+- w2_review 新增尾项断言 13 条（38 → 51）；w2_ui 新增 4 条（22 → 26）；JUnit 新增 4 条（196 → 200：ProcessService 删除清理 2、TEST 重试超管 2）。
+- 额外修复：SSE 每 tick 发送 `keepalive` 注释，已关闭连接在写时立即 IOException → 移除；`MAX_PER_SESSION_CONNECTIONS` 16（全局 200 不变）。此前快速切页会使旧连接驻留到 5 分钟上限，占满全局 200 后新页面 /api/events/stream 500。
+- W1 回归（18083 尾项版）：auth/e2e 见 `w1_regression_review2/`。
+- 尾项后产物 sha256：server `88f2abef0330903cd22b65554fa1c921c710981573f69a964bc3713b0e37eb9a`；Agent `3629bf48258793a5d6d2d697475b6f5860e3b298bb1acf6688fc310f4b94c7e5`；离线包 `ca8969b50952c99085e4ddd0dbed5074c90ce8967a71b9e5d8b92444126d6d0c`。
+- 未改任何已发布迁移（V001–V014 原样，V014 为 r2 整改时新增）。

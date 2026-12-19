@@ -317,7 +317,11 @@ public class NotificationService {
         if (r == null) {
             throw ApiException.notFound("通知记录不存在: " + id);
         }
-        if (r.eventId() != null) {
+        if (r.eventId() == null) {
+            // W2 二审尾项：TEST 记录来自渠道测试发送（testChannel 仅超级管理员可调用），
+            // 其重试权限必须一致 —— 仅超级管理员可重试 TEST 记录。
+            permissions.requireSuperAdmin("alert.manage");
+        } else {
             AlertEvent ev = alertStore.findEvent(r.eventId());
             if (ev == null) {
                 if (!permissions.isSuperAdmin()) {

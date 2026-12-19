@@ -1,237 +1,315 @@
 {
   "title": "W2 审批整改回归 E2E（P0/P1 关键项）",
-  "passed": 38,
-  "total": 38,
+  "passed": 51,
+  "total": 51,
   "results": [
     {
       "name": "审核夹具：创建模板 201",
       "ok": true,
       "detail": "201",
-      "at": "2026-12-19 17:35:04"
+      "at": "2026-12-19 19:26:28"
     },
     {
       "name": "审核夹具：创建 HOST 配置 201",
       "ok": true,
       "detail": "201",
-      "at": "2026-12-19 17:35:04"
+      "at": "2026-12-19 19:26:28"
     },
     {
       "name": "审核夹具：配置生成规则",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 17:35:04"
+      "at": "2026-12-19 19:26:28"
     },
     {
       "name": "审核夹具：产生 ACTIVE 事件",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-6 PUT 模板（回传规则 id）→ 200",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-6 编辑模板后生成规则 ID 不变（复用而非重建）",
       "ok": true,
-      "detail": "(81296, 81296)",
-      "at": "2026-12-19 17:36:01"
+      "detail": "(177531, 177531)",
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-6 编辑模板后 templateRuleId 不变",
       "ok": true,
-      "detail": "81293",
-      "at": "2026-12-19 17:36:01"
+      "detail": "177528",
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-6 无孤儿/重复生成规则（该配置仍只有 1 条）",
       "ok": true,
       "detail": "1",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-6 编辑模板后活动事件保持 ACTIVE（未被误关闭）",
       "ok": true,
       "detail": "ACTIVE",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-6 追加规则后：原规则 ID 不变 + 新规则新增（共 2 条）",
       "ok": true,
-      "detail": "(200, 81296, 2)",
-      "at": "2026-12-19 17:36:01"
+      "detail": "(200, 177531, 2)",
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-6 追加规则后活动事件仍 ACTIVE",
       "ok": true,
       "detail": "ACTIVE",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P1-1 逻辑删除模板后同名重建 201（不再 500 唯一键冲突）",
       "ok": true,
       "detail": "(201, 200, 201)",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P1-1 逻辑删除通知渠道后同名重建 201",
       "ok": true,
       "detail": "(201, 200, 201)",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-4 SMTP from 含 CRLF 命令注入 → 400",
       "ok": true,
       "detail": "400",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-4 SMTP from 含尖括号 → 400",
       "ok": true,
       "detail": "400",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-4 SMTP recipient 含 CRLF → 400",
       "ok": true,
       "detail": "400",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-4 SMTP recipient 含尖括号 → 400",
       "ok": true,
       "detail": "400",
-      "at": "2026-12-19 17:36:01"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "创建含 alert.manage/host.manage 的受限 operator 角色",
       "ok": true,
-      "detail": "(201, \"{'id': 81994, 'code': 'W2OPS672904', 'name': 'W2 运维操作员', 'description': None, 'builtin': False, 'permissions': ['host.vi\")",
-      "at": "2026-12-19 17:36:01"
+      "detail": "(201, \"{'id': 178710, 'code': 'W2OPS679588', 'name': 'W2 运维操作员', 'description': None, 'builtin': False, 'permissions': ['host.v\")",
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "operator 登录成功",
       "ok": true,
       "detail": "['host.view', 'host.manage', 'db.view', 'alert.view', 'alert.manage']",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 非超管创建全局告警模板 → 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 非超管修改全局告警模板 → 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 非超管删除全局告警模板 → 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 非超管创建全局通知渠道 → 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 非超管改/测/删全局通知渠道均 403",
       "ok": true,
       "detail": "(403, 403, 403)",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 非超管创建 GLOBAL 静默 → 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 operator 对未授权主机 B 建静默 → 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "operator 对授权主机 A 建静默 → 201",
       "ok": true,
       "detail": "201",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 operator 取消未授权主机 B 的静默 → 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 受限用户 /api/alert-rules 不返回绑定未授权主机 B 的配置规则",
       "ok": true,
-      "detail": "82032",
-      "at": "2026-12-19 17:36:02"
+      "detail": "178754",
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P0-3 受限用户读取绑定未授权主机 B 的规则详情 → 403",
       "ok": true,
       "detail": "403",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P1-2 创建进程缺 hostId → 400（不是 500 NPE）",
       "ok": true,
       "detail": "400",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "host.manage 用户可登记受管进程",
       "ok": true,
       "detail": "201",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "管理员为进程建告警配置 201",
       "ok": true,
       "detail": "201",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P1-2 仅有 host.manage 的用户删除绑定告警配置的进程 → 200（内部级联不要求 alert.manage）",
       "ok": true,
-      "detail": "(200, \"{'deleted': True, 'id': 82065}\")",
-      "at": "2026-12-19 17:36:02"
+      "detail": "(200, \"{'deleted': True, 'id': 178778}\")",
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P1-2 进程删除成功后其告警配置已逻辑删除（GET 404）",
       "ok": true,
       "detail": "404",
-      "at": "2026-12-19 17:36:02"
+      "at": "2026-12-19 19:27:29"
     },
     {
       "name": "P1-4 ACK 响应含 acknowledgedAt/acknowledgedBy",
       "ok": true,
-      "detail": "('2026-12-19T17:37:02.873962+08:00', 'admin')",
-      "at": "2026-12-19 17:37:02"
+      "detail": "('2026-12-19T19:28:27.122815+08:00', 'admin')",
+      "at": "2026-12-19 19:28:27"
     },
     {
       "name": "P1-4 审计 detail 含 from=ACTIVE（非 null）",
       "ok": true,
-      "detail": "{'id': 82795, 'eventTime': '2026-12-19T17:37:02+08:00', 'actorUserId': 1029, 'actorName': 'admin', 'action': 'alert.event.acknowledge', 'result': 'SUCCESS', 'resourceType': 'ALERT_EVENT', 'resourceId'",
-      "at": "2026-12-19 17:37:02"
+      "detail": "{'id': 179906, 'eventTime': '2026-12-19T19:28:27+08:00', 'actorUserId': 1029, 'actorName': 'admin', 'action': 'alert.event.acknowledge', 'result': 'SUCCESS', 'resourceType': 'ALERT_EVENT', 'resourceId",
+      "at": "2026-12-19 19:28:27"
     },
     {
       "name": "P1-4 CLOSED 事件视图含 closedAt/closedBy",
       "ok": true,
-      "detail": "('2026-12-19T17:37:02.889582+08:00', 'admin')",
-      "at": "2026-12-19 17:37:02"
+      "detail": "('2026-12-19T19:28:27.134964+08:00', 'admin')",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1 夹具：创建用于清理验证的 PROCESS",
+      "ok": true,
+      "detail": "(201, 179918)",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1 夹具：PROCESS 可作为资源组成员",
+      "ok": true,
+      "detail": "(200, \"{'id': 179916, 'name': 'W2尾项组-679588', 'description': 'W2 review tail', 'members': [{'resourceType': 'PROCESS', 'resourc\")",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1 夹具：PROCESS 可加入角色资源直授",
+      "ok": true,
+      "detail": "(200, \"{'id': 179913, 'code': 'W2PROCLEAN679588', 'name': 'W2 PROCESS 清理验证', 'description': None, 'builtin': False, 'permission\")",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1 删除 PROCESS → 200",
+      "ok": true,
+      "detail": "200",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1 删除 PROCESS 后角色资源直授已清理",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1 删除 PROCESS 后资源组成员已清理",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1b 夹具：在夹具主机上创建 PROCESS",
+      "ok": true,
+      "detail": "(201, 179932)",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1b 删除夹具主机 → 200",
+      "ok": true,
+      "detail": "200",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1b 删除主机后其下 PROCESS 角色直授已清理",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项1b 删除主机后其下 PROCESS 资源组成员已清理",
+      "ok": true,
+      "detail": "[]",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项2 夹具：测试发送生成 TEST 通知记录（eventId=null）",
+      "ok": true,
+      "detail": "ConnectException: 发送失败",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项2 非超管（有 alert.manage）重试 TEST 记录 → 403",
+      "ok": true,
+      "detail": "(403, \"{'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'timestamp': '2026-12-19T19:28:27.311856654+08:00'}\")",
+      "at": "2026-12-19 19:28:27"
+    },
+    {
+      "name": "尾项2 超管重试 TEST 记录 → 200（重置 PENDING）",
+      "ok": true,
+      "detail": "(200, \"{'id': 179943, 'eventId': None, 'channelId': 179941, 'transition': 'TEST', 'status': 'PENDING', 'attempts': 0, 'nextAtte\")",
+      "at": "2026-12-19 19:28:27"
     }
   ],
   "evidence": {},
-  "savedAt": "2026-12-19 17:37:02"
+  "savedAt": "2026-12-19 19:28:27"
 }

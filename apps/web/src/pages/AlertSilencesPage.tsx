@@ -13,8 +13,10 @@ function toLocalInput(d: Date): string {
 
 export default function AlertSilencesPage() {
   const toast = useToast();
-  const { markUpdated, can } = useShell();
+  const { markUpdated, can, me } = useShell();
   const canManage = can('alert.manage');
+  // W2 二审尾项：GLOBAL 静默与取消后端仅超级管理员可做；非超管不显示该选项/按钮，避免点击后 403。
+  const isSuperAdmin = !!me.superAdmin;
   const [creating, setCreating] = useState(false);
   const [cancelling, setCancelling] = useState<AlertSilence | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,7 +68,7 @@ export default function AlertSilencesPage() {
                       <td>{s.active ? <span className="w2-chip w2-chip-ok">生效中</span> : <span className="w2-chip w2-chip-muted">未生效/已过期</span>}</td>
                       <td className="small">{s.reason || '—'}</td>
                       <td className="small">{s.createdByName || '—'}</td>
-                      <td>{canManage && !s.cancelledAt && <button type="button" className="link-btn link-danger" onClick={() => setCancelling(s)}>取消</button>}</td>
+                      <td>{canManage && !s.cancelledAt && (s.scopeType !== 'GLOBAL' || isSuperAdmin) && <button type="button" className="link-btn link-danger" onClick={() => setCancelling(s)}>取消</button>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -75,7 +77,7 @@ export default function AlertSilencesPage() {
           </div>
         )}
       </div>
-      {creating && data && <SilenceDialog configs={data.configs} hosts={data.hosts} dbs={data.dbs} processes={data.processes}
+      {creating && data && <SilenceDialog canGlobal={isSuperAdmin} configs={data.configs} hosts={data.hosts} dbs={data.dbs} processes={data.processes}
         onClose={() => setCreating(false)} onSaved={async () => { setCreating(false); await reload(true); }} />}
       {cancelling && <ConfirmDialog title="取消静默" message={<>确定取消静默 <strong>{cancelling.name}</strong>？取消后通知恢复。</>}
         confirmText="取消静默" danger busy={busy} onConfirm={() => void doCancel()} onCancel={() => setCancelling(null)} />}
@@ -83,13 +85,13 @@ export default function AlertSilencesPage() {
   );
 }
 
-function SilenceDialog({ configs, hosts, dbs, processes, onClose, onSaved }: {
-  configs: AlertConfig[]; hosts: Host[]; dbs: DbInstance[]; processes: ProcessDef[];
+function SilenceDialog({ canGlobal, configs, hosts, dbs, processes, onClose, onSaved }: {
+  canGlobal: boolean; configs: AlertConfig[]; hosts: Host[]; dbs: DbInstance[]; processes: ProcessDef[];
   onClose: () => void; onSaved: () => Promise<void>;
 }) {
   const toast = useToast();
   const [name, setName] = useState('');
-  const [scopeType, setScopeType] = useState('GLOBAL');
+  const [scopeType, setScopeType] = useState(canGlobal ? 'GLOBAL' : 'RESOURCE');
   const [configId, setConfigId] = useState<string>(configs[0] ? String(configs[0].id) : '');
   const [resourceType, setResourceType] = useState('HOST');
   const [resourceId, setResourceId] = useState<string>(hosts[0] ? String(hosts[0].id) : '');
@@ -127,7 +129,7 @@ function SilenceDialog({ configs, hosts, dbs, processes, onClose, onSaved }: {
         <label className="form-label">名称</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="留空自动生成" />
         <label className="form-label">作用域<span className="req">*</span></label>
         <select className="input" value={scopeType} onChange={(e) => setScopeType(e.target.value)} data-testid="silence-scope-type">
-          <option value="GLOBAL">GLOBAL · 全部</option><option value="CONFIG">CONFIG · 告警配置</option><option value="RESOURCE">RESOURCE · 单个资源</option>
+          {canGlobal && <option value="GLOBAL">GLOBAL · 全部</option>}<option value="CONFIG">CONFIG · 告警配置</option><option value="RESOURCE">RESOURCE · 单个资源</option>
         </select>
         {scopeType === 'CONFIG' && (<><label className="form-label">告警配置<span className="req">*</span></label>
           <select className="input" value={configId} onChange={(e) => setConfigId(e.target.value)} data-testid="silence-config">

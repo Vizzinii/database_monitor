@@ -26,7 +26,7 @@ public class EventStreamService {
     private static final long MAX_LIFETIME_MS = 5 * 60 * 1000L;
     /** 全局 / 单会话最大并发 SSE 连接数（防 DoS）。 */
     static final int MAX_GLOBAL_CONNECTIONS = 200;
-    static final int MAX_PER_SESSION_CONNECTIONS = 8;
+    static final int MAX_PER_SESSION_CONNECTIONS = 16;
 
     private static final class Sub {
         final SseEmitter emitter;
@@ -127,9 +127,17 @@ public class EventStreamService {
                 }
                 AuthContext.set(sub.session);
                 try {
+                    // 每 tick 发一条 SSE 注释（keepalive）：一是保活，二是让已关闭/导航走的旧连接
+                    // 在下次写入时暴露 IOException，立即从订阅表移除 —— 否则“网络空闲不再推送变化”的
+                    // 死连接会一直占名额直到 5 分钟上限（W2 二审尾项实测：快速切页会堆到全局 200，新页 500）。
+                    sub.emitter.send(SseEmitter.event().comment("keepalive"));
                     snapshotAndSend(sub);
                 } catch (IOException e) {
                     subs.remove(sub);
+                    try {
+                        sub.emitter.complete();
+                    } catch (RuntimeException ignored) {
+                    }
                 } catch (RuntimeException e) {
                     log.debug("SSE snapshot skipped: {}", e.getMessage());
                 } finally {

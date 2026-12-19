@@ -187,6 +187,69 @@ def main():
     admin.delete('/api/alert-configs/%d' % cfg4['id'])
     admin.delete('/api/alert-templates/%d' % tpl4['id'])
 
+    # ============================================================ 二审尾项（2026-12-19 晚）
+    # 尾项 1：删除 PROCESS 时清理资源组成员 + 角色资源直授
+    s, roleP = admin.post('/api/roles', {'code': 'W2PROCLEAN' + SUF, 'name': 'W2 PROCESS 清理验证', 'permissions': ['host.view'], 'grants': []})
+    s, grp = admin.post('/api/resource-groups', {'name': 'W2尾项组-' + SUF, 'description': 'W2 review tail', 'members': []})
+    s, prT = admin.post('/api/processes', {'hostId': host_a, 'name': 'W2尾项清理进程-' + SUF, 'matchType': 'COMMAND', 'matchValue': 'no-such-tail-' + SUF, 'enabled': True, 'collectFreq': 30})
+    pidT = prT.get('id') if isinstance(prT, dict) else None
+    rec.check('尾项1 夹具：创建用于清理验证的 PROCESS', s == 201 and bool(pidT), (s, pidT))
+    if pidT:
+        s1, g1 = admin.post('/api/resource-groups/%d/members' % grp['id'], {'resourceType': 'PROCESS', 'resourceId': pidT})
+        rec.check('尾项1 夹具：PROCESS 可作为资源组成员', s1 == 200, (s1, str(g1)[:120]))
+        s2, roleU = admin.put('/api/roles/%d' % roleP['id'], {'grants': [{'resourceType': 'PROCESS', 'resourceId': pidT}]})
+        rec.check('尾项1 夹具：PROCESS 可加入角色资源直授', s2 == 200, (s2, str(roleU)[:120]))
+        s3, _ = admin.delete('/api/processes/%d' % pidT)
+        rec.check('尾项1 删除 PROCESS → 200', s3 == 200, s3)
+        s4, roleAfter = admin.get('/api/roles/%d' % roleP['id'])
+        grants_after = roleAfter.get('grants', []) if isinstance(roleAfter, dict) else []
+        rec.check('尾项1 删除 PROCESS 后角色资源直授已清理', s4 == 200 and not any(g.get('resourceType') == 'PROCESS' and g.get('resourceId') == pidT for g in grants_after), grants_after)
+        s5, grpAfter = admin.get('/api/resource-groups/%d' % grp['id'])
+        mem_after = grpAfter.get('members', []) if isinstance(grpAfter, dict) else []
+        rec.check('尾项1 删除 PROCESS 后资源组成员已清理', s5 == 200 and not any(m.get('resourceType') == 'PROCESS' and m.get('resourceId') == pidT for m in mem_after), mem_after)
+    admin.delete('/api/resource-groups/%d' % grp['id'])
+    admin.delete('/api/roles/%d' % roleP['id'])
+
+    # 尾项 1b：删除主机（deleteByHost 路径）同样清理其下 PROCESS 的成员/直授
+    host_c = 900021
+    w.w1_sql_argv("""
+DELETE FROM PROCESS WHERE HOST_ID = 900021;
+DELETE FROM HOST WHERE ID = 900021;
+INSERT INTO HOST (ID, AGENT_ID, NAME, OS, STATUS, INNER_IP, OUTER_IP, IP_LIST, REGISTERED_AT, CREATED_AT, UPDATED_AT)
+ VALUES (900021, 'w2-tail-host-%s', 'W2-TAIL-HOST', 'Linux', 'ONLINE', '10.99.0.21', '10.99.0.21', '10.99.0.21', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+COMMIT;
+""" % SUF)
+    s, roleP2 = admin.post('/api/roles', {'code': 'W2PROCLEAN2' + SUF, 'name': 'W2 PROCESS 清理验证2', 'permissions': ['host.view'], 'grants': []})
+    s, grp2 = admin.post('/api/resource-groups', {'name': 'W2尾项组2-' + SUF, 'description': 'W2 review tail host', 'members': []})
+    s, prH = admin.post('/api/processes', {'hostId': host_c, 'name': 'W2尾项主机进程-' + SUF, 'matchType': 'COMMAND', 'matchValue': 'no-such-tail-h-' + SUF, 'enabled': True, 'collectFreq': 30})
+    pidH = prH.get('id') if isinstance(prH, dict) else None
+    rec.check('尾项1b 夹具：在夹具主机上创建 PROCESS', s == 201 and bool(pidH), (s, pidH))
+    if pidH:
+        admin.post('/api/resource-groups/%d/members' % grp2['id'], {'resourceType': 'PROCESS', 'resourceId': pidH})
+        admin.put('/api/roles/%d' % roleP2['id'], {'grants': [{'resourceType': 'PROCESS', 'resourceId': pidH}]})
+        s3, _ = admin.delete('/api/hosts/%d' % host_c)
+        rec.check('尾项1b 删除夹具主机 → 200', s3 == 200, s3)
+        s4, roleAfter2 = admin.get('/api/roles/%d' % roleP2['id'])
+        grants_after2 = roleAfter2.get('grants', []) if isinstance(roleAfter2, dict) else []
+        rec.check('尾项1b 删除主机后其下 PROCESS 角色直授已清理', not any(g.get('resourceType') == 'PROCESS' and g.get('resourceId') == pidH for g in grants_after2), grants_after2)
+        s5, grpAfter2 = admin.get('/api/resource-groups/%d' % grp2['id'])
+        mem_after2 = grpAfter2.get('members', []) if isinstance(grpAfter2, dict) else []
+        rec.check('尾项1b 删除主机后其下 PROCESS 资源组成员已清理', not any(m.get('resourceType') == 'PROCESS' and m.get('resourceId') == pidH for m in mem_after2), mem_after2)
+    admin.delete('/api/resource-groups/%d' % grp2['id'])
+    admin.delete('/api/roles/%d' % roleP2['id'])
+
+    # 尾项 2：TEST 通知记录（eventId=null）重试权限与 testChannel 对齐（仅超管）
+    s, chT = admin.post('/api/notify-channels', {'name': 'W2尾项TEST渠道-' + SUF, 'type': 'WEBHOOK', 'enabled': True, 'config': {'url': 'http://127.0.0.1:1/tail', 'method': 'POST', 'allowPrivate': True, 'timeoutSec': 2}})
+    s, trT = admin.post('/api/notify-channels/%d/test' % chT['id'], {})
+    trId = trT.get('recordId') if isinstance(trT, dict) else None
+    rec.check('尾项2 夹具：测试发送生成 TEST 通知记录（eventId=null）', bool(trId) and trT.get('ok') is False, trT.get('message'))
+    if trId:
+        s2, r2 = u.post('/api/notify-records/%d/retry' % trId, {})
+        rec.check('尾项2 非超管（有 alert.manage）重试 TEST 记录 → 403', s2 == 403, (s2, str(r2)[:120]))
+        s3, r3 = admin.post('/api/notify-records/%d/retry' % trId, {})
+        rec.check('尾项2 超管重试 TEST 记录 → 200（重置 PENDING）', s3 == 200 and r3.get('status') == 'PENDING', (s3, str(r3)[:120]))
+    admin.delete('/api/notify-channels/%d' % chT['id'])
+
     return rec.save()
 
 if __name__ == '__main__':

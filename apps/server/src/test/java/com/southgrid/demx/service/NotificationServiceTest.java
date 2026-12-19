@@ -163,4 +163,46 @@ class NotificationServiceTest {
             () -> NotificationSender.assertHostAllowed("10.0.0.1", false));
         NotificationSender.assertHostAllowed("127.0.0.1", true);
     }
+
+    /** W2 二审尾项：TEST 通知记录（eventId=null，来自 testChannel）重试必须 requireSuperAdmin。 */
+    @Test
+    void retryTestRecordRequiresSuperAdmin() {
+        NotifyStore store = mock(NotifyStore.class);
+        PermissionService perm = mock(PermissionService.class);
+        LocalDateTime now = LocalDateTime.now();
+        NotifyStore.RecordRow r = new NotifyStore.RecordRow(9, null, 1, "TEST", "FAILED", 1, now, "err", now,
+            null, 5L, "test:9", "{\"type\":\"demx.test\"}");
+        when(store.findRecord(9L)).thenReturn(r);
+        when(store.resetForRetry(anyLong(), any())).thenReturn(1);
+        NotificationService svc = new NotificationService(store, mock(com.southgrid.demx.config.CryptoService.class),
+            new ObjectMapper(), mock(NotificationSender.class), times, perm, mock(AuditService.class),
+            mock(AlertEngine.class), mock(AlertStore.class), mock(ConfigStore.class));
+        svc.retryRecord(9L);
+        verify(perm).requireSuperAdmin("alert.manage");
+        verify(store).resetForRetry(anyLong(), any());
+    }
+
+    /** W2 二审尾项：事件记录的重试不走 requireSuperAdmin（走 alert.manage + 对象范围，既有语义不变）。 */
+    @Test
+    void retryEventRecordDoesNotRequireSuperAdmin() {
+        NotifyStore store = mock(NotifyStore.class);
+        PermissionService perm = mock(PermissionService.class);
+        AlertStore alertStore = mock(AlertStore.class);
+        AlertEngine alerts = mock(AlertEngine.class);
+        LocalDateTime now = LocalDateTime.now();
+        NotifyStore.RecordRow r = new NotifyStore.RecordRow(10, 77L, 1, "TRIGGER", "FAILED", 1, now, "err", now,
+            null, 5L, "e:77:c:1:TRIGGER", "{}");
+        when(store.findRecord(10L)).thenReturn(r);
+        when(store.resetForRetry(anyLong(), any())).thenReturn(1);
+        AlertEvent ev = hostEvent(77L);
+        when(alertStore.findEvent(77L)).thenReturn(ev);
+        when(alerts.canViewEvent(ev)).thenReturn(true);
+        NotificationService svc = new NotificationService(store, mock(com.southgrid.demx.config.CryptoService.class),
+            new ObjectMapper(), mock(NotificationSender.class), times, perm, mock(AuditService.class), alerts,
+            alertStore, mock(ConfigStore.class));
+        svc.retryRecord(10L);
+        verify(perm, never()).requireSuperAdmin("alert.manage");
+        verify(perm, org.mockito.Mockito.atLeastOnce()).require("alert.manage");
+        verify(store).resetForRetry(anyLong(), any());
+    }
 }

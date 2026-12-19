@@ -2,27 +2,27 @@
   "pre": {
     "HOST": 3,
     "DB": 3,
-    "SAMPLE": 125079,
-    "RULE": 23,
-    "EVENT": 32,
+    "SAMPLE": 137216,
+    "RULE": 25,
+    "EVENT": 34,
     "AGENT": 1,
-    "USER": 42,
-    "AUDIT": 1490,
-    "ROLLUP": 11895
+    "USER": 44,
+    "AUDIT": 1601,
+    "ROLLUP": 13035
   },
   "post": {
     "HOST": 3,
     "DB": 3,
-    "SAMPLE": 125079,
-    "RULE": 23,
-    "EVENT": 32,
+    "SAMPLE": 137216,
+    "RULE": 25,
+    "EVENT": 34,
     "AGENT": 1,
-    "USER": 42,
-    "AUDIT": 1490,
-    "ROLLUP": 11895
+    "USER": 44,
+    "AUDIT": 1601,
+    "ROLLUP": 13035
   },
   "same": true,
   "health": true,
   "has014": true,
-  "migration_out": "\n服务器[127.0.0.1:5237]:处于普通打开状态\n登录使用时间 : 3.993(ms)\n\u001b]0;127.0.0.1 : 5237 / DEMX_W1 \u0007disql V8\nSQL> SQL> SQL> SELECT VERSION FROM SCHEMA_VERSION ORDER BY VERSION;\n\n行号       VERSION\n---------- -------\n1          001\n2          002\n3          003\n4          004\n5          005\n6          006\n7          007\n8          008\n9          009\n10         010\n11         011\n12         012\n13         013\n14         014\nSQL> \n"
+  "migration_out": "\n服务器[127.0.0.1:5237]:处于普通打开状态\n登录使用时间 : 2.891(ms)\n\u001b]0;127.0.0.1 : 5237 / DEMX_W1 \u0007disql V8\nSQL> SQL> SQL> SELECT VERSION FROM SCHEMA_VERSION ORDER BY VERSION;\n\n行号       VERSION\n---------- -------\n1          001\n2          002\n3          003\n4          004\n5          005\n6          006\n7          007\n8          008\n9          009\n10         010\n11         011\n12         012\n13         013\n14         014\nSQL> \n"
 }

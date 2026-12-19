@@ -33,11 +33,18 @@ public class ProcessService {
     private final TimeService times;
     private final ConfigStore configs;
     private AlertPlatformService alertPlatform;
+    /** W2 二审尾项：删除 PROCESS 时清理资源组成员关系与角色资源直授（同 PlatformService 的 HOST/DB 口径）。 */
+    private ResourceGroupService resourceGroups;
     private final TransactionTemplate tx;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setAlertPlatform(AlertPlatformService alertPlatform) {
         this.alertPlatform = alertPlatform;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setResourceGroups(ResourceGroupService resourceGroups) {
+        this.resourceGroups = resourceGroups;
     }
 
     public ProcessService(ProcessStore store, AgentStore agents, @Lazy PlatformService platform, AlertEngine alerts,
@@ -132,6 +139,9 @@ public class ProcessService {
             if (alertPlatform != null) {
                 alertPlatform.handleResourceDeleted("PROCESS", id);
             }
+            if (resourceGroups != null) {
+                resourceGroups.removeResourceReferencesOnDelete("PROCESS", id);
+            }
             alerts.resolveActiveEventsForDeletedResource("PROCESS", id, "受管进程已删除，活动告警关闭");
         });
         Map<String, Object> m = new LinkedHashMap<>();
@@ -147,6 +157,9 @@ public class ProcessService {
         for (Long pid : store.idsByHost(hostId)) {
             if (alertPlatform != null) {
                 alertPlatform.handleResourceDeleted("PROCESS", pid);
+            }
+            if (resourceGroups != null) {
+                resourceGroups.removeResourceReferencesOnDelete("PROCESS", pid);
             }
             alerts.resolveActiveEventsForDeletedResource("PROCESS", pid, "所属主机已删除，活动告警关闭");
             n += store.delete(pid);

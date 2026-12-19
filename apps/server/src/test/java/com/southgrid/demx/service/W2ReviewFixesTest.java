@@ -13,9 +13,14 @@ import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.model.Models.AlertEvent;
 import com.southgrid.demx.model.Models.AlertRule;
 import com.southgrid.demx.model.Models.AlertRuleRequest;
+import com.southgrid.demx.model.W2Models.ProcessDef;
 import com.southgrid.demx.store.AlertPlatformStore;
 import com.southgrid.demx.store.AlertStore;
+import com.southgrid.demx.store.AgentStore;
+import com.southgrid.demx.store.ConfigStore;
+import com.southgrid.demx.store.ProcessStore;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -113,7 +118,7 @@ class W2ReviewFixesTest {
         EventStreamService svc = new EventStreamService(overview, auth);
         AuthContext.set(new AuthContext.Session(PermissionService.syntheticAdmin(), 88L, "csrf"));
         try {
-            for (int i = 0; i < 8; i++) {
+            for (int i = 0; i < EventStreamService.MAX_PER_SESSION_CONNECTIONS; i++) {
                 assertNotNull(svc.subscribe());
             }
             ApiException ex = assertThrows(ApiException.class, svc::subscribe);
@@ -125,5 +130,48 @@ class W2ReviewFixesTest {
 
     private static AuthService.Authenticated authed88() {
         return new AuthService.Authenticated(88L, "hash", "csrf", PermissionService.syntheticAdmin());
+    }
+
+    /** W2 二审尾项：删除受管进程时清理其资源组成员关系与角色资源直授。 */
+    @Test
+    void deletingProcessRemovesResourceGroupMembersAndRoleGrants() {
+        ProcessStore store = mock(ProcessStore.class);
+        ResourceGroupService groups = mock(ResourceGroupService.class);
+        AlertEngine alerts = mock(AlertEngine.class);
+        org.springframework.transaction.PlatformTransactionManager txm =
+            mock(org.springframework.transaction.PlatformTransactionManager.class);
+        when(txm.getTransaction(org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new org.springframework.transaction.support.SimpleTransactionStatus());
+        LocalDateTime now = LocalDateTime.now();
+        ProcessDef p = new ProcessDef(7L, 10L, "p", "NAME", "dmserver", null, null, true, 30, null, now, now);
+        when(store.find(7L)).thenReturn(p);
+        ProcessService svc = new ProcessService(store, mock(AgentStore.class), mock(PlatformService.class), alerts,
+            mock(PermissionService.class), mock(AuditService.class), times, mock(ConfigStore.class), txm);
+        svc.setResourceGroups(groups);
+        svc.delete(7L);
+        Mockito.verify(groups).removeResourceReferencesOnDelete("PROCESS", 7L);
+        Mockito.verify(store).delete(7L);
+        Mockito.verify(alerts).resolveActiveEventsForDeletedResource(org.mockito.ArgumentMatchers.eq("PROCESS"),
+            org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    /** W2 二审尾项：删除主机（deleteByHost 路径）时同样清理该主机下每个 PROCESS 的成员/直授。 */
+    @Test
+    void deletingHostProcessesRemovesTheirGroupsAndGrants() {
+        ProcessStore store = mock(ProcessStore.class);
+        ResourceGroupService groups = mock(ResourceGroupService.class);
+        AlertEngine alerts = mock(AlertEngine.class);
+        when(store.idsByHost(10L)).thenReturn(List.of(7L, 8L));
+        when(store.delete(7L)).thenReturn(1);
+        when(store.delete(8L)).thenReturn(1);
+        ProcessService svc = new ProcessService(store, mock(AgentStore.class), mock(PlatformService.class), alerts,
+            mock(PermissionService.class), mock(AuditService.class), times, mock(ConfigStore.class),
+            mock(org.springframework.transaction.PlatformTransactionManager.class));
+        svc.setResourceGroups(groups);
+        assertEquals(2, svc.deleteByHost(10L));
+        Mockito.verify(groups).removeResourceReferencesOnDelete("PROCESS", 7L);
+        Mockito.verify(groups).removeResourceReferencesOnDelete("PROCESS", 8L);
+        Mockito.verify(store).delete(7L);
+        Mockito.verify(store).delete(8L);
     }
 }

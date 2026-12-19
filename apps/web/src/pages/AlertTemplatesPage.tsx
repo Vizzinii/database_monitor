@@ -8,8 +8,9 @@ import { AlertTabs } from './AlertTabs';
 
 export default function AlertTemplatesPage() {
   const toast = useToast();
-  const { markUpdated, can } = useShell();
-  const canManage = can('alert.manage');
+  const { markUpdated, can, me } = useShell();
+  // W2 二审尾项：模板写操作后端仅超级管理员可用（requireSuperAdmin），非超管不显示写按钮（避免点击后 403）。
+  const canManage = can('alert.manage') && !!me.superAdmin;
   const [editing, setEditing] = useState<AlertTemplate | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<AlertTemplate | null>(null);
   const [busy, setBusy] = useState(false);

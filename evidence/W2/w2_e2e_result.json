@@ -7,333 +7,333 @@
       "name": "前置：W2 fresh 主机 ONLINE 且 Agent 在线",
       "ok": true,
       "detail": "ONLINE",
-      "at": "2026-12-19 17:37:30"
+      "at": "2026-12-19 19:24:16"
     },
     {
       "name": "前置：EXAMDB 已存在",
       "ok": true,
       "detail": "1072",
-      "at": "2026-12-19 17:37:30"
+      "at": "2026-12-19 19:24:16"
     },
     {
       "name": "W2.1 创建告警模板（含 DB/HOST 两条规则）→ 201",
       "ok": true,
-      "detail": "(201, \"{'id': 83107, 'name': 'W2自动化模板-DB-673050', 'description': 'W2 E2E 自动夹具', 'enabled': True, 'builtin': False, 'createdAt': '2026-12-19T17:37:30.573448+08:00', 'updatedAt': '2026-12-19T17:37:30.573448+08\")",
-      "at": "2026-12-19 17:37:30"
+      "detail": "(201, \"{'id': 175079, 'name': 'W2自动化模板-DB-679455', 'description': 'W2 E2E 自动夹具', 'enabled': True, 'builtin': False, 'createdAt': '2026-12-19T19:24:16.56121+08:00', 'updatedAt': '2026-12-19T19:24:16.56121+08:\")",
+      "at": "2026-12-19 19:24:16"
     },
     {
       "name": "W2.1 创建告警配置（模板绑定 EXAMDB）→ 201 且生成 1 条规则",
       "ok": true,
-      "detail": "(201, \"{'id': 83111, 'name': 'W2自动化配置-DB-673050', 'description': None, 'templateId': 83107, 'templateName': 'W2自动化模板-DB-673050', 'targetType': 'DB', 'targetId': 1072, 'targetName': 'EXAMDB', 'enabled': True, 'channelIds': [], 'createdBy': 1029, 'createdAt': '2026-12-19T17:37:30.584577+08:00', 'updatedAt': \")",
-      "at": "2026-12-19 17:37:30"
+      "detail": "(201, \"{'id': 175083, 'name': 'W2自动化配置-DB-679455', 'description': None, 'templateId': 175079, 'templateName': 'W2自动化模板-DB-679455', 'targetType': 'DB', 'targetId': 1072, 'targetName': 'EXAMDB', 'enabled': True, 'channelIds': [], 'createdBy': 1029, 'createdAt': '2026-12-19T19:24:16.572784+08:00', 'updatedAt'\")",
+      "at": "2026-12-19 19:24:16"
     },
     {
       "name": "W2.1 配置生成规则 configId/targetResourceId 已落库并启用",
       "ok": true,
-      "detail": "{'id': 83112, 'name': 'W2自动化配置-DB-673050 · db.sessions.total', 'targetType': 'DB', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 0.0, 'consecutiveTimes': 1, 'durationSec': 0, 'severity': 'WARN', 'en",
-      "at": "2026-12-19 17:37:30"
+      "detail": "{'id': 175084, 'name': 'W2自动化配置-DB-679455 · db.sessions.total', 'targetType': 'DB', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 0.0, 'consecutiveTimes': 1, 'durationSec': 0, 'severity': 'WARN', 'e",
+      "at": "2026-12-19 19:24:16"
     },
     {
       "name": "W2.1 配置生成规则不可直接改（409 CONFIG_RULE_READONLY）",
       "ok": true,
       "detail": "409",
-      "at": "2026-12-19 17:37:30"
+      "at": "2026-12-19 19:24:16"
     },
     {
       "name": "W2.1 模板→配置→资源按规则产生事件（含快照 ruleName/severity）",
       "ok": true,
-      "detail": "{'id': 83138, 'ruleId': 83112, 'ruleName': 'W2自动化配置-DB-673050 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 0.0, 'targetType': 'DB', 'durationSec': 0, 'consecutiveTimes': 1, 'snapshot': True, 'rul",
-      "at": "2026-12-19 17:37:35"
+      "detail": "{'id': 175101, 'ruleId': 175084, 'ruleName': 'W2自动化配置-DB-679455 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 0.0, 'targetType': 'DB', 'durationSec': 0, 'consecutiveTimes': 1, 'snapshot': True, 'r",
+      "at": "2026-12-19 19:24:21"
     },
     {
       "name": "W2.1 认领 ACTIVE→ACKNOWLEDGED 且记录操作人",
       "ok": true,
-      "detail": "(200, \"{'id': 83138, 'ruleId': 83112, 'ruleName': 'W2自动化配置-DB-673050 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 0.0, 'targetType': 'DB', 'du\")",
-      "at": "2026-12-19 17:37:35"
+      "detail": "(200, \"{'id': 175101, 'ruleId': 175084, 'ruleName': 'W2自动化配置-DB-679455 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 0.0, 'targetType': 'DB', '\")",
+      "at": "2026-12-19 19:24:21"
     },
     {
       "name": "W2.1 非法状态转换 ACKNOWLEDGED→ACKNOWLEDGED 返回 409",
       "ok": true,
       "detail": "409",
-      "at": "2026-12-19 17:37:35"
+      "at": "2026-12-19 19:24:21"
     },
     {
       "name": "W2.1 忽略 ACKNOWLEDGED→IGNORED",
       "ok": true,
-      "detail": "(200, \"{'id': 83138, 'ruleId': 83112, 'ruleName': 'W2自动化配置-DB-673050 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': '>\")",
-      "at": "2026-12-19 17:37:35"
+      "detail": "(200, \"{'id': 175101, 'ruleId': 175084, 'ruleName': 'W2自动化配置-DB-679455 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': \")",
+      "at": "2026-12-19 19:24:21"
     },
     {
       "name": "W2.1 关闭 IGNORED→CLOSED 且终态",
       "ok": true,
-      "detail": "(200, \"{'id': 83138, 'ruleId': 83112, 'ruleName': 'W2自动化配置-DB-673050 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': '>\")",
-      "at": "2026-12-19 17:37:35"
+      "detail": "(200, \"{'id': 175101, 'ruleId': 175084, 'ruleName': 'W2自动化配置-DB-679455 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': \")",
+      "at": "2026-12-19 19:24:21"
     },
     {
       "name": "W2.1 处理记录含 ACKNOWLEDGE/IGNORE/CLOSE 与时间/操作人",
       "ok": true,
-      "detail": "{'items': [{'id': 83187, 'eventId': 83138, 'action': 'ACKNOWLEDGE', 'fromStatus': 'ACTIVE', 'toStatus': 'ACKNOWLEDGED', 'actorUserId': 1029, 'actorName': 'admin', 'note': 'W2 自动化认领', 'createdAt': '2026-12-19T17:37:35.616932+08:00'}, {'id': 83189, 'ev",
-      "at": "2026-12-19 17:37:35"
+      "detail": "{'items': [{'id': 175174, 'eventId': 175101, 'action': 'ACKNOWLEDGE', 'fromStatus': 'ACTIVE', 'toStatus': 'ACKNOWLEDGED', 'actorUserId': 1029, 'actorName': 'admin', 'note': 'W2 自动化认领', 'createdAt': '2026-12-19T19:24:21.615088+08:00'}, {'id': 175176, ",
+      "at": "2026-12-19 19:24:21"
     },
     {
       "name": "W2.2 CLOSED 后继续命中不回到 ACTIVE、不新建事件（终态保持）",
       "ok": true,
       "detail": "CLOSED",
-      "at": "2026-12-19 17:38:00"
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.2 CLOSED 后条件持续命中只存在 1 条该规则事件",
       "ok": true,
       "detail": "1",
-      "at": "2026-12-19 17:38:00"
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.1 删除告警配置 → 200",
       "ok": true,
       "detail": "200",
-      "at": "2026-12-19 17:38:00"
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.1 删除配置后历史事件仍完整（ruleName/metric/severity 非空）",
       "ok": true,
-      "detail": "(200, \"{'id': 83138, 'ruleId': 83112, 'ruleName': 'W2自动化配置-DB-673050 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 0.0, 'targetType': 'DB', 'du\")",
-      "at": "2026-12-19 17:38:00"
+      "detail": "(200, \"{'id': 175101, 'ruleId': 175084, 'ruleName': 'W2自动化配置-DB-679455 · db.sessions.total', 'severity': 'WARN', 'metric': 'db.sessions.total', 'compareOp': '>=', 'thresholdValue': 0.0, 'targetType': 'DB', '\")",
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.3 创建 Webhook 渠道 → 201 且响应只返回 secret 掩码",
       "ok": true,
-      "detail": "(201, \"{'id': 83475, 'name': 'W2自动化Webhook-673050', 'type': 'WEBHOOK', 'enabled': True, 'createdAt': '2026-12-19T17:38:00.689898+08:00', 'updatedAt': '2026-12-19T17:38:00.689898+08:00', 'config': {'urlMasked\")",
-      "at": "2026-12-19 17:38:00"
+      "detail": "(201, \"{'id': 175610, 'name': 'W2自动化Webhook-679455', 'type': 'WEBHOOK', 'enabled': True, 'createdAt': '2026-12-19T19:24:46.692923+08:00', 'updatedAt': '2026-12-19T19:24:46.692923+08:00', 'config': {'urlMaske\")",
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.3 Webhook 测试发送成功且收到带 HMAC 签名的请求",
       "ok": true,
-      "detail": "{'channelId': 83475, 'type': 'WEBHOOK', 'ok': True, 'message': '测试通知发送成功', 'durationMs': 31, 'recordId': 83477}",
-      "at": "2026-12-19 17:38:00"
+      "detail": "{'channelId': 175610, 'type': 'WEBHOOK', 'ok': True, 'message': '测试通知发送成功', 'durationMs': 57, 'recordId': 175612}",
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.3 Webhook 签名正确（HMAC-SHA256 over body）",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 17:38:00"
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.3 创建 SMTP 渠道 → 201 且密码只掩码",
       "ok": true,
-      "detail": "(201, \"{'id': 83479, 'name': 'W2自动化SMTP-673050', 'type': 'SMTP', 'enabled': True, 'createdAt': '2026-12-19T17:38:00.734794+08:00', 'updatedAt': '2026-12-19T17:38:00.734794+08:00', 'config': {'host': '127.0.0\")",
-      "at": "2026-12-19 17:38:00"
+      "detail": "(201, \"{'id': 175614, 'name': 'W2自动化SMTP-679455', 'type': 'SMTP', 'enabled': True, 'createdAt': '2026-12-19T19:24:46.759827+08:00', 'updatedAt': '2026-12-19T19:24:46.759827+08:00', 'config': {'host': '127.0.\")",
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.3 SMTP 测试发送成功（AUTH LOGIN）且 catcher 收到邮件",
       "ok": true,
-      "detail": "(\"{'channelId': 83479, 'type': 'SMTP', 'ok': True, 'message': '测试通知发送成功', 'durationMs': 2, 'recordId': 83481}\", 1)",
-      "at": "2026-12-19 17:38:00"
+      "detail": "(\"{'channelId': 175614, 'type': 'SMTP', 'ok': True, 'message': '测试通知发送成功', 'durationMs': 4, 'recordId': 175616}\", 1)",
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.3 创建会失败的 Webhook 渠道（127.0.0.1:1）",
       "ok": true,
       "detail": "201",
-      "at": "2026-12-19 17:38:00"
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.1/2.3 创建带 3 个通知渠道的 HOST 配置",
       "ok": true,
-      "detail": "(201, \"{'id': 83490, 'name': 'W2自动化配置-通知-673050', 'description': None, 'templateId': 83487, 'templateName': 'W2自动化模板-通知-673050', 'targetType': 'HOST', 'targetId': 1033, 'targetName': 'kylin10', 'enabled': Tr\")",
-      "at": "2026-12-19 17:38:00"
+      "detail": "(201, \"{'id': 175625, 'name': 'W2自动化配置-通知-679455', 'description': None, 'templateId': 175622, 'templateName': 'W2自动化模板-通知-679455', 'targetType': 'HOST', 'targetId': 1033, 'targetName': 'kylin10', 'enabled': \")",
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.1 HOST 配置生成规则",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 17:38:00"
+      "at": "2026-12-19 19:24:46"
     },
     {
       "name": "W2.1/2.3 HOST 配置产生事件",
       "ok": true,
       "detail": "",
-      "at": "2026-12-19 17:38:03"
+      "at": "2026-12-19 19:25:25"
     },
     {
       "name": "W2.3 通知入队（事件×渠道×TRIGGER）",
       "ok": true,
-      "detail": "eventId=83545",
-      "at": "2026-12-19 17:38:03"
+      "detail": "eventId=176296",
+      "at": "2026-12-19 19:25:25"
     },
     {
       "name": "W2.3 通知成功渠道 SENT / 失败渠道最终 FAILED",
       "ok": true,
-      "detail": "{83485: 'FAILED', 83479: 'SENT', 83475: 'SENT'}",
-      "at": "2026-12-19 17:38:09"
+      "detail": "{175620: 'FAILED', 175614: 'SENT', 175610: 'SENT'}",
+      "at": "2026-12-19 19:25:34"
     },
     {
       "name": "W2.3 失败重试达到次数上限（attempts=2）并有 LAST_ERROR",
       "ok": true,
-      "detail": "[{'id': 83548, 'eventId': 83545, 'channelId': 83485, 'transition': 'TRIGGER', 'status': 'FAILED', 'attempts': 2, 'nextAttemptAt': '2026-12-19T17:38:08.562248+08:00', 'lastError': 'ConnectException: 发送失败', 'createdAt': '2026-12-19T17:38:01.721522+08:00', 'sentAt': None, 'durationMs': None, 'dedupKey': 'e:83545:c:83485:TRIGGER', 'payload': {'type': 'demx.alert', 'transition': 'TRIGGER', 'eventId': 83545, 'ruleId': 83494, 'ruleName': 'W2自动化配置-通知-673050 · host.cpu.usage_percent', 'severity': 'CRITICAL', 'metric': 'host.cpu.usage_percent', 'compareOp': '>=', 'thresholdValue': 0.0, 'currentValue': 14.43, 'triggerValue': 14.43, 'resourceType': 'HOST', 'resourceId': 1033, 'resourceName': 'kylin10', 'status': 'ACTIVE', 'message': '对象 kylin10 指标 host.cpu.usage_percent 连续 1 次满足 >= 0（首次触发值 14.43）', 'startedAt': '2026-12-19T17:38:01.531493702+08:00', 'resolvedAt': None, 'occurredAt': '2026-12-19T17:38:01.727970743+08:00'}}]",
-      "at": "2026-12-19 17:38:09"
+      "detail": "[{'id': 176299, 'eventId': 176296, 'channelId': 175620, 'transition': 'TRIGGER', 'status': 'FAILED', 'attempts': 2, 'nextAttemptAt': '2026-12-19T19:25:33.199093+08:00', 'lastError': 'ConnectException: 发送失败', 'createdAt': '2026-12-19T19:25:25.843778+08:00', 'sentAt': None, 'durationMs': None, 'dedupKey': 'e:176296:c:175620:TRIGGER', 'payload': {'type': 'demx.alert', 'transition': 'TRIGGER', 'eventId': 176296, 'ruleId': 175629, 'ruleName': 'W2自动化配置-通知-679455 · host.cpu.usage_percent', 'severity': 'CRITICAL', 'metric': 'host.cpu.usage_percent', 'compareOp': '>=', 'thresholdValue': 0.0, 'currentValue': 3.03, 'triggerValue': 3.03, 'resourceType': 'HOST', 'resourceId': 1033, 'resourceName': 'kylin10', 'status': 'ACTIVE', 'message': '对象 kylin10 指标 host.cpu.usage_percent 连续 1 次满足 >= 0（首次触发值 3.03）', 'startedAt': '2026-12-19T19:25:25.77331434+08:00', 'resolvedAt': None, 'occurredAt': '2026-12-19T19:25:25.852518622+08:00'}}]",
+      "at": "2026-12-19 19:25:34"
     },
     {
       "name": "W2.3 同一事件×渠道×转换只入队一次（无重复）",
       "ok": true,
       "detail": "3",
-      "at": "2026-12-19 17:38:09"
+      "at": "2026-12-19 19:25:34"
     },
     {
       "name": "W2.3 最终 FAILED 可手工重试（重置 PENDING attempts=0）",
       "ok": true,
-      "detail": "(200, \"{'id': 83548, 'eventId': 83545, 'channelId': 83485, 'transition': 'TRIGGER', 'status': 'PENDING', 'attempts': 0, 'nextAttemptAt': '2026-12-19T17:38:09\")",
-      "at": "2026-12-19 17:38:09"
+      "detail": "(200, \"{'id': 176299, 'eventId': 176296, 'channelId': 175620, 'transition': 'TRIGGER', 'status': 'PENDING', 'attempts': 0, 'nextAttemptAt': '2026-12-19T19:25\")",
+      "at": "2026-12-19 19:25:34"
     },
     {
       "name": "W2.3 ACKNOWLEDGED 转换生成通知记录（按渠道）",
       "ok": true,
       "detail": "3",
-      "at": "2026-12-19 17:38:09"
+      "at": "2026-12-19 19:25:34"
     },
     {
       "name": "W2.4 登记受管进程（COMMAND 匹配 w2-fresh server）→ 201",
       "ok": true,
-      "detail": "(201, \"{'id': 83645, 'hostId': 1033, 'hostName': 'kylin10', 'name': 'W2自动化-DEMX服务-673050', 'matchType': 'COMMAND', 'matchValue': 'w2-fresh/opt/app/southgrid-dem-server.jar', 'argsFilter': None, 'description'\")",
-      "at": "2026-12-19 17:38:09"
+      "detail": "(201, \"{'id': 176472, 'hostId': 1033, 'hostName': 'kylin10', 'name': 'W2自动化-DEMX服务-679455', 'matchType': 'COMMAND', 'matchValue': 'w2-fresh/opt/app/southgrid-dem-server.jar', 'argsFilter': None, 'description\")",
+      "at": "2026-12-19 19:25:34"
     },
     {
       "name": "W2.4 Agent /proc 实采：进程 RUNNING 且 exists=1/线程/内存/uptime 真实 OK",
       "ok": true,
-      "detail": "{'id': 83645, 'hostId': 1033, 'hostName': 'kylin10', 'name': 'W2自动化-DEMX服务-673050', 'matchType': 'COMMAND', 'matchValue': 'w2-fresh/opt/app/southgrid-dem-server.jar', 'argsFilter': None, 'description': 'W2 E2E 真实进程', 'enabled': True, 'collectFreq': 5, 'createdAt': '2026-12-19T17:38:09.856581+08:00',",
-      "at": "2026-12-19 17:38:12"
+      "detail": "{'id': 176472, 'hostId': 1033, 'hostName': 'kylin10', 'name': 'W2自动化-DEMX服务-679455', 'matchType': 'COMMAND', 'matchValue': 'w2-fresh/opt/app/southgrid-dem-server.jar', 'argsFilter': None, 'description': 'W2 E2E 真实进程', 'enabled': True, 'collectFreq': 5, 'createdAt': '2026-12-19T19:25:34.947898+08:00'",
+      "at": "2026-12-19 19:25:37"
     },
     {
       "name": "W2.4 不存在的进程：exists=0(OK) → NOT_RUNNING，其余 NO_DATA 非 0 假值",
       "ok": true,
-      "detail": "{'id': 83667, 'hostId': 1033, 'hostName': 'kylin10', 'name': 'W2自动化-不存在进程-673050', 'matchType': 'COMMAND', 'matchValue': 'no-such-demx-process-673050', 'argsFilter': None, 'description': None, 'enabled': True, 'collectFreq': 5, 'createdAt': '2026-12-19T17:38:12.873272+08:00', 'updatedAt': '2026-12-1",
-      "at": "2026-12-19 17:38:15"
+      "detail": "{'id': 176500, 'hostId': 1033, 'hostName': 'kylin10', 'name': 'W2自动化-不存在进程-679455', 'matchType': 'COMMAND', 'matchValue': 'no-such-demx-process-679455', 'argsFilter': None, 'description': None, 'enabled': True, 'collectFreq': 5, 'createdAt': '2026-12-19T19:25:37.964896+08:00', 'updatedAt': '2026-12-",
+      "at": "2026-12-19 19:25:40"
     },
     {
       "name": "W2.4 进程可被告警配置引用（targetType=PROCESS）→ 201",
       "ok": true,
-      "detail": "(201, \"{'id': 83721, 'name': 'W2自动化配置-进程-673050', 'description': None, 'templateId': 83718, 'templateName': 'W2自动化模板-进程-673050', 'targetType': 'PROCESS', 'targetId': 83645, 'targetName': 'W2自动化-DEMX服务-673050\")",
-      "at": "2026-12-19 17:38:15"
+      "detail": "(201, \"{'id': 176578, 'name': 'W2自动化配置-进程-679455', 'description': None, 'templateId': 176575, 'templateName': 'W2自动化模板-进程-679455', 'targetType': 'PROCESS', 'targetId': 176472, 'targetName': 'W2自动化-DEMX服务-679\")",
+      "at": "2026-12-19 19:25:41"
     },
     {
       "name": "W2.4 PROCESS 告警产生事件（resourceType=PROCESS）",
       "ok": true,
-      "detail": "{'id': 83747, 'ruleId': 83722, 'ruleName': 'W2自动化配置-进程-673050 · process.exists', 'severity': 'WARN', 'metric': 'process.exists', 'compareOp': '>=', 'thresholdValue': 1.0, 'targetType': 'PROCESS', 'dur",
-      "at": "2026-12-19 17:38:18"
+      "detail": "{'id': 176604, 'ruleId': 176579, 'ruleName': 'W2自动化配置-进程-679455 · process.exists', 'severity': 'WARN', 'metric': 'process.exists', 'compareOp': '>=', 'thresholdValue': 1.0, 'targetType': 'PROCESS', 'd",
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.4 进程详情 activeAlerts 与事件一致",
       "ok": true,
       "detail": "1",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 数据库深度快照已上报（至少 SQL_STAT/INI）",
       "ok": true,
-      "detail": "[{'kind': 'SQL_STAT', 'hasData': True, 'status': 'OK', 'rowCount': 2, 'collectedAt': '2026-12-19T17:38:00.496714+08:00', 'error': None}, {'kind': 'SQL_DETAIL', 'hasData': True, 'status': 'OK', 'rowCount': 0, 'collectedAt': '2026-12-19T17:38:00.497237+08:00', 'error': None}, {'kind': 'INI', 'hasData': True, 'status': 'OK', 'rowCount': 857, 'collectedAt': '2026-12-19T17:38:00.50118+08:00', 'error': None}, {'kind': 'INSTANCE_LOG', 'hasData': True, 'status': 'OK', 'rowCount': 200, 'collectedAt': '2026-12-19T17:38:00.509504+08:00', 'error': None}, {'kind': 'BACKUP', 'hasData': True, 'status': 'OK', 'rowCount': 0, 'collectedAt': '2026-12-19T17:38:00.509643+08:00', 'error': None}, {'kind': 'JOB', 'hasData': True, 'status': 'OK', 'rowCount': 0, 'collectedAt': '2026-12-19T17:38:00.509725+08:00', 'error': None}]",
-      "at": "2026-12-19 17:38:18"
+      "detail": "[{'kind': 'SQL_STAT', 'hasData': True, 'status': 'OK', 'rowCount': 1, 'collectedAt': '2026-12-19T19:25:24.6374+08:00', 'error': None}, {'kind': 'SQL_DETAIL', 'hasData': True, 'status': 'OK', 'rowCount': 0, 'collectedAt': '2026-12-19T19:25:24.637949+08:00', 'error': None}, {'kind': 'INI', 'hasData': True, 'status': 'OK', 'rowCount': 857, 'collectedAt': '2026-12-19T19:25:24.641531+08:00', 'error': None}, {'kind': 'INSTANCE_LOG', 'hasData': True, 'status': 'OK', 'rowCount': 200, 'collectedAt': '2026-12-19T19:25:24.650713+08:00', 'error': None}, {'kind': 'BACKUP', 'hasData': True, 'status': 'OK', 'rowCount': 0, 'collectedAt': '2026-12-19T19:25:24.650853+08:00', 'error': None}, {'kind': 'JOB', 'hasData': True, 'status': 'OK', 'rowCount': 0, 'collectedAt': '2026-12-19T19:25:24.650921+08:00', 'error': None}]",
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 GET /api/db-instances/1072/sql-stats 200 且 hasData/status",
       "ok": true,
-      "detail": "(200, True, 'OK', 2)",
-      "at": "2026-12-19 17:38:18"
+      "detail": "(200, True, 'OK', 1)",
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 SQL_STAT 快照返回结构化 rows 列",
       "ok": true,
       "detail": "['SQL_ID', 'SQL_TXT', 'EXEC_TIME', 'PARSE_CNT', 'EXEC_CPU', 'LOGIC_READ_CNT']",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 GET /api/db-instances/1072/ini 200 且 hasData/status",
       "ok": true,
       "detail": "(200, True, 'OK', 857)",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 INI 快照返回结构化 rows 列",
       "ok": true,
       "detail": "['PARA_NAME', 'PARA_VALUE', 'DEFAULT_VALUE', 'DESCRIPTION']",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 GET /api/db-instances/1072/logs 200 且 hasData/status",
       "ok": true,
       "detail": "(200, True, 'OK', 200)",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 INSTANCE_LOG 快照返回结构化 rows 列",
       "ok": true,
       "detail": "['SEQNO', 'LOG_TIME', 'LEVEL$', 'THREAD_NAME', 'TXT']",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 GET /api/db-instances/1072/backups 200 且 hasData/status",
       "ok": true,
       "detail": "(200, True, 'OK', 0)",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 GET /api/db-instances/1072/jobs 200 且 hasData/status",
       "ok": true,
       "detail": "(200, True, 'OK', 0)",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 GET /api/db-instances/1072/sql-details 200 且 hasData/status",
       "ok": true,
       "detail": "(200, True, 'OK', 0)",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 INI 快照含 DM8 真实参数名（PARA_NAME）非空",
       "ok": true,
       "detail": "(857, 'CTL_PATH')",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.7 深度快照历史查询可用",
       "ok": true,
       "detail": "5",
-      "at": "2026-12-19 17:38:18"
+      "at": "2026-12-19 19:25:44"
     },
     {
       "name": "W2.5 总览 hosts.total == /api/hosts 列表数、databases.total == 列表数",
       "ok": true,
       "detail": "({'total': 2, 'normal': 0, 'warning': 1, 'offline': 0, 'unknown': 1}, {'total': 2, 'normal': 1, 'warning': 0, 'stopped': 0, 'disabled': 1, 'unknown': 0})",
-      "at": "2026-12-19 17:38:19"
+      "at": "2026-12-19 19:25:46"
     },
     {
       "name": "W2.5 总览 activeTotal == 未恢复告警列表数（同口径）",
       "ok": true,
-      "detail": "(8, 8)",
-      "at": "2026-12-19 17:38:19"
+      "detail": "(14, 14)",
+      "at": "2026-12-19 19:25:46"
     },
     {
       "name": "W2.5 总览 processes 数字与进程列表一致",
       "ok": true,
-      "detail": "{'total': 11, 'running': 5, 'stopped': 5, 'unknown': 1}",
-      "at": "2026-12-19 17:38:19"
+      "detail": "{'total': 15, 'running': 7, 'stopped': 7, 'unknown': 1}",
+      "at": "2026-12-19 19:25:48"
     },
     {
       "name": "W2.5 告警 TOP 按未恢复告警聚合（含 count/maxSeverity）",
       "ok": true,
-      "detail": "[{'resourceType': 'HOST', 'resourceId': 1033, 'resourceName': 'kylin10', 'count': 6, 'maxSeverity': 'CRITICAL'}, {'resourceType': 'PROCESS', 'resourceId': 5657, 'resourceName': 'W2自动化-DEMX服务-666060', ",
-      "at": "2026-12-19 17:38:19"
+      "detail": "[{'resourceType': 'HOST', 'resourceId': 1033, 'resourceName': 'kylin10', 'count': 10, 'maxSeverity': 'CRITICAL'}, {'resourceType': 'PROCESS', 'resourceId': 5657, 'resourceName': 'W2自动化-DEMX服务-666060',",
+      "at": "2026-12-19 19:25:48"
     },
     {
       "name": "W2.5 资源云点图含 HOST/DB/PROCESS 节点且有活跃告警字段",
       "ok": true,
-      "detail": "{'DB', 'HOST', 'PROCESS'}",
-      "at": "2026-12-19 17:38:19"
+      "detail": "{'HOST', 'PROCESS', 'DB'}",
+      "at": "2026-12-19 19:25:50"
     },
     {
       "name": "W2.5 SSE /api/events/stream 返回 text/event-stream 且推送 snapshot 摘要",
       "ok": true,
-      "detail": "b'event:hello\\ndata:{\"reconnect\":true,\"intervalMs\":3000}\\n\\nevent:snapshot\\ndata:{\"generatedAt\":\"2026-12-19T17:38:19.453908038+08:00\",\"hosts\":{\"total\":2,\"normal\":0,\"warning\":1,\"offline\":0,\"unknown\":1},\"data'",
-      "at": "2026-12-19 17:38:19"
+      "detail": "b'event:hello\\ndata:{\"reconnect\":true,\"intervalMs\":3000}\\n\\n:keepalive\\n\\nevent:snapshot\\ndata:{\"generatedAt\":\"2026-12-19T19:25:52.249097903+08:00\",\"hosts\":{\"total\":2,\"normal\":0,\"warning\":1,\"offline\":0,\"unkno'",
+      "at": "2026-12-19 19:25:52"
     }
   ],
   "evidence": {},
-  "savedAt": "2026-12-19 17:38:19"
+  "savedAt": "2026-12-19 19:25:52"
 }

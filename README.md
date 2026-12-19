@@ -231,3 +231,14 @@ python tests/m3_security_scan.py      # 17：API 安全/凭据/交叉鉴权/本�
 - **整改后验证**：JUnit **196/196**（server 163 + Agent 33）；w2_e2e 55/55、w2_security 27/27、**w2_review 38/38**、w2_ui **22/22**；18085 V014 迁移 + 18083 升级 V014、计数一致；W1 auth/e2e 回归见 evidence/W2/w1_regression_review/。
 - **整改后产物** sha256：server `d532f56c9fcdaabe30119a83575210ac27dde9d0120f37669d135a1c5878c4b4`；Agent `3629bf48258793a5d6d2d697475b6f5860e3b298bb1acf6688fc310f4b94c7e5`；Agent 离线包 `9983ef30ffabb2925118245f090c2a1a41df21565fc1f7301f734609995e2158`。
 - **新残余 W2-KI-18**：SSRF 发送前复验后 HttpClient 仍会再解析 DNS（未钉死 IP），DNS rebinding TOCTOU 理论窗口保留；SMTP TLS E2E 夹具仍缺（W2-KI-06）。
+
+## W2 二审尾项整改（2026-12-19 更晚）
+
+二审结论：**通过（W2 Gate 通过，可进入 W3）**，提出 3 个轻微尾项，已全部修复并推送：
+1. 删除 PROCESS（`delete` / `deleteByHost`）时清理资源组成员与角色资源直授（`removeResourceReferencesOnDelete("PROCESS", id)`）。
+2. TEST 通知记录重试 `requireSuperAdmin("alert.manage")`（与 testChannel 一致）；事件通知记录仍 alert.manage + 对象范围。
+3. 模板页/通知渠道页写按钮 `can('alert.manage') && me.superAdmin`；非超管新建静默无 GLOBAL 选项、GLOBAL 静默行无取消按钮。
+4. 额外修复 SSE：每 tick 发 keepalive 注释清理已关闭旧连接；单会话上限 16（全局 200）。流程：已发布迁移 V001–V014 原样未改（不再改已发布迁移含注释）。
+- 验证：JUnit **200/200**（server 167 + Agent 33）；w2_e2e 55/55、w2_security 27/27、w2_review **51/51**、w2_ui **26/26**；W1 auth/e2e 回归（18083 尾项版）见 evidence/W2/w1_regression_review2/。
+- 产物 sha256：server `88f2abef0330903cd22b65554fa1c921c710981573f69a964bc3713b0e37eb9a`；Agent `3629bf48258793a5d6d2d697475b6f5860e3b298bb1acf6688fc310f4b94c7e5`；离线包 `ca8969b50952c99085e4ddd0dbed5074c90ce8967a71b9e5d8b92444126d6d0c`。
+- 详见 [W2-二审尾项整改记录_20261219.md](docs/acceptance/W2-二审尾项整改记录_20261219.md)。

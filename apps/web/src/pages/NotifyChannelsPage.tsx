@@ -13,8 +13,9 @@ export function NotifyTabs({ active }: { active: 'channels' | 'records' }) {
 
 export default function NotifyChannelsPage() {
   const toast = useToast();
-  const { markUpdated, can } = useShell();
-  const canManage = can('alert.manage');
+  const { markUpdated, can, me } = useShell();
+  // W2 二审尾项：通知渠道写操作/测试发送后端仅超级管理员可用（requireSuperAdmin），非超管不显示写按钮。
+  const canManage = can('alert.manage') && !!me.superAdmin;
   const [editing, setEditing] = useState<NotifyChannel | null | undefined>(undefined);
   const [deleting, setDeleting] = useState<NotifyChannel | null>(null);
   const [busy, setBusy] = useState(false);
