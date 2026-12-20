@@ -1,0 +1,33 @@
+[demx 2026-12-20 15:31:39] 升级: root=/home/demxdev/w4-fresh 旧jar=65e1d5a463ca13d611a05feae1a00376a4f7589c465cdc28a34824268fc8b797 新jar=65e1d5a463ca13d611a05feae1a00376a4f7589c465cdc28a34824268fc8b797 backup=/home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-153139
+[demx 2026-12-20 15:31:39] 新旧 jar 相同（继续：可能仅更新脚本/重跑检查）
+[demx 2026-12-20 15:31:39] == 1/6 升级前备份（jar/config/bin） ==
+[demx 2026-12-20 15:31:39] WARN: 跳过 DB 备份（--skip-db-backup）
+[demx 2026-12-20 15:31:39] == 3/6 停止平台 ==
+DEMX platform stopped (pid 1196435)
+[demx 2026-12-20 15:31:40] == 4/6 替换 jar/脚本（保留旧版本备份） ==
+[demx 2026-12-20 15:31:40] 升级失败: simulated failure after swap ；开始回滚 jar/脚本并重启旧版本
+2026-12-20T15:31:22.705+08:00  INFO 1196435 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Schema migration check complete: 19 migrations already applied, 0 newly applied
+2026-12-20T15:31:22.716+08:00  INFO 1196435 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : DEMX schema tables (excluding OLD_DEMX_*): 58
+2026-12-20T15:31:38.334+08:00  INFO 1196435 --- [southgrid-dem-server] [           main] o.s.b.a.w.s.WelcomePageHandlerMapping    : Adding welcome page: class path resource [static/index.html]
+2026-12-20T15:31:38.558+08:00  INFO 1196435 --- [southgrid-dem-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 18087 (http) with context path '/'
+2026-12-20T15:31:38.577+08:00  INFO 1196435 --- [southgrid-dem-server] [           main] com.southgrid.demx.DemxApplication       : Started DemxApplication in 17.927 seconds (process running for 18.282)
+2026-12-20T15:31:38.585+08:00  INFO 1196435 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.CryptoDomainMigrator  : Crypto domain migration: table=AGENT_NODE purpose=agent-key rowsChecked=2 migrated=0
+2026-12-20T15:31:38.587+08:00  INFO 1196435 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.CryptoDomainMigrator  : Crypto domain migration: table=DB_CREDENTIAL purpose=db-credential rowsChecked=0 migrated=0
+2026-12-20T15:31:38.588+08:00  INFO 1196435 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.CryptoDomainMigrator  : Crypto domain migration: table=PROBE_TASK purpose=probe-task rowsChecked=0 migrated=0
+2026-12-20T15:31:38.590+08:00  INFO 1196435 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.CryptoDomainMigrator  : Crypto domain migration: table=NOTIFY_CHANNEL purpose=notify-channel rowsChecked=0 migrated=0
+2026-12-20T15:31:39.291+08:00  INFO 1196435 --- [southgrid-dem-server] [.1-18087-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-20T15:31:39.291+08:00  INFO 1196435 --- [southgrid-dem-server] [.1-18087-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-20T15:31:39.292+08:00  INFO 1196435 --- [southgrid-dem-server] [.1-18087-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-20T15:31:39.342+08:00  INFO 1196435 --- [southgrid-dem-server] [.1-18087-exec-1] demx.access                              : http method=GET path=/agent/probes status=200 durationMs=39 agentId=5a7d75b6-2a0d-43b0-bc80-8927a6de752b
+2026-12-20T15:31:39.490+08:00  INFO 1196435 --- [southgrid-dem-server] [.1-18087-exec-2] demx.access                              : http method=GET path=/api/health status=200 durationMs=6 agentId=-
+2026-12-20T15:31:39.502+08:00  INFO 1196435 --- [southgrid-dem-server] [.1-18087-exec-5] demx.access                              : http method=GET path=/api/health status=200 durationMs=1 agentId=-
+2026-12-20T15:31:39.670+08:00  INFO 1196435 --- [southgrid-dem-server] [.1-18087-exec-4] demx.access                              : http method=POST path=/agent/report status=200 durationMs=170 agentId=5a7d75b6-2a0d-43b0-bc80-8927a6de752b
+2026-12-20T15:31:39.901+08:00  INFO 1196435 --- [southgrid-dem-server] [ionShutdownHook] o.s.b.w.e.tomcat.GracefulShutdown        : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-20T15:31:39.905+08:00  INFO 1196435 --- [southgrid-dem-server] [tomcat-shutdown] o.s.b.w.e.tomcat.GracefulShutdown        : Graceful shutdown complete
+2026-12-20T15:31:39.910+08:00  INFO 1196435 --- [southgrid-dem-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-20T15:31:39.912+08:00  INFO 1196435 --- [southgrid-dem-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+DEMX platform not running (no pid file)
+DEMX platform started (pid 1196736) at http://127.0.0.1:18087/
+ROLLBACK_OK backupDir=/home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-153139 restoredJarSha256=65e1d5a463ca13d611a05feae1a00376a4f7589c465cdc28a34824268fc8b797
+NOTE: 旧版本已恢复并健康。数据库如已部分迁移/损坏，请用 restore-platform.sh --backup /home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-153139 --restore-db --sysdba-password-file FILE 还原升级前数据库备份。
+rollback_rc=3
