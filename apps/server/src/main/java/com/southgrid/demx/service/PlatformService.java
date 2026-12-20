@@ -965,6 +965,11 @@ public class PlatformService {
             return permissions.canAccess("db.view", "DB", resourceId)
                 || permissions.canAccess("db.manage", "DB", resourceId);
         }
+        // W4.4 fix: PROCESS 样本/采集健康同样受对象范围约束（此前恒 false，导致进程趋势永不可见）。
+        if ("PROCESS".equals(resourceType)) {
+            return permissions.canAccess("host.view", "PROCESS", resourceId)
+                || permissions.canAccess("host.manage", "PROCESS", resourceId);
+        }
         return false;
     }
 

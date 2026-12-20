@@ -1,0 +1,133 @@
+{
+ "suite": "w4_windows_e2e",
+ "time": "2026-12-20T15:14:54",
+ "passed": 25,
+ "total": 25,
+ "results": [
+  {
+   "name": "login admin via tunnel",
+   "pass": true,
+   "detail": "(200, None)"
+  },
+  {
+   "name": "Windows host registered on real platform",
+   "pass": true,
+   "detail": "9603a7e0-df1e-4d9f-ab9a-2293b51ec91d"
+  },
+  {
+   "name": "host os=Windows and osVersion real",
+   "pass": true,
+   "detail": "{'os': 'Windows', 'osVersion': 'Windows 11 Home (build 26300)', 'name': 'VizziniX16'}"
+  },
+  {
+   "name": "host facts from OSHI: memTotalMb ~16108 and cpuCores 12",
+   "pass": true,
+   "detail": "(16108, 12)"
+  },
+  {
+   "name": "host ONLINE",
+   "pass": true,
+   "detail": "ONLINE"
+  },
+  {
+   "name": "agent declares os.windows capability + protocol 1.4",
+   "pass": true,
+   "detail": "['host', 'db', 'probe', 'commands.v1', 'agent.ping', 'agent.sync_config', 'collect.now', 'script.v1', 'exec.v2', 'proc.v1', 'process.v1', 'deep.v1', 'upgrade.v1', 'os.windows']"
+  },
+  {
+   "name": "agent reports spool diagnostics",
+   "pass": true,
+   "detail": "{'spooled': 0, 'dropped': 0, 'quarantined': 2, 'corrupt': 0, 'spoolBytes': 0, 'lastError': 'quarantined batchId=1292e8b3-0791-4230-b5ef-f723c7534f29: HTTP 400 code=INVALID_RESOURCE message=samples[0] PROCESS 资源不属于本 Agent: 2363', 'updatedAt': '2026-12-20T15:13:29.255938+08:00'}"
+  },
+  {
+   "name": "windows agent version is built main 0.1.0",
+   "pass": true,
+   "detail": "0.1.0"
+  },
+  {
+   "name": "Windows host batch has 14 metrics",
+   "pass": true,
+   "detail": "14"
+  },
+  {
+   "name": "Windows host OK numeric metrics = 9 (real values)",
+   "pass": true,
+   "detail": "[('host.disk.write_wait_ms_per_op', 'NO_DATA', None), ('host.disk.read_wait_ms_per_op', 'NO_DATA', None), ('host.uptime_seconds', 'OK', 8745.0), ('host.disk.write_kbps', 'OK', 11.92), ('host.disk.read_kbps', 'OK', 0.0), ('host.net.tx_kbps', 'OK', 4.51), ('host.net.rx_kbps', 'OK', 164.62), ('host.load.15m', 'NO_DATA', None), ('host.load.5m', 'NO_DATA', None), ('host.load.1m', 'NO_DATA', None), ('host.disk.usage_percent', 'OK', 70.01), ('host.swap.usage_percent', 'OK', 0.12), ('host.memory.usage_percent', 'OK', 55.83), ('host.cpu.usage_percent', 'OK', 14.9)]"
+  },
+  {
+   "name": "Windows host NO_DATA = 5 (load x3 + disk wait x2), value null",
+   "pass": true,
+   "detail": "[('host.disk.write_wait_ms_per_op', None), ('host.disk.read_wait_ms_per_op', None), ('host.load.15m', None), ('host.load.5m', None), ('host.load.1m', None)]"
+  },
+  {
+   "name": "NO_DATA semantic for host.load.1m",
+   "pass": true,
+   "detail": "['NO_DATA']"
+  },
+  {
+   "name": "NO_DATA semantic for host.load.5m",
+   "pass": true,
+   "detail": "['NO_DATA']"
+  },
+  {
+   "name": "NO_DATA semantic for host.load.15m",
+   "pass": true,
+   "detail": "['NO_DATA']"
+  },
+  {
+   "name": "NO_DATA semantic for host.disk.read_wait_ms_per_op",
+   "pass": true,
+   "detail": "['NO_DATA']"
+  },
+  {
+   "name": "NO_DATA semantic for host.disk.write_wait_ms_per_op",
+   "pass": true,
+   "detail": "['NO_DATA']"
+  },
+  {
+   "name": "real CPU usage percent present",
+   "pass": true,
+   "detail": "[{'id': 2755, 'agentId': '9603a7e0-df1e-4d9f-ab9a-2293b51ec91d', 'batchId': 'c0dcf043-4f00-498a-be21-0adf59c15f1d', 'resourceType': 'HOST', 'resourceId': 2081, 'family': 'host.stat', 'metric': 'host.cpu.usage_percent', 'value': 14.9, 'valueText': None, 'unit': '%', 'status': 'OK', 'error': None, 'collectedAt': '2026-12-20T15:13:44.13719+08:00', 'receivedAt': '2026-12-20T15:13:45.34264+08:00', 'late': False, 'lateFlag': 0}]"
+  },
+  {
+   "name": "create Windows process definition 201",
+   "pass": true,
+   "detail": "(201, {'id': 2769, 'hostId': 2081, 'hostName': 'VizziniX16', 'name': 'w4-windows-java', 'matchType': 'NAME', 'matchValue': 'java', 'argsFilter': None, 'description': 'W4.4 windows e2e', 'enabled': True, 'collectFreq': 5, 'createdAt': '2026-12-20T15:13:52.285004+08:00', 'updatedAt': '2026-12-20T15:13:52.285004+08:00', 'latest': {}, 'stale': True, 'dataAgeSec': None, 'invalidTimeSec': 300, 'status': 'UNKNOWN', 'hostStatus': 'ONLINE', 'activeAlerts': 0})"
+  },
+  {
+   "name": "Windows process exists=1 collected",
+   "pass": true,
+   "detail": "[('process.uptime_seconds', 751.98, 'OK'), ('process.threads', 52.0, 'OK'), ('process.memory.usage_percent', 0.66, 'OK'), ('process.cpu.usage_percent', 0.64, 'OK'), ('process.exists', 1.0, 'OK'), ('process.uptime_seconds', 746.97, 'OK'), ('process.threads', 52.0, 'OK'), ('process.memory.usage_percent', 0.65, 'OK'), ('process.cpu.usage_percent', None, 'NO_DATA'), ('process.exists', 1.0, 'OK')]"
+  },
+  {
+   "name": "Windows process threads/memory OK",
+   "pass": true,
+   "detail": "([{'id': 2782, 'agentId': '9603a7e0-df1e-4d9f-ab9a-2293b51ec91d', 'batchId': '4b686554-92f9-40f7-a6f1-58a0f8142cbb', 'resourceType': 'PROCESS', 'resourceId': 2769, 'family': 'process.stat', 'metric': 'process.threads', 'value': 52.0, 'valueText': None, 'unit': 'count', 'status': 'OK', 'error': None, 'collectedAt': '2026-12-20T15:14:10.054536+08:00', 'receivedAt': '2026-12-20T15:14:09.764665+08:00', 'late': False, 'lateFlag': 0}], [{'id': 2781, 'agentId': '9603a7e0-df1e-4d9f-ab9a-2293b51ec91d', 'batchId': '4b686554-92f9-40f7-a6f1-58a0f8142cbb', 'resourceType': 'PROCESS', 'resourceId': 2769, 'fa"
+  },
+  {
+   "name": "create agent.ping 201",
+   "pass": true,
+   "detail": "(201, {'id': 2786, 'commandId': '47b96cbc-0e86-4616-a76c-22462fc69c6d', 'hostId': 2081, 'agentId': '9603a7e0-df1e-4d9f-ab9a-2293b51ec91d', 'type': 'agent.ping', 'params': {}, 'status': 'PENDING', 'idempotencyKey': 'auto:47b96cbc-0e86-4616-a76c-22462fc69c6d', 'createdBy': 1046, 'createdAt': '2026-12-20T15:14:14.835672+08:00', 'expiresAt': '2026-12-20T15:15:14.835672+08:00', 'claimedAt': None, 'leaseUntil': None, 'startedAt': None, 'finishedAt': None, 'timeoutSec': 20, 'attempts': 0, 'leaseRenewals': 0, 'cancelAckAt': None, 'resultCode': None, 'resultMessage': None, 'resultJson': None})"
+  },
+  {
+   "name": "agent.ping SUCCEEDED",
+   "pass": true,
+   "detail": "{'id': 2786, 'commandId': '47b96cbc-0e86-4616-a76c-22462fc69c6d', 'hostId': 2081, 'agentId': '9603a7e0-df1e-4d9f-ab9a-2293b51ec91d', 'type': 'agent.ping', 'params': {}, 'status': 'SUCCEEDED', 'idempotencyKey': 'auto:47b96cbc-0e86-4616-a76c-22462fc69c6d', 'createdBy': 1046, 'createdAt': '2026-12-20T15:14:14.835672+08:00', 'expiresAt': '2026-12-20T15:15:14.835672+08:00', 'claimedAt': '2026-12-20T15:14:20.76368+08:00', 'leaseUntil': '2026-12-20T15:14:55.76368+08:00', 'startedAt': '2026-12-20T15:14:22.675801+08:00', 'finishedAt': '2026-12-20T15:14:22.687895+08:00', 'timeoutSec': 20, 'attempts': 1,"
+  },
+  {
+   "name": "collect.now SUCCEEDED on Windows",
+   "pass": true,
+   "detail": "{'id': 2791, 'commandId': '080dd23e-8557-4c57-8f4b-824b3e60a589', 'hostId': 2081, 'agentId': '9603a7e0-df1e-4d9f-ab9a-2293b51ec91d', 'type': 'collect.now', 'params': {'target': 'HOST'}, 'status': 'SUCCEEDED', 'idempotencyKey': 'auto:080dd23e-8557-4c57-8f4b-824b3e60a589', 'createdBy': 1046, 'createdAt': '2026-12-20T15:14:26.282988+08:00', 'expiresAt': '2026-12-20T15:15:26.282988+08:00', 'claimedAt': '2026-12-20T15:14:28.290532+08:00', 'leaseUntil': '2026-12-20T15:15:03.290532+08:00', 'startedAt': '2026-12-20T15:14:29.955888+08:00', 'finishedAt': '2026-12-20T15:14:29.957887+08:00', 'timeoutSec':"
+  },
+  {
+   "name": "Windows script.run explicitly FAILED SCRIPT_UNSUPPORTED_ON_WINDOWS",
+   "pass": true,
+   "detail": "{'status': 'FAILED', 'resultCode': 'SCRIPT_UNSUPPORTED_ON_WINDOWS', 'resultMessage': 'Windows Agent 不支持 script.run（仅 Linux /bin/sh）；未执行任何脚本'}"
+  },
+  {
+   "name": "restored script switches to disabled",
+   "pass": true,
+   "detail": ""
+  }
+ ]
+}
