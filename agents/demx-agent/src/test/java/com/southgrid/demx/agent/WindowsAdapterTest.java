@@ -48,9 +48,18 @@ class WindowsAdapterTest {
             assertTrue(field(main, "processCollector") instanceof WindowsProcessCollector);
             // Windows 上没有 /proc：Linux ProcessCollector 的默认构造器不得被调用；选中的实现无需 /proc。
         } finally {
-            Files.deleteIfExists(home.resolve("conf").resolve("agent.properties"));
-            Files.deleteIfExists(home.resolve("conf"));
-            Files.deleteIfExists(home);
+            deleteTree(home);
+        }
+    }
+
+    private static void deleteTree(Path dir) throws Exception {
+        if (dir == null || !Files.exists(dir)) {
+            return;
+        }
+        try (java.util.stream.Stream<Path> s = Files.walk(dir)) {
+            s.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                try { Files.deleteIfExists(p); } catch (Exception ignored) { }
+            });
         }
     }
 

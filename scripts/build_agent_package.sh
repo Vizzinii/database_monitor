@@ -9,7 +9,7 @@ OUT="${1:-$REPO/build}"
 JAVA_HOME="${DEMX_JAVA_HOME:-${JAVA_HOME:-/opt/demx/tools/jdk-17.0.21.1+2}}"; export JAVA_HOME
 MVN="${DEMX_MVN:-mvn}"
 mkdir -p "$OUT"
-"$MVN" -B -o -f "$REPO/agents/demx-agent/pom.xml" package
+"$MVN" -B -f "$REPO/agents/demx-agent/pom.xml" package
 PKG="$OUT/agent-pkg"
 rm -rf "$PKG"; mkdir -p "$PKG"/{bin,lib,conf}
 cp "$REPO/agents/demx-agent/target/demx-agent.jar" "$PKG"/

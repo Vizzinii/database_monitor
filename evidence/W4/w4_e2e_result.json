@@ -1,9 +1,9 @@
 {
  "suite": "w4_e2e",
- "time": "2026-12-20T14:34:14",
+ "time": "2026-12-20T16:06:53",
  "withOffline": false,
- "passed": 22,
- "total": 22,
+ "passed": 23,
+ "total": 23,
  "results": [
   {
    "name": "login admin",
@@ -28,22 +28,22 @@
   {
    "name": "late report accepted 200",
    "pass": true,
-   "detail": "(200, {'batchId': 'w4e2e-late-0707feed', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 2, 'processMs': 3, 'serverTime': '2026-12-20T14:33:18.928023264+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500928, 'ingestMode': 'REPLAY', 'alertSkipped': True})"
+   "detail": "(200, {'batchId': 'w4e2e-late-186e6e7f', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 19, 'processMs': 2, 'serverTime': '2026-12-20T16:06:28.7343623+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500734, 'ingestMode': 'REPLAY', 'alertSkipped': True})"
   },
   {
    "name": "late report ingestMode REPLAY + alertSkipped",
    "pass": true,
-   "detail": "{'batchId': 'w4e2e-late-0707feed', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 2, 'processMs': 3, 'serverTime': '2026-12-20T14:33:18.928023264+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500928, 'ingestMode': 'REPLAY', 'alertSkipped': True}"
+   "detail": "{'batchId': 'w4e2e-late-186e6e7f', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 19, 'processMs': 2, 'serverTime': '2026-12-20T16:06:28.7343623+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500734, 'ingestMode': 'REPLAY', 'alertSkipped': True}"
   },
   {
    "name": "late report delay ~1500s",
    "pass": true,
-   "detail": "1500928"
+   "detail": "1500734"
   },
   {
    "name": "late sample queryable",
    "pass": true,
-   "detail": "[{'id': 1600, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-0707feed', 'resourceType': 'HOST', 'resourceId': 1050, 'family': 'host.stat', 'metric': 'host.cpu.usage_percent', 'value': 7.25, 'valueText': None, 'unit': '%', 'status': 'OK', 'error': None, 'collectedAt': '2026-12-20T14:08:18+08:00', 'receivedAt': '2026-12-20T14:33:18.928023+08:00', 'late': True, 'lateFlag': 1}]"
+   "detail": "[{'id': 9233, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-186e6e7f', 'resourceType': 'HOST', 'resourceId': 1050, 'family': 'host.stat', 'metric': 'host.cpu.usage_percent', 'value': 7.25, 'valueText': None, 'unit': '%', 'status': 'OK', 'error': None, 'collectedAt': '2026-12-20T15:41:28+08:00', 'receivedAt': '2026-12-20T16:06:28.734362+08:00', 'late': True, 'lateFlag': 1}]"
   },
   {
    "name": "sample late flag true",
@@ -53,17 +53,17 @@
   {
    "name": "sample collectedAt preserved",
    "pass": true,
-   "detail": "2026-12-20T14:08:18+08:00"
+   "detail": "2026-12-20T15:41:28+08:00"
   },
   {
    "name": "stats late incremented",
    "pass": true,
-   "detail": "(1, 2)"
+   "detail": "(6, 7)"
   },
   {
    "name": "stats alertSkipped incremented",
    "pass": true,
-   "detail": "(1, 2)"
+   "detail": "(6, 7)"
   },
   {
    "name": "duplicate replay returns DUPLICATE",
@@ -78,7 +78,7 @@
   {
    "name": "stats duplicate incremented",
    "pass": true,
-   "detail": "(1, 2)"
+   "detail": "(8, 9)"
   },
   {
    "name": "future report rejected 400 TIME_OUT_OF_WINDOW",
@@ -93,12 +93,12 @@
   {
    "name": "stats rejectedFuture/TooOld incremented",
    "pass": true,
-   "detail": "(2, 2)"
+   "detail": "(6, 6)"
   },
   {
    "name": "ingest-batches exposes late/mode fields",
    "pass": true,
-   "detail": "[{'id': 1599, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-0707feed', 'collectedAt': '2026-12-20T14:08:18+08:00', 'receivedAt': '2026-12-20T14:33:18.928023+08:00', 'status': 'ACCEPTED', 'configVersion': 0, 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0, 'duplicateCount': 1, 'lastDuplicateAt': '2026-12-20T14:33:18.959582+08:00', 'errorText': None, 'processMs': 3, 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500928, 'ingestMode': 'REPLAY', 'alertSkipped': True}]"
+   "detail": "[{'id': 9232, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-186e6e7f', 'collectedAt': '2026-12-20T15:41:28+08:00', 'receivedAt': '2026-12-20T16:06:28.734362+08:00', 'status': 'ACCEPTED', 'configVersion': 0, 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0, 'duplicateCount': 1, 'lastDuplicateAt': '2026-12-20T16:06:28.759181+08:00', 'errorText': None, 'processMs': 2, 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500734, 'ingestMode': 'REPLAY', 'alertSkipped': True}]"
   },
   {
    "name": "rejected batches visible (not swallowed)",
@@ -108,12 +108,17 @@
   {
    "name": "late sample rolled up into original 5m bucket",
    "pass": true,
-   "detail": "(200, [{'t': '2026-12-20T14:00:00+08:00', 'avg': 18.808, 'min': 2.5, 'max': 80.0, 'last': 2.5, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T14:05:00+08:00', 'avg': 2.6333333333333333, 'min': 0.51, 'max': 7.25, 'last': 0.51, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T14:10:00+08:00', 'avg': 35.304, 'min': 2.02, 'max': 87.37, 'last': 4.55, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-"
+   "detail": "(200, [{'t': '2026-12-20T15:35:00+08:00', 'avg': 1.9139999999999997, 'min': 1.51, 'max': 2.53, 'last': 1.51, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T15:40:00+08:00', 'avg': 2.7249999999999996, 'min': 1.02, 'max': 7.25, 'last': 1.02, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T15:45:00+08:00', 'avg': 1.902, 'min': 1.01, 'max': 3.47, 'last': 2.02, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}])"
   },
   {
-   "name": "rollup bucket count includes late sample",
+   "name": "rollup bucket aggregates match independent raw recompute",
    "pass": true,
-   "detail": "{'t': '2026-12-20T14:05:00+08:00', 'avg': 2.6333333333333333, 'min': 0.51, 'max': 7.25, 'last': 0.51, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}"
+   "detail": "{'rollup': {'t': '2026-12-20T15:40:00+08:00', 'avg': 2.7249999999999996, 'min': 1.02, 'max': 7.25, 'last': 1.02, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, 'rawCount': 6, 'rawAvg': 2.7249999999999996, 'rawMax': 7.25}"
+  },
+  {
+   "name": "late sample value included in rollup bucket (7.25 within [min,max])",
+   "pass": true,
+   "detail": "{'t': '2026-12-20T15:40:00+08:00', 'avg': 2.7249999999999996, 'min': 1.02, 'max': 7.25, 'last': 1.02, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}"
   }
  ]
 }

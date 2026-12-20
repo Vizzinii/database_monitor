@@ -32,12 +32,15 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
  * W4.2 Agent 侧完整执行引擎单测：script.run 增强参数（argv 非 shell 拼接）、超时/取消杀进程树、
  * 租约续期、取消下发、输出有界且为合法 JSON、持久化去重（重启后不重复执行/续发回执）、process.* 白名单。
  */
+@EnabledOnOs(value = OS.LINUX, disabledReason = "W4.2 script.run/process.* 仅 Linux；Windows 明确 SCRIPT_UNSUPPORTED_ON_WINDOWS（见 W4.4）")
 class W4ExecTest {
     private HttpServer server;
     private ExecutorService httpPool;

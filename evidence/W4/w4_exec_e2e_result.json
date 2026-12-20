@@ -1,6 +1,6 @@
 {
  "suite": "w4_exec_e2e",
- "time": "2026-12-20T15:54:00",
+ "time": "2026-12-20T16:07:28",
  "passed": 21,
  "total": 21,
  "results": [
@@ -12,12 +12,12 @@
   {
    "name": "enable agent_script_enabled",
    "pass": true,
-   "detail": "(200, {'configKey': 'agent_script_enabled', 'configValue': 1, 'saved': True, 'updatedAt': '2026-12-20T15:53:32.363910429+08:00'})"
+   "detail": "(200, {'configKey': 'agent_script_enabled', 'configValue': 1, 'saved': True, 'updatedAt': '2026-12-20T16:07:00.60089108+08:00'})"
   },
   {
    "name": "create enhanced script.run 201",
    "pass": true,
-   "detail": "(201, {'id': 8834, 'commandId': 'dcd7da92-0e9c-48f8-ba7d-b6bc177f7b46', 'hostId': 1050, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'type': 'script.run', 'params': {'script': 'printf \"arg1=%s\\\\n\" \"$1\"; printf \"errline\\\\n\" >&2; pwd; echo EXIT_OK', 'sha256': '4d031e9bf5bd8c0a6617158252feb7892c3e7b9f1e2837ada912463b84e47d1a', 'interpreter': 'sh', 'label': 'w4-e2e', 'args': ['hello w4'], 'cwd': '/home/demxdev/w4-fresh/agent/data', 'outputLimit': 2000}, 'status': 'PENDING', 'idempotencyKey': 'auto:dcd7da92-0e9c-48f8-ba7d-b6bc177f7b46', 'createdBy': 1046, 'createdAt': '2026-12-20T15:53:32.377"
+   "detail": "(201, {'id': 9269, 'commandId': '5ff1e174-994b-406d-94e5-055589bb1b82', 'hostId': 1050, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'type': 'script.run', 'params': {'script': 'printf \"arg1=%s\\\\n\" \"$1\"; printf \"errline\\\\n\" >&2; pwd; echo EXIT_OK', 'sha256': '4d031e9bf5bd8c0a6617158252feb7892c3e7b9f1e2837ada912463b84e47d1a', 'interpreter': 'sh', 'label': 'w4-e2e', 'args': ['hello w4'], 'cwd': '/home/demxdev/w4-fresh/agent/data', 'outputLimit': 2000}, 'status': 'PENDING', 'idempotencyKey': 'auto:5ff1e174-994b-406d-94e5-055589bb1b82', 'createdBy': 1046, 'createdAt': '2026-12-20T16:07:00.609"
   },
   {
    "name": "script.run with args/cwd SUCCEEDED",
@@ -87,7 +87,7 @@
   {
    "name": "cancel ack visible after agent polls cancellation",
    "pass": true,
-   "detail": "2026-12-20T15:53:52.868027+08:00"
+   "detail": "2026-12-20T16:07:20.832816+08:00"
   },
   {
    "name": "process.start blocked while platform switch disabled",
@@ -102,12 +102,12 @@
   {
    "name": "audit contains command.result entries",
    "pass": true,
-   "detail": "15"
+   "detail": "18"
   },
   {
    "name": "audit contains command.cancel entry",
    "pass": true,
-   "detail": "3"
+   "detail": "4"
   }
  ]
 }
