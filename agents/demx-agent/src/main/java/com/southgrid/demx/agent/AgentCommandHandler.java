@@ -231,6 +231,11 @@ public final class AgentCommandHandler implements AutoCloseable {
                     return Outcome.failed("SCRIPT_DISABLED",
                         "Agent 本地脚本开关 agent.exec.allowScripts 未开启（默认关闭）");
                 }
+                // W4.4：Windows 没有 /bin/sh；本版本明确不支持并给出稳定错误码，不改变 Linux 行为。
+                if (HostFacts.isWindows()) {
+                    return Outcome.failed("SCRIPT_UNSUPPORTED_ON_WINDOWS",
+                        "Windows Agent 不支持 script.run（仅 Linux /bin/sh）；未执行任何脚本");
+                }
                 String script = params.path("script").asText("");
                 int timeoutMs = Math.max(1000, Math.min(120000, timeoutSecOf(params) * 1000));
                 CustomMonitorExecutor.Execution ex = CustomMonitorExecutor.executeScript(script, timeoutMs,

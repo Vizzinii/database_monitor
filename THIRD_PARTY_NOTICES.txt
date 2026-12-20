@@ -46,3 +46,36 @@ Apache MINA SSHD (sshd-core 2.13.2, sshd-common 2.13.2) — Apache License 2.0
   Maven coordinates: org.apache.sshd:sshd-core:2.13.2 (depends on sshd-common, slf4j-api)
   Usage: W3.4 SSH batch execution (central direct SSH client).
   License: /licenses/LICENSE-APACHE-2.0 (repository copy), Apache-2.0.
+
+
+------------------------------------------------------------
+W4.4 additions (2026-12-20): OSHI core (Windows OS adapter)
+------------------------------------------------------------
+OSHI core 6.9.3 — MIT License
+  Maven coordinates: com.github.oshi:oshi-core:6.9.3
+  Files: bundled in the shaded agents/demx-agent/target/demx-agent.jar (also mirrored at
+         dist/w4-windows/pkg/lib/oshi-core-6.9.3.jar).
+  Usage: Windows only (WindowsHostCollector / WindowsProcessCollector / HostFacts). Linux continues
+         to read /proc; OSHI is not invoked on Linux. Added by W4.4.
+  License: MIT, see licenses/OSHI-LICENSE.txt and https://github.com/oshi/oshi
+  Transitive dependencies (from its POM):
+    net.java.dev.jna:jna:5.18.1            — Apache-2.0 OR LGPL-2.1-or-later (dual licensed)
+    net.java.dev.jna:jna-platform:5.18.1   — Apache-2.0 OR LGPL-2.1-or-later (dual licensed)
+    org.slf4j:slf4j-api:2.0.17             — MIT License
+
+Java Native Access (JNA) 5.18.1 / jna-platform 5.18.1 — Apache-2.0 OR LGPL-2.1-or-later
+  Maven coordinates: net.java.dev.jna:jna:5.18.1, net.java.dev.jna:jna-platform:5.18.1
+  Usage: native calls used by OSHI on Windows (added transitively by oshi-core).
+  License files carried in the JAR META-INF: AL2.0, LGPL2.1, LICENSE.
+  Repository copies: licenses/JNA-AL2.0.txt, licenses/JNA-LGPL2.1.txt, licenses/JNA-LICENSE.txt.
+  We redistribute under the Apache License 2.0 option.
+
+SLF4J API 2.0.17 — MIT License
+  Maven coordinates: org.slf4j:slf4j-api:2.0.17
+  Usage: logging facade required by OSHI (no provider is bundled; a one-line NOP warning is printed to
+         stderr on startup, no functional impact).
+  License: licenses/SLF4J-LICENSE.txt (also META-INF/LICENSE.txt inside the JAR).
+
+SBOM delta for W4.4 (Agent only): + com.github.oshi:oshi-core:6.9.3, + net.java.dev.jna:jna:5.18.1,
++ net.java.dev.jna:jna-platform:5.18.1, + org.slf4j:slf4j-api:2.0.17. No new server-side dependency.
+See docs/adr/ADR-008-windows-os-adapter.md for the evaluation and SBOM details.

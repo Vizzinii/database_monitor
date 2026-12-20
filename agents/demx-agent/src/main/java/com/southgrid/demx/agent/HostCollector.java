@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
  * 主机指标采集（Linux /proc + FileStore）。
  * 采样区间：两次快照间隔 windowMs（默认 1000ms），CPU/网络/磁盘吞吐都按区间差分计算，单位见指标字典。
  */
-public class HostCollector {
+public class HostCollector implements HostMetricsCollector {
     private static final Pattern WHOLE_DISK =
         Pattern.compile("^(sd[a-z]+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|nvme\\d+n\\d+|mmcblk\\d+)$");
 

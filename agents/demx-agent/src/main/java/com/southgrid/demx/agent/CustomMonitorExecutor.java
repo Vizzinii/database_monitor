@@ -201,6 +201,12 @@ final class CustomMonitorExecutor {
     /** 脚本执行：/bin/sh -c <script>；最小环境变量；超时杀进程树；stdout/stderr 上限 3000 字符。 */
     static Execution executeScript(String script, int timeoutMs, long startedAt) {
         long t0 = System.currentTimeMillis();
+        // W4.4：Windows 上不执行 /bin/sh（明确不支持，避免 ProcessBuilder 抛异常）；Linux 行为不变。
+        if (HostFacts.isWindows()) {
+            return new Execution("FAILED", null, null,
+                "SCRIPT_UNSUPPORTED_ON_WINDOWS: Windows Agent 不支持 /bin/sh 脚本执行（SCRIPT 自定义监控不可用）",
+                System.currentTimeMillis() - t0);
+        }
         Process proc = null;
         try {
             ProcessBuilder pb = new ProcessBuilder("/bin/sh", "-c", script);

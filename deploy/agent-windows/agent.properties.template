@@ -1,0 +1,21 @@
+# DEMX Agent 配置模板（Windows；install.ps1 生成 conf\agent.properties，UTF-8，ACL 收紧）
+# 平台完整 base URL，不带 /dem 后缀
+server.url=http://127.0.0.1:18080
+# 首次注册安装密钥（由平台侧 DEMX_ENROLL_KEY 提供）
+agent.enroll.key=__ENROLL_KEY__
+# 本机 Agent 身份密钥：install.ps1 用加密随机数生成 32 位十六进制；平台只存哈希与掩码
+agent.key=__AGENT_KEY__
+agent.version=0.1.0
+# 本地初始节拍；注册后以平台返回的 heartbeatIntervalSec / reportIntervalSec 为准
+heartbeat.interval.sec=15
+report.interval.sec=1
+probe.poll.interval.ms=1000
+# 主机 CPU/网络/磁盘吞吐差分的采样窗口（毫秒）
+host.sample.window.ms=1000
+# 本地持久化状态（agentId 等，重启复用，不重复注册）
+state.file=data/state.properties
+# Agent 本地脚本执行开关：Windows 本版本不支持 /bin/sh 脚本（script.run 返回 SCRIPT_UNSUPPORTED_ON_WINDOWS），即使设为 true 也不会执行。
+agent.exec.allowScripts=false
+# 可选：JDK 17 路径（请用正斜杠，避免 Java Properties 的反斜杠转义；install.ps1 -JavaHome 会自动写入）。
+# 查找顺序：-JavaHome 参数 > DEMX_JAVA_HOME > 本项 java.home > JAVA_HOME > PATH
+# java.home=C:/Program Files/Eclipse Adoptium/jdk-17.0.21.1+2

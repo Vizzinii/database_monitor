@@ -1,7 +1,8 @@
 package com.southgrid.demx.agent;
 
 import java.io.IOException;
-import java.io.InputStream;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -57,7 +58,8 @@ public final class AgentConfig {
             throw new IllegalStateException("找不到 Agent 配置文件: " + file);
         }
         Properties p = new Properties();
-        try (InputStream in = Files.newInputStream(file)) {
+        // W4.4：按 UTF-8 读取（Properties.load(Reader)），中文配置/注释不再按 ISO-8859-1 乱码；ASCII 旧配置完全兼容。
+        try (Reader in = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             p.load(in);
         }
         return new AgentConfig(home, p);
