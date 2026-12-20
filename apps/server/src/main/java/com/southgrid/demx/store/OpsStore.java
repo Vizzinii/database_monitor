@@ -403,9 +403,31 @@ public class OpsStore {
         return n;
     }
 
+    /**
+     * W4.6：删除过期且已结束的批量运行（明细+运行行）。只选 STATUS<>'RUNNING' 且 FINISHED_AT/ CREATED_AT 早于 cutoff
+     * 的运行；单次最多 batch 条（上限 500）。调用方循环小批量调用，幂等（删过即查不到）。
+     */
+    public int deleteExpiredBatchRuns(LocalDateTime cutoff, int batch) {
+        int lim = Math.max(1, Math.min(batch, 500));
+        List<Long> ids = new ArrayList<>();
+        jdbc.query("SELECT ID FROM (SELECT ID FROM BATCH_RUN WHERE STATUS <> 'RUNNING' "
+                + "AND COALESCE(FINISHED_AT, CREATED_AT) < ? ORDER BY ID) WHERE ROWNUM <= ?",
+            rs -> { ids.add(rs.getLong(1)); }, Rows.ts(cutoff), lim);
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        StringBuilder in = new StringBuilder();
+        for (int i = 0; i < ids.size(); i++) {
+            in.append(i == 0 ? "?" : ",?");
+        }
+        Object[] args = ids.toArray();
+        jdbc.update("DELETE FROM BATCH_RUN_ITEM WHERE RUN_ID IN (" + in + ")", args);
+        return jdbc.update("DELETE FROM BATCH_RUN WHERE ID IN (" + in + ") AND STATUS <> 'RUNNING'", args);
+    }
+
+    /** 保留期旧入口（W3 遗留）：保持签名，委托到会同时删除 BATCH_RUN 行与明细的新实现。 */
     public int deleteBatchRunsBefore(LocalDateTime cutoff, int batch) {
-        return jdbc.update("DELETE FROM BATCH_RUN_ITEM WHERE RUN_ID IN (SELECT ID FROM (SELECT ID FROM BATCH_RUN "
-            + "WHERE FINISHED_AT < ? AND STATUS <> 'RUNNING' AND ROWNUM <= ?))", Rows.ts(cutoff), batch);
+        return deleteExpiredBatchRuns(cutoff, batch);
     }
 
     // ------------------------------------------------------------------ resource packages

@@ -417,8 +417,9 @@ def main():
     check("W3.7 no token -> 401 structured", st == 401 and noauth.get("successful") is False, (st, noauth.get("message")))
     st, badtok, _ = v2("resource", "getMainframes", "not-a-token")
     check("W3.7 invalid token -> 401", st == 401 and badtok.get("successful") is False, st)
-    st, notimpl, rh_ni = v2("alert", "createAlertRuleGroup", token, {})
-    check("W3.7 unimplemented -> 501 structured, no fake success", st == 501 and notimpl.get("successful") is False, (st, notimpl.get("message")))
+    # W4.5：createAlertRuleGroup 已实现（见 w4_api_contract.py）；用仍未实现的 createAlertConfig 验证 501 语义。
+    st, notimpl, rh_ni = v2("alert", "createAlertConfig", token, {})
+    check("W3.7/W4.5 unimplemented -> 501 structured, no fake success", st == 501 and notimpl.get("successful") is False, (st, notimpl.get("message")))
     # browser session cookie must not authorize /api/v2 without token: no token call already 401 even though cookie jar has session
 
     # ---------- permissions: viewer 403 ----------
@@ -563,12 +564,19 @@ def main():
     st, mn, _ = v2("resource", "getMainframes", token, {"keyword": None})
     check("P0-5 JSON null body value not coerced to 'null'", st == 200 and isinstance(mn.get("data"), list)
           and len(mn["data"]) >= 1, (st, len(mn.get("data") or [])))
-    st, ar, _ = v2("audit", "getAuditRecord", token, {}, "id=1")
-    check("P0-5 getAuditRecord not GA -> 501 NOT_IMPLEMENTED", st == 501, st)
     st, ars, _ = v2("audit", "getAuditRecords", token)
     aele = (ars.get("data") or {}).get("elements", [{}]) if isinstance(ars.get("data"), dict) else [{}]
     check("P0-5 getAuditRecords timestamp numeric (not null)", st == 200 and bool(aele)
           and isinstance(aele[0].get("timestamp"), (int, float)), (st, aele[0].get("timestamp") if aele else None))
+    # W4.5：getAuditRecord 已按 ID 精确实现（原 P0-5 的 501 断言随计划内语义变更改为更强的精确命中/404 断言）。
+    if aele and aele[0].get("id") is not None:
+        st_ar, ar, _ = v2("audit", "getAuditRecord", token, {}, "id=%s" % aele[0]["id"])
+        check("W4.5 getAuditRecord exact id returns same record (200, GA)",
+              st_ar == 200 and isinstance(ar.get("data"), dict) and ar["data"].get("id") == aele[0]["id"]
+              and ar["data"].get("operation") == aele[0].get("operation"), (st_ar, ar.get("data") if isinstance(ar, dict) else None))
+        st_nf, ar_nf, _ = v2("audit", "getAuditRecord", token, {}, "id=9223372036854775807")
+        check("W4.5 getAuditRecord missing id -> 404 structured",
+              st_nf == 404 and ar_nf.get("successful") is False and ar_nf.get("code") == "NOT_FOUND", st_nf)
     st, bad_dom, _ = v2("nosuchdomain", "getMainframes", token)
     check("P0-5 unknown domain -> 400 INVALID_DOMAIN", st == 400 and bad_dom.get("code") == "INVALID_DOMAIN", (st, bad_dom.get("code")))
     check("P0-5 unimplemented X-Api-Stage not Deprecated", str(rh_ni.get("X-Api-Stage")) == "-", rh_ni.get("X-Api-Stage"))

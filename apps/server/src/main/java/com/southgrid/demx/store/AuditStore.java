@@ -124,4 +124,14 @@ public class AuditStore {
             rs.getString("RESOURCE_TYPE"), rs.getString("RESOURCE_ID"), rs.getString("DETAIL_JSON"),
             rs.getString("REQUEST_ID"), rs.getString("CLIENT_IP")), all.toArray());
     }
+
+    /** W4.5 getAuditRecord：按主键精确查询单条审计（只读；无匹配返回 null）。 */
+    public AuditRow findById(long id) {
+        List<AuditRow> rows = jdbc.query("SELECT " + COLS + " FROM AUDIT_LOG WHERE ID = ?", (rs, i) -> new AuditRow(
+            rs.getLong("ID"), Rows.ldt(rs, "EVENT_TIME"), Rows.longObj(rs, "ACTOR_USER_ID"),
+            rs.getString("ACTOR_NAME"), rs.getString("ACTION"), rs.getString("RESULT"),
+            rs.getString("RESOURCE_TYPE"), rs.getString("RESOURCE_ID"), rs.getString("DETAIL_JSON"),
+            rs.getString("REQUEST_ID"), rs.getString("CLIENT_IP")), id);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
 }

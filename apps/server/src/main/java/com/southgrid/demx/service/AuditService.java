@@ -364,19 +364,7 @@ public class AuditService {
         List<Map<String, Object>> items = new ArrayList<>();
         if (total > 0 && offset < total && offset <= Integer.MAX_VALUE) {
             for (AuditStore.AuditRow row : store.list(q, s, (int) offset)) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", row.id());
-                m.put("eventTime", times.iso(row.eventTime()));
-                m.put("actorUserId", row.actorUserId());
-                m.put("actorName", row.actorName());
-                m.put("action", row.action());
-                m.put("result", row.result());
-                m.put("resourceType", row.resourceType());
-                m.put("resourceId", row.resourceId());
-                m.put("detail", parseDetail(row.detailJson()));
-                m.put("requestId", row.requestId());
-                m.put("clientIp", row.clientIp());
-                items.add(m);
+                items.add(auditRowMap(row));
             }
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -385,6 +373,31 @@ public class AuditService {
         out.put("page", p);
         out.put("size", s);
         return out;
+    }
+
+    /** W4.5 getAuditRecord：按 ID 精确查询（调用方须已校验 audit.view；不存在给 404，不猜、不扫第一页）。 */
+    public Map<String, Object> get(long id) {
+        AuditStore.AuditRow row = store.findById(id);
+        if (row == null) {
+            throw ApiException.notFound("审计记录不存在: " + id);
+        }
+        return auditRowMap(row);
+    }
+
+    private Map<String, Object> auditRowMap(AuditStore.AuditRow row) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", row.id());
+        m.put("eventTime", times.iso(row.eventTime()));
+        m.put("actorUserId", row.actorUserId());
+        m.put("actorName", row.actorName());
+        m.put("action", row.action());
+        m.put("result", row.result());
+        m.put("resourceType", row.resourceType());
+        m.put("resourceId", row.resourceId());
+        m.put("detail", parseDetail(row.detailJson()));
+        m.put("requestId", row.requestId());
+        m.put("clientIp", row.clientIp());
+        return m;
     }
 
     private LocalDateTime parseTime(String text, String name) {

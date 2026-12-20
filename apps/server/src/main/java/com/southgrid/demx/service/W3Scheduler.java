@@ -24,16 +24,19 @@ public class W3Scheduler implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(W3Scheduler.class);
     private final InspectionService inspections;
     private final OpsStore ops;
+    private final W3RetentionService retention;
     private final SystemConfigProxy systemConfig;
     private final JobLeaseService leases;
     private final TimeService times;
     private final JdbcTemplate jdbc;
     private final String owner = JobLeaseService.instanceOwner("w3-scheduler");
 
-    public W3Scheduler(InspectionService inspections, OpsStore ops, SystemConfigProxy systemConfig,
-                       JobLeaseService leases, TimeService times, JdbcTemplate jdbc) {
+    public W3Scheduler(InspectionService inspections, OpsStore ops, W3RetentionService retention,
+                       SystemConfigProxy systemConfig, JobLeaseService leases, TimeService times,
+                       JdbcTemplate jdbc) {
         this.inspections = inspections;
         this.ops = ops;
+        this.retention = retention;
         this.systemConfig = systemConfig;
         this.leases = leases;
         this.times = times;
@@ -113,12 +116,10 @@ public class W3Scheduler implements ApplicationRunner {
             return;
         }
         try {
-            int days = systemConfig.getInt("custom_run_retention_days", 90);
-            int deleted = ops.deleteCustomRunsBefore(started.minusDays(days), 500);
-            if (deleted > 0) {
-                log.info("W3 retention: custom monitor runs deleted={} retentionDays={}", deleted, days);
-            }
-            // W3 审计整改 P0-4：回填清理 JOB_RUN_LOG 与 W3 运行记录保留期，小批量删除避免长事务。
+            // W4.6：custom_run + inspect_run/inspect_result/report_file(+物理文件) + batch_run 均由
+            // W3RetentionService 统一小批量清理（只删过期、幂等、有界批次、审计）。
+            Map<String, Object> purged = retention.purge(started);
+            // W3 审计整改 P0-4：回填清理 JOB_RUN_LOG，小批量删除避免长事务。
             int logDays = Math.max(1, systemConfig.getInt("job_run_log_retention_days", 7));
             int logsDeleted = 0;
             try {
@@ -127,8 +128,14 @@ public class W3Scheduler implements ApplicationRunner {
             } catch (RuntimeException e) {
                 log.warn("job run log retention failed: {}", e.getMessage());
             }
-            if (deleted > 0 || logsDeleted > 0) {
-                logJob("w3_retention", started, "SUCCESS", "customRunsDeleted=" + deleted + "; jobLogsDeleted=" + logsDeleted);
+            long removed = longOf(purged.get("customRunsDeleted")) + longOf(purged.get("inspectRunsDeleted"))
+                + longOf(purged.get("reportFilesDeleted")) + longOf(purged.get("batchRunsDeleted"));
+            if (removed > 0 || logsDeleted > 0 || longOf(purged.get("reportPhysicalFilesFailed")) > 0) {
+                logJob("w3_retention", started, "SUCCESS", "customRuns=" + purged.get("customRunsDeleted")
+                    + "; inspectRuns=" + purged.get("inspectRunsDeleted") + "; inspectResults="
+                    + purged.get("inspectResultsDeleted") + "; reportFiles=" + purged.get("reportFilesDeleted")
+                    + "; reportPhysicalFiles=" + purged.get("reportPhysicalFilesDeleted") + "; batchRuns="
+                    + purged.get("batchRunsDeleted") + "; jobLogsDeleted=" + logsDeleted);
             }
         } catch (RuntimeException e) {
             log.error("W3 retention tick failed: {}", e.getMessage(), e);
@@ -136,5 +143,9 @@ public class W3Scheduler implements ApplicationRunner {
         } finally {
             leases.release("w3_retention", owner);
         }
+    }
+
+    private static long longOf(Object o) {
+        return o instanceof Number n ? n.longValue() : 0L;
     }
 }

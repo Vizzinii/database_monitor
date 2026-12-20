@@ -44,6 +44,9 @@ public class BatchService {
     public static final Set<String> TERMINAL_ITEM = Set.of("SUCCESS", "FAILED", "CANCELLED", "TIMEOUT");
     public static final int MAX_TARGETS = 200;
     private static final int MAX_GLOBAL_RUNS = 2;
+    /** W4.6（W3 终审建议）：受限用户按页扫描 BATCH_RUN 的硬上限；100 行/页 × 50 页 = 5000 行。 */
+    static final int MAX_SCOPED_RUN_SCAN_PAGES = 50;
+    static final int SCOPED_RUN_SCAN_PAGE_SIZE = 100;
     private static final int MAX_CONTENT_CHARS = 4000;
 
     private final OpsStore ops;
@@ -277,6 +280,7 @@ public class BatchService {
         permissions.require(PermissionCatalog.BATCH_VIEW);
         int lim = limit == null ? 30 : Math.max(1, Math.min(limit, 200));
         List<Map<String, Object>> items = new ArrayList<>();
+        boolean truncated = false;
         boolean scoped = permissions.visibleDbIds() != null || permissions.visibleHostIds() != null;
         if (!scoped) {
             for (Map<String, Object> r : ops.listBatchRuns(taskId, lim)) {
@@ -286,10 +290,19 @@ public class BatchService {
             }
         } else {
             // W3 审计整改二轮：受限用户按分页扫描，直到凑满 limit 或全量扫完（避免全局前 N 条全不可见时漏记录）。
+            // W4.6：扫描页数硬上限（50 页 × 100 行），防止 BATCH_RUN 极大时无界全表扫；达到上限时 scanTruncated=true。
             int offset = 0;
-            final int page = 100;
+            int pages = 0;
+            final int page = SCOPED_RUN_SCAN_PAGE_SIZE;
             while (items.size() < lim) {
+                if (pages >= MAX_SCOPED_RUN_SCAN_PAGES) {
+                    truncated = true;
+                    log.warn("batch run scoped scan capped at {} pages (taskId={}); result may be incomplete",
+                        MAX_SCOPED_RUN_SCAN_PAGES, taskId);
+                    break;
+                }
                 List<Map<String, Object>> batch = ops.listBatchRuns(taskId, page, offset);
+                pages++;
                 if (batch.isEmpty()) {
                     break;
                 }
@@ -314,6 +327,7 @@ public class BatchService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("items", items);
         out.put("total", items.size());
+        out.put("scanTruncated", truncated);
         return out;
     }
 
