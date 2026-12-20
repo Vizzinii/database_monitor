@@ -48,6 +48,12 @@ public interface AgentCommandStore {
     int complete(long id, String status, LocalDateTime finishedAt, String resultCode, String resultMessage,
                  String resultJson, int attempt);
 
+    /**
+     * W4 复审 P1-4：PENDING 命令在领取前被平台策略拒绝（例如管理员关闭 agent_script_enabled /
+     * agent_process_enabled 或移出服务白名单）→ 直接终态 FAILED。仅 PENDING 且未终态时成功。
+     */
+    int failPending(long id, LocalDateTime now, String resultCode, String resultMessage);
+
     /** 非终态 → CANCELLED。 */
     int cancel(long id, LocalDateTime now);
 

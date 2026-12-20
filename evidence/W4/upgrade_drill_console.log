@@ -1,25 +1,25 @@
 === pre counts
-counts ['2', '1968', '0', '1', '19'] rc 0
+counts ['2', '11182', '0', '5', '19'] rc 0
 === upgrade with real dexp backup
 upgrade_rc=0
 行号       DEMX_TABLE_COUNT    
 1          58
-已用时间: 21.050(毫秒). 执行号:9993201.
+已用时间: 16.071(毫秒). 执行号:11039101.
 行号       DEMX_SCHEMA_VERSIONS
 1          19
-已用时间: 0.376(毫秒). 执行号:9993202.
-UPGRADE_OK installDir=/home/demxdev/w4-fresh newJarSha256=65e1d5a463ca13d611a05feae1a00376a4f7589c465cdc28a34824268fc8b797 backupDir=/home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-153115
+已用时间: 0.284(毫秒). 执行号:11039102.
+UPGRADE_OK installDir=/home/demxdev/w4-fresh newJarSha256=801ff7036e517ed54e5a2513a2eda1a0d5c735a6dbcb581ccc8f8418eab5d9e1 backupDir=/home/demxdev/w4-secrets/upgrade-backups/upgrade-20261220-203053
 upgrade_rc=0
-counts ['2', '1982', '0', '1', '19'] rc 0
+counts ['2', '11182', '0', '5', '19'] rc 0
 === simulate failure after swap -> auto rollback
 rollback_rc=3
-2026-12-20T15:31:39.912+08:00  INFO 1196435 --- [southgrid-dem-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2026-12-20T20:31:16.649+08:00  INFO 1288486 --- [southgrid-dem-server] [ionShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
 DEMX platform not running (no pid file)
-DEMX platform started (pid 1196736) at http://127.0.0.1:18087/
-ROLLBACK_OK backupDir=/home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-153139 restoredJarSha256=65e1d5a463ca13d611a05feae1a00376a4f7589c465cdc28a34824268fc8b797
-NOTE: 旧版本已恢复并健康。数据库如已部分迁移/损坏，请用 restore-platform.sh --backup /home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-153139 --restore-db --sysdba-password-file FILE 还原升级前数据库备份。
+DEMX platform started (pid 1288837) at http://127.0.0.1:18087/
+ROLLBACK_OK backupDir=/home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-203116 restoredJarSha256=801ff7036e517ed54e5a2513a2eda1a0d5c735a6dbcb581ccc8f8418eab5d9e1
+NOTE: 旧版本已恢复并健康。数据库如已部分迁移/损坏，请用 restore-platform.sh --backup /home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-203116 --restore-db --sysdba-password-file FILE 还原升级前数据库备份。
 rollback_rc=3
 === after rollback
-counts ['2', '1982', '0', '1', '19'] rc 0
-{"status":"UP","version":"0.1.0","time":"2026-12-20T15:31:59.335135129+08:00","database":"UP"}
+counts ['2', '11182', '0', '5', '19'] rc 0
+{"status":"UP","version":"0.1.0","time":"2026-12-20T20:31:36.153361931+08:00","database":"UP"}
 DRILL_DONE

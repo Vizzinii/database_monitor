@@ -104,18 +104,21 @@ def main():
             final = cur; break
         time.sleep(2)
     check('upgrade reached SUCCEEDED', final is not None and final.get('status') == 'SUCCEEDED', cur)
-    # 新版本由下一次心跳上报；最多等 40s
-    seen_version = None; waited_until = time.time() + 40
+    # 新版本由下一次心跳上报；版本字段在 /api/agents（/api/hosts 不返回 version）。
+    seen_version = None; waited_until = time.time() + 60
     while time.time() < waited_until:
-        s, hosts = api.get('/api/hosts')
-        arr = hosts.get('items', []) if isinstance(hosts, dict) else hosts
-        h = [x for x in arr if x.get('id') == host]
-        if h:
-            seen_version = h[0].get('version')
+        s, agents = api.get('/api/agents')
+        arr = agents.get('items', []) if isinstance(agents, dict) else agents
+        mine = [x for x in arr if x.get('hostId') == host] if isinstance(arr, list) else []
+        if mine:
+            seen_version = mine[0].get('version')
             if seen_version == ver:
                 break
         time.sleep(2)
-    check('host api lists upgraded agent', bool(h), '')
+    s, agents = api.get('/api/agents')
+    arr = agents.get('items', []) if isinstance(agents, dict) else agents
+    h = [x for x in arr if x.get('hostId') == host] if isinstance(arr, list) else h
+    check('agent api lists upgraded agent', bool(h), '')
     check('agent version reported after upgrade heartbeat', seen_version == ver, {'seen': seen_version, 'want': ver})
     s, audits = api.get('/api/audit-logs?action=agent.upgrade.result&size=10')
     check('upgrade audit recorded', s == 200 and isinstance(audits, dict) and audits.get('total', 0) >= 1, audits if s != 200 else {'total': audits.get('total')})

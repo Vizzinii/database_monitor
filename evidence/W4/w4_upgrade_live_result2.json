@@ -1,0 +1,53 @@
+{
+ "suite": "w4_upgrade_live",
+ "time": "2026-12-20T20:30:25",
+ "passed": 9,
+ "total": 9,
+ "results": [
+  {
+   "name": "login admin",
+   "pass": true,
+   "detail": "(200, {'authenticated': True, 'authEnabled': True, 'userId': 1046, 'username': 'admin', 'displayName': 'admin', 'roles': ['ADMIN'], 'roleRefs': [{'id': 1, 'code': 'ADMIN', 'name': '超级管理员'}], 'permissions': ['host.view', 'host.manage', 'db.view', 'db.manage', 'alert.view', 'alert.manage', 'command.view', 'command.execute', 'audit.view', 'system.config', 'user.manage', 'role.manage', 'group.manage', 'export', 'inspect.view', 'inspect.manage', 'custom.view', 'custom.manage', 'batch.view', 'batch.ma"
+  },
+  {
+   "name": "host exists",
+   "pass": true,
+   "detail": "1050"
+  },
+  {
+   "name": "upload upgrade package",
+   "pass": true,
+   "detail": "(201, {'id': 13387, 'version': '0.2.4'})"
+  },
+  {
+   "name": "create upgrade 201",
+   "pass": true,
+   "detail": "(201, {'id': 13389, 'upgradeId': '5b9db6da-d196-48a6-b787-c9266551755b', 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'packageId': 13387, 'targetVersion': '0.2.4', 'fromVersion': '0.2.3', 'status': 'PENDING', 'createdBy': 1046, 'createdAt': '2026-12-20T20:30:01.32877+08:00', 'startedAt': None, 'finishedAt': None, 'expiresAt': '2026-12-20T20:40:01.32877+08:00', 'resultMessage': None, 'packageSha256': '0496e0118e3a708dc412dc2c20345a6dba2ae937116e788caa919da5022eb86b'})"
+  },
+  {
+   "name": "upgrade reached SUCCEEDED",
+   "pass": true,
+   "detail": "{'id': 13389, 'upgradeId': '5b9db6da-d196-48a6-b787-c9266551755b', 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'packageId': 13387, 'targetVersion': '0.2.4', 'fromVersion': '0.2.3', 'status': 'SUCCEEDED', 'createdBy': 1046, 'createdAt': '2026-12-20T20:30:01.32877+08:00', 'startedAt': '2026-12-20T20:30:01.970154+08:00', 'finishedAt': '2026-12-20T20:30:24.957498+08:00', 'expiresAt': '2026-12-20T20:40:01.32877+08:00', 'resultMessage': 'upgraded 0.2.3 -> 0.2.4; health check ok'"
+  },
+  {
+   "name": "agent api lists upgraded agent",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "agent version reported after upgrade heartbeat",
+   "pass": true,
+   "detail": "{'seen': '0.2.4', 'want': '0.2.4'}"
+  },
+  {
+   "name": "upgrade audit recorded",
+   "pass": true,
+   "detail": "{'total': 4}"
+  },
+  {
+   "name": "upgrade readable",
+   "pass": true,
+   "detail": "200"
+  }
+ ]
+}

@@ -226,6 +226,17 @@ class AgentCommandServiceTest {
         }
 
         @Override
+        public synchronized int failPending(long id, LocalDateTime now, String resultCode, String resultMessage) {
+            AgentCommandRow r = rows.get(id);
+            if (r == null || !"PENDING".equals(r.status()) || r.finishedAt() != null) {
+                return 0;
+            }
+            replace(copy(r, "FAILED", r.claimedAt(), r.leaseUntil(), r.startedAt(), now, r.attempts(), resultCode,
+                resultMessage, r.resultJson(), r.leaseRenewals(), r.cancelAckAt()));
+            return 1;
+        }
+
+        @Override
         public synchronized int cancel(long id, LocalDateTime now) {
             AgentCommandRow r = rows.get(id);
             if (r == null || r.finishedAt() != null || !("PENDING".equals(r.status()) || "CLAIMED".equals(r.status())
@@ -1104,5 +1115,77 @@ class AgentCommandServiceTest {
         assertThrows(ApiException.class, () -> service.postResult(other, id3,
             new CommandResultRequest("FAILED", "X", "x", null, null, null, null, 1), now.plusSeconds(8)));
         assertNull(store.findByCommandId(id3).cancelAckAt());
+    }
+
+    // ================================================================== W4 复审 P1-4：claim 时策略复核
+
+    @Test
+    void pendingScriptCommandDisabledBeforeClaimIsFailedNotStuck() {
+        SystemConfigProxy cfg = mock(SystemConfigProxy.class);
+        when(cfg.getInt("agent_script_enabled", 0)).thenReturn(1);
+        service.setSystemConfig(cfg);
+        AgentNode scriptAgent = agent("agent-script", "0.4.0", "host,commands.v1,script.v1");
+        when(agents.findAgentByHostId(HOST_ID)).thenReturn(scriptAgent);
+        String script = "echo pending-disabled";
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("script", script);
+        p.put("sha256", sha(script));
+        p.put("interpreter", "sh");
+        Map<String, Object> c = service.create(HOST_ID,
+            new CommandCreateRequest("script.run", p, 20, 120, null), now);
+        String id = field(c, "commandId");
+        // 管理员在入队后关闭 Script 开关
+        when(cfg.getInt("agent_script_enabled", 0)).thenReturn(0);
+        Map<String, Object> claimed = service.claim(scriptAgent, null, now.plusSeconds(1));
+        assertNull(claimed.get("command"), "disabled pending script.run must not be handed to Agent");
+        AgentCommandRow row = store.findByCommandId(id);
+        assertEquals("FAILED", row.status(), "PENDING disabled script.run must reach terminal state");
+        assertEquals("SCRIPT_DISABLED", row.resultCode());
+        assertNotNull(row.finishedAt());
+        assertEquals(0, row.attempts());
+        // 不长期阻塞候选队列：再次 claim 返回空而不是反复卡在同一行
+        assertNull(service.claim(scriptAgent, null, now.plusSeconds(2)).get("command"));
+        // 重新开启后新命令仍可正常领取（未被误伤）
+        when(cfg.getInt("agent_script_enabled", 0)).thenReturn(1);
+        when(agents.findAgentByHostId(HOST_ID)).thenReturn(capableAgent);
+        Map<String, Object> ping = createPing();
+        assertNotNull(service.claim(capableAgent, null, now.plusSeconds(3)).get("command"));
+        assertEquals("CLAIMED", store.findByCommandId(field(ping, "commandId")).status());
+    }
+
+    @Test
+    void pendingProcessCommandDisabledOrRemovedFromWhitelistIsFailedAtClaim() {
+        SystemConfigProxy cfg = mock(SystemConfigProxy.class);
+        when(cfg.getInt("agent_process_enabled", 0)).thenReturn(1);
+        when(cfg.getString("agent_process_services", "")).thenReturn("nginx.service");
+        service.setSystemConfig(cfg);
+        AgentNode procAgent = agent("agent-proc", "0.4.0", "host,commands.v1,proc.v1");
+        when(agents.findAgentByHostId(HOST_ID)).thenReturn(procAgent);
+        Map<String, Object> pc = service.create(HOST_ID,
+            new CommandCreateRequest("process.restart", Map.of("service", "nginx.service"), 30, 120, null), now);
+        String id1 = field(pc, "commandId");
+        when(cfg.getInt("agent_process_enabled", 0)).thenReturn(0);
+        assertNull(service.claim(procAgent, null, now.plusSeconds(1)).get("command"));
+        AgentCommandRow r1 = store.findByCommandId(id1);
+        assertEquals("FAILED", r1.status());
+        assertEquals("PROCESS_DISABLED", r1.resultCode());
+        // 重新开启平台开关，但把服务移出白名单
+        when(cfg.getInt("agent_process_enabled", 0)).thenReturn(1);
+        Map<String, Object> pc2 = service.create(HOST_ID,
+            new CommandCreateRequest("process.stop", Map.of("service", "nginx.service"), 30, 120, null), now);
+        String id2 = field(pc2, "commandId");
+        when(cfg.getString("agent_process_services", "")).thenReturn("sshd.service");
+        assertNull(service.claim(procAgent, null, now.plusSeconds(2)).get("command"));
+        AgentCommandRow r2 = store.findByCommandId(id2);
+        assertEquals("FAILED", r2.status());
+        assertEquals("SERVICE_NOT_ALLOWED", r2.resultCode());
+        // 政策仍允许时 process 命令照常领取（防止过度拦截）
+        when(agents.findAgentByHostId(HOST_ID)).thenReturn(procAgent);
+        when(cfg.getString("agent_process_services", "")).thenReturn("nginx.service");
+        Map<String, Object> pc3 = service.create(HOST_ID,
+            new CommandCreateRequest("process.start", Map.of("service", "nginx.service"), 30, 120, null), now);
+        Map<String, Object> claimed = service.claim(procAgent, null, now.plusSeconds(3));
+        assertNotNull(claimed.get("command"));
+        assertEquals(field(pc3, "commandId"), ((Map<?, ?>) claimed.get("command")).get("commandId"));
     }
 }

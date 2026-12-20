@@ -247,6 +247,17 @@ public final class SpoolStore {
         try {
             byte[] payloadBytes = mapper.writeValueAsBytes(body);
             long bytes = payloadBytes.length;
+            // W4 复审 P2：单批本身超过 maxBytes 时直接拒收并计数，绝不能先写盘再让 enforceCapacity
+            // 把已有的正常积压全部淘汰掉（那会把一个超大新批次变成清空整个 spool 的副作用）。
+            if (bytes > maxBytes) {
+                dropped++;
+                lastError = truncate("spool single batch exceeds max bytes: batchId=" + batchId + " bytes=" + bytes
+                    + " maxBytes=" + maxBytes, MAX_ERROR_CHARS);
+                Log.warn("Spool: rejected oversized single batch: batchId=" + batchId + " bytes=" + bytes
+                    + " maxBytes=" + maxBytes + " dropped=" + dropped);
+                persistCounters();
+                return null;
+            }
             ObjectNode root = mapper.createObjectNode();
             root.put("version", FORMAT_VERSION);
             root.put("batchId", batchId);

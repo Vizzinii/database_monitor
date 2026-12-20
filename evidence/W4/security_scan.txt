@@ -1,11 +1,11 @@
 === W4.7 security & zero-dependency scan ===
-2026-12-20 15:55:21 CST
+2026-12-20 20:31:59 CST
 kylin10
 --- 1. listening ports (platform 18087 loopback; DM 5237/5238; Agents must not listen)
 *:5237
 *:5238
 [::ffff:127.0.0.1]:18087
-pidfile /home/demxdev/w4-fresh/agent -> 1206225 listening=0 
+pidfile /home/demxdev/w4-fresh/agent -> 1287687 listening=0 
 pidfile /home/demxdev/w4-fresh/opt -> none listening=0 
 --- 2. official DEM/dmagent processes / files (expect 0)
 0
@@ -26,7 +26,7 @@ pidfile /home/demxdev/w4-fresh/opt -> none listening=0
 600 /home/demxdev/w4-secrets/meta.pass
 600 /home/demxdev/w4-secrets/enroll.key
 --- 6. secret literal scan in tracked repo & evidence (counts only)
-scanned_files= 620 secret_hits= {'master.key': 0, 'admin.pass': 0, 'admin-init.pass': 0, 'meta.pass': 0, 'enroll.key': 0, 'sysdba.pass': 0, 'agent.key': 0}
+scanned_files= 666 secret_hits= {'master.key': 0, 'admin.pass': 0, 'admin-init.pass': 0, 'meta.pass': 0, 'enroll.key': 0, 'sysdba.pass': 0, 'agent.key': 0}
 NOTE: values never printed; only counts
 --- 7. logs contain no agent.key/master/admin password literals (counts)
 log_secret_hits= {'server.log': 0, 'server.out': 0, 'agent.log': 0}

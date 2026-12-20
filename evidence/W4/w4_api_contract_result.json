@@ -1,8 +1,8 @@
 {
  "suite": "w4_api_contract",
  "base": "http://127.0.0.1:18087",
- "tag": "1797753201",
- "generatedAt": "2026-12-20T15:53:21",
+ "tag": "1797769239",
+ "generatedAt": "2026-12-20T20:20:39",
  "total": 38,
  "passed": 38,
  "failed": 0,
@@ -15,7 +15,7 @@
   {
    "name": "W4.5 encrypt returns data + GA stage",
    "pass": true,
-   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 15:53:21', 'duration': 0, 'status': 200, 'message': 'success', 'data': '656E633A70313A45515A385431783638396E7866566C55324C4132682F7456594E4A4E336B326A6D456B457A7A69367A306A50774D4D68636A53674742744437644753523539314739567A'})"
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 20:20:39', 'duration': 0, 'status': 200, 'message': 'success', 'data': '656E633A70313A5431344D544B562B34726A7063304D57584551546F6169514D57734B6C3131576270793155356344686E6E7241367838752F4A73306E706C484E3573736F75777069766D'})"
   },
   {
    "name": "W4.5 getToken returns token",
@@ -35,7 +35,7 @@
   {
    "name": "W4.5 unknown action -> 400 UNKNOWN_ACTION",
    "pass": true,
-   "detail": "(400, {'data': None, 'successful': False, 'timestamp': '2026-12-20 15:53:21', 'duration': 0, 'status': 400, 'message': '未知 action: definitelyNotAnAction', 'code': 'UNKNOWN_ACTION'})"
+   "detail": "(400, {'data': None, 'successful': False, 'timestamp': '2026-12-20 20:20:39', 'duration': 0, 'status': 400, 'message': '未知 action: definitelyNotAnAction', 'code': 'UNKNOWN_ACTION'})"
   },
   {
    "name": "W4.5 unknown domain -> 400 INVALID_DOMAIN",
@@ -90,12 +90,12 @@
   {
    "name": "W4.5 getAuditRecord exact id -> 200 GA + same record",
    "pass": true,
-   "detail": "(200, {'id': 8823, 'timestamp': 1797753201000, 'module': 'API_TOKEN', 'operation': 'api.token.issue', 'interfaceName': None, 'status': 0, 'errorMsg': None, 'loginUserId': 1046, 'loginUserName': 'admin', 'loginIp': '127.0.0.1', 'description': {'ttlSec': 900, 'expiresAt': '2026-12-20T16:08:21+08:00'}})"
+   "detail": "(200, {'id': 13205, 'timestamp': 1797769239000, 'module': 'API_TOKEN', 'operation': 'api.token.issue', 'interfaceName': None, 'status': 0, 'errorMsg': None, 'loginUserId': 1046, 'loginUserName': 'admin', 'loginIp': '127.0.0.1', 'description': {'expiresAt': '2026-12-20T20:35:39+08:00', 'ttlSec': 900}})"
   },
   {
    "name": "W4.5 getAuditRecord timestamp numeric (official Long)",
    "pass": true,
-   "detail": "1797753201000"
+   "detail": "1797769239000"
   },
   {
    "name": "W4.5 getAuditRecord missing -> 404 NOT_FOUND",
@@ -145,7 +145,7 @@
   {
    "name": "W4.5 createAlertRuleGroup -> 200 with rules",
    "pass": true,
-   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 15:53:21', 'duration': 13, 'status': 200, 'message': 'success', 'data': {'id': 8824, 'name': 'w4-api-contract-1797753201', 'gid': 0, 'desc': 'w4 contract temp template', 'gmtCreate': '2026-12-20T15:53:21.839427+08:00', 'rules': [{'id': 8825, 'itemId': 'host.cpu.usage_percent', 'itemName': 'host.cpu.usage_percent', 'operation': '>', 'value1': '1.0', 'value2': None, 'level': 'info', 'monItemId': None, 'customMessage': 'w4 contract'}]}})"
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 20:20:39', 'duration': 13, 'status': 200, 'message': 'success', 'data': {'id': 13206, 'name': 'w4-api-contract-1797769239', 'gid': 0, 'desc': 'w4 contract temp template', 'gmtCreate': '2026-12-20T20:20:39.78995+08:00', 'rules': [{'id': 13207, 'itemId': 'host.cpu.usage_percent', 'itemName': 'host.cpu.usage_percent', 'operation': '>', 'value1': '1.0', 'value2': None, 'level': 'info', 'monItemId': None, 'customMessage': 'w4 contract'}]}})"
   },
   {
    "name": "W4.5 getAlertRuleGroup reads created template",
@@ -155,12 +155,12 @@
   {
    "name": "W4.5 addAlertRulesForGroup -> 200 with 2 rules",
    "pass": true,
-   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 15:53:21', 'duration': 6, 'status': 200, 'message': 'success', 'data': {'id': 8824, 'name': 'w4-api-contract-1797753201', 'gid': 0, 'desc': 'w4 contract temp template', 'gmtCreate': '2026-12-20T15:53:21.839427+08:00', 'rules': [{'id': 8825, 'itemId': 'host.cpu.usage_percent', 'itemName': 'host.cpu.usage_percent', 'operation': '>', 'value1': '1.0', 'value2': None, 'level': 'info', 'monItemId': None, 'customMessage': 'w4 contract'}, {'id': 8827, "
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 20:20:39', 'duration': 5, 'status': 200, 'message': 'success', 'data': {'id': 13206, 'name': 'w4-api-contract-1797769239', 'gid': 0, 'desc': 'w4 contract temp template', 'gmtCreate': '2026-12-20T20:20:39.78995+08:00', 'rules': [{'id': 13207, 'itemId': 'host.cpu.usage_percent', 'itemName': 'host.cpu.usage_percent', 'operation': '>', 'value1': '1.0', 'value2': None, 'level': 'info', 'monItemId': None, 'customMessage': 'w4 contract'}, {'id': 13209"
   },
   {
    "name": "W4.5 removeAlertRulesFromGroup -> 200 with 1 rule",
    "pass": true,
-   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 15:53:21', 'duration': 7, 'status': 200, 'message': 'success', 'data': {'id': 8824, 'name': 'w4-api-contract-1797753201', 'gid': 0, 'desc': 'w4 contract temp template', 'gmtCreate': '2026-12-20T15:53:21.839427+08:00', 'rules': [{'id': 8825, 'itemId': 'host.cpu.usage_percent', 'itemName': 'host.cpu.usage_percent', 'operation': '>', 'value1': '1.0', 'value2': None, 'level': 'info', 'monItemId': None, 'customMessage': 'w4 contract'}]}})"
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 20:20:39', 'duration': 4, 'status': 200, 'message': 'success', 'data': {'id': 13206, 'name': 'w4-api-contract-1797769239', 'gid': 0, 'desc': 'w4 contract temp template', 'gmtCreate': '2026-12-20T20:20:39.78995+08:00', 'rules': [{'id': 13207, 'itemId': 'host.cpu.usage_percent', 'itemName': 'host.cpu.usage_percent', 'operation': '>', 'value1': '1.0', 'value2': None, 'level': 'info', 'monItemId': None, 'customMessage': 'w4 contract'}]}})"
   },
   {
    "name": "W4.5 createAlertRuleGroup value2 unsupported -> 400",
@@ -170,7 +170,7 @@
   {
    "name": "W4.5 deleteAlertRuleGroups cleans up temp template",
    "pass": true,
-   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 15:53:21', 'duration': 4, 'status': 200, 'message': 'success', 'data': {'deleted': 1}})"
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 20:20:39', 'duration': 9, 'status': 200, 'message': 'success', 'data': {'deleted': 1}})"
   },
   {
    "name": "W4.5 deleted alert rule group -> 404",

@@ -1,7 +1,7 @@
 {
  "suite": "w4_upgrade_live",
- "time": "2026-12-20T14:03:19",
- "passed": 8,
+ "time": "2026-12-20T20:29:57",
+ "passed": 9,
  "total": 9,
  "results": [
   {
@@ -17,32 +17,32 @@
   {
    "name": "upload upgrade package",
    "pass": true,
-   "detail": "(201, {'id': 1121, 'version': '0.2.0'})"
+   "detail": "(201, {'id': 13350, 'version': '0.2.3'})"
   },
   {
    "name": "create upgrade 201",
    "pass": true,
-   "detail": "(201, {'id': 1123, 'upgradeId': '6ece94c7-362b-47b4-a307-2583c34b062c', 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'packageId': 1121, 'targetVersion': '0.2.0', 'fromVersion': '0.1.0', 'status': 'PENDING', 'createdBy': 1046, 'createdAt': '2026-12-20T14:02:53.142159+08:00', 'startedAt': None, 'finishedAt': None, 'expiresAt': '2026-12-20T14:12:53.142159+08:00', 'resultMessage': None, 'packageSha256': 'ee31de96211ef3510c39f8e03c7e41d89907302ae3b7ccd9d265c9d8bd3f52bc'})"
+   "detail": "(201, {'id': 13352, 'upgradeId': '65a5dd9f-f56b-4c34-92c5-bf6afb3beb48', 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'packageId': 13350, 'targetVersion': '0.2.3', 'fromVersion': '0.2.1', 'status': 'PENDING', 'createdBy': 1046, 'createdAt': '2026-12-20T20:29:31.759102+08:00', 'startedAt': None, 'finishedAt': None, 'expiresAt': '2026-12-20T20:39:31.759102+08:00', 'resultMessage': None, 'packageSha256': '8456f9c83a0a829c7b795134ac2e2712bf5f92907f87a1578a7916e9cb85685d'})"
   },
   {
    "name": "upgrade reached SUCCEEDED",
    "pass": true,
-   "detail": "{'id': 1123, 'upgradeId': '6ece94c7-362b-47b4-a307-2583c34b062c', 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'packageId': 1121, 'targetVersion': '0.2.0', 'fromVersion': '0.1.0', 'status': 'SUCCEEDED', 'createdBy': 1046, 'createdAt': '2026-12-20T14:02:53.142159+08:00', 'startedAt': '2026-12-20T14:02:54.526959+08:00', 'finishedAt': '2026-12-20T14:03:17.26979+08:00', 'expiresAt': '2026-12-20T14:12:53.142159+08:00', 'resultMessage': 'upgraded 0.1.0 -> 0.2.0; health check ok',"
+   "detail": "{'id': 13352, 'upgradeId': '65a5dd9f-f56b-4c34-92c5-bf6afb3beb48', 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'packageId': 13350, 'targetVersion': '0.2.3', 'fromVersion': '0.2.1', 'status': 'SUCCEEDED', 'createdBy': 1046, 'createdAt': '2026-12-20T20:29:31.759102+08:00', 'startedAt': '2026-12-20T20:29:33.998879+08:00', 'finishedAt': '2026-12-20T20:29:56.967599+08:00', 'expiresAt': '2026-12-20T20:39:31.759102+08:00', 'resultMessage': 'upgraded 0.2.1 -> 0.2.3; health check o"
   },
   {
-   "name": "host api lists upgraded agent",
+   "name": "agent api lists upgraded agent",
    "pass": true,
    "detail": ""
   },
   {
-   "name": "agent version reported 0.2.0 after upgrade",
-   "pass": false,
-   "detail": "{\"id\": 1050, \"agentId\": \"5a7d75b6-2a0d-43b0-bc80-8927a6de752b\", \"name\": \"kylin10\", \"os\": \"Linux\", \"osVersion\": \"Kylin Linux Advanced Server V10 (Halberd)\", \"arch\": \"amd64\", \"cpuCores\": 2, \"memTotalMb\": 2908, \"diskTotalMb\": 36794, \"status\": \"ONLINE\", \"innerIp\": \"192.168.17.129\", \"outerIp\": \"192.168.17.129\", \"ipList\": [\"192.168.17.129\"], \"lastHeartbeatAt\": \"2026-12-20T14:03:12.300617+08:00\", \"heartb"
+   "name": "agent version reported after upgrade heartbeat",
+   "pass": true,
+   "detail": "{'seen': '0.2.3', 'want': '0.2.3'}"
   },
   {
    "name": "upgrade audit recorded",
    "pass": true,
-   "detail": "{'total': 1}"
+   "detail": "{'total': 3}"
   },
   {
    "name": "upgrade readable",

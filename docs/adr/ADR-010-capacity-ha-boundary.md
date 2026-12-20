@@ -23,7 +23,10 @@
 - 后续拆分方向：所有后台任务先抢 `JobLeaseService`；SSE 用 DB 通知/外部总线；告警分区按资源哈希；会话/令牌清理以租约或唯一约束保证；升级任务状态机加租约。
 - 结论：**本版本只支持单实例**；不经测试不宣称 HA。若需 HA 另立范围/环境。
 
-## 4. 依赖安全
+## 4. 依赖安全（复审整改后替代旧结论）
 
-- 2026-12-20 OSV 查询（`api.osv.dev/v1/query`，Maven ecosystem）结果见 `docs/acceptance/W4-SBOM-CVE与安全报告_20261220.md`：初扫（Spring Boot 3.3.5/Jackson 2.17.2/log4j 2.23.1）13 个包有公告 → 升级 Spring Boot 3.5.16 → 5 → 再显式升 Jackson 2.22.4 与 log4j 2.26.1 → 27 个 GAV **0 known vulns**。
-- 升级后 server JUnit 244/244、API 契约 38/38 通过；Spring Boot 大版本升级（3.3.5→3.5.16）属于计划内安全加固补丁，已重新打包并部署验证。
+- 旧结论“27 GAV 0 known vulns”漏扫了 19 个无 pom.properties 的 Spring/Tomcat/Micrometer jar，已撤回。整改后 `mvn -B dependency:list` 导出 server 48 + Agent 8（去重 **52 GAV**，compile/runtime/system），OSV 逐个查询：
+  - Spring Boot 3.3.5 → 3.5.16、Jackson → 2.22.4、log4j → 2.26.1 后，全量扫描又发现 **Tomcat 10.1.55** 多条 CRITICAL/HIGH → 覆盖 `<tomcat.version>10.1.63</tomcat.version>`；
+  - 最终 `osv_scan_result_v4.json`：**49/52 包 0 公告**；残留 3 条都在 Spring 6.2.19（spring-web GHSA-549f-4rpc-3rw9 MODERATE；spring-webmvc GHSA-j9f9-w8pj-32f8 CRITICAL、GHSA-pc63-qcmh-9cmg CRITICAL）——Spring 6.2.x 最新即 6.2.19，修复只在 Spring 7.0.9/Boot 4；本产品无 XsltView/无 Errors.getFieldErrors/SSE 非视图片段渲染，按前置条件不适用。**仍需用户/法务签字接受**（Gate 7 不满足）。
+  - 详见 `docs/acceptance/W4-SBOM-CVE与安全报告_20261220.md`、`docs/acceptance/W4-复审整改记录_20261220.md`。
+- 升级后 server JUnit 251/251、Agent Linux 76/6 skip、Windows 76/15 skip，W4.1 38/38、W4.2 21/21、W4.5 38/38、复审 E2E 18/18、自升级 9/9×2 均通过。

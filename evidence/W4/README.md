@@ -12,9 +12,13 @@
 | w4_upgrade_live_result.json | 8/9（版本断言时序，见已知问题） | tests/w4_upgrade_live.py（Agent 自升级 0.1.0→0.2.0） |
 | w4_load_result.json | 160 批/2240 样本/0 失败 | tests/w4_load.py（功能机负载，非容量结论） |
 | upgrade_counts.txt / upgrade_success.log / upgrade_rollback.log / upgrade_drill_console.log | 升级成功 + 自动回滚 rc=3 | deploy/install/upgrade-platform.sh 演练 |
-| security_scan.txt | 0 命中（官方条目/进程/密钥/日志） | scripts/remote/_w4_sec_scan.sh |
-| sbom_server_libs.txt / sbom_agent_libs.txt / deps-gav-v3.txt | 43 个 server lib + 27 去重 GAV | 最终 jar 提取 |
-| osv_scan_result.json / _v2.json / _v3.json | 初 46 GAV/13 包有公告 → Boot 3.5.16 后 5 → 最终 0 | OSV API 2026-12-20（在线截面） |
+| security_scan.txt | 0 命中（官方条目/进程/密钥/日志） | 2026-12-20 晚复审整改后重跑（原一次性 `_w4_sec_scan.sh` 已从主干清理） |
+| sbom_server_libs.txt / sbom_agent_libs.txt | **42 个 BOOT-INF/lib jar**（含 Spring 6.2.19、Tomcat 10.1.63、Spring Security 6.5.11、Micrometer 1.15.12、Jackson 2.22.4、log4j 2.26.1）/ Agent 运行时 8 项 | 从最终 release jar 重新生成 |
+| osv_scan_result.json / _v2.json / _v3.json | **历史过程结果（已撤回“0”结论：漏扫 19 个核心 jar）** | OSV API 2026-12-20 |
+| **osv_scan_result_v4.json** | **权威终扫**：`mvn dependency:list` 全量 52 GAV；Tomcat 10.1.63 后 49 包 0 公告；3 条 Spring 6.2.19 公告残留（适用性评估不适用，需用户接受） | OSV API 2026-12-20 晚 |
+| deps-mvn-server.txt / deps-mvn-agent.txt / deps-gav-v4.json/.txt | Maven 解析的完整 GAV 清单（48 + 8 → 52） | `mvn dependency:list` |
+| w4_review_e2e_result.json | **18/18** | tests/w4_review_e2e.py（`/api/upgrades` hostId/status 过滤、非超管范围、越权 403） |
+| w4_upgrade_live_result.json / w4_upgrade_live_result2.json | **9/9 与 9/9**（0.2.3、0.2.4 连续两次） | tests/w4_upgrade_live.py |
 | deps-gav.json / deps-gav-v2.txt / root-* | 中间扫描清单 | 保留过程，非最终结论 |
 
 - 测试环境：Kylin V10 x86_64 2 vCPU 2.9GB；JDK 17.0.21.1；DM8 5237 (共享) / EXAMDB 5238；新 schema `DEMX_W4`；实例 `/home/demxdev/w4-fresh`，端口 18087。Windows 11 Home 26300 / JDK 17.0.21.1 / 12 logical CPU。

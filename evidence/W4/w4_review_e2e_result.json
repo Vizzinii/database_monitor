@@ -1,0 +1,98 @@
+{
+ "suite": "w4_review_e2e",
+ "time": "2026-12-20T20:17:54",
+ "passed": 18,
+ "total": 18,
+ "results": [
+  {
+   "name": "admin login",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "name": "P0-1 GET /api/upgrades?hostId&status=SUCCEEDED 200",
+   "pass": true,
+   "detail": "(200, None)"
+  },
+  {
+   "name": "P0-1 filtered items all belong to host and SUCCEEDED",
+   "pass": true,
+   "detail": "[{'id': 1123, 'upgradeId': '6ece94c7-362b-47b4-a307-2583c34b062c', 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'packageId': 1121, 'targetVersion': '0.2.0', 'fromVersion': '0.1.0', 'status': 'SUCCEEDED', 'createdBy': 1046, 'createdAt': '2026-12-20T14:02:53.142159+08:00', 'startedAt': '2026-12-20T14:02:54.526959+08:00', 'finishedAt': '2026-12-20T14:03:17.26979+08:00', 'expiresAt': '2026-12-20T14:12:53.142159+08:00', 'resultMessage': 'upgraded 0.1.0 -> 0.2.0; health check ok', 'packageSha256': 'ee31de96211ef3510c39f8e03c7e41d89907302ae3b7ccd9d265c9d8bd3f52bc', 'resultJson':"
+  },
+  {
+   "name": "P0-1 GET /api/upgrades?status=FAILED 200 (not 500)",
+   "pass": true,
+   "detail": "(200, '')"
+  },
+  {
+   "name": "P0-1 unknown host filter -> 404 or 200 empty (never 500)",
+   "pass": true,
+   "detail": "(404, '')"
+  },
+  {
+   "name": "P0-1 far page on filtered list 200 empty",
+   "pass": true,
+   "detail": "(200, '')"
+  },
+  {
+   "name": "create scoped command.view role 201",
+   "pass": true,
+   "detail": "(201, {'id': 13098, 'code': 'W4REV769073', 'name': 'W4 review scope 769073', 'description': 'repair p0-1 test', 'builtin': False, 'permissions': ['host.view', 'command.view'], 'grants': [{'resourceType': 'HOST', 'resourceId': 1050}], 'userCount': 0, 'createdAt': '2026-12-20T20:17:53.898+08:00', 'updatedAt': '2026-12-20T20:17:53.898+08:00'})"
+  },
+  {
+   "name": "create scoped user 201",
+   "pass": true,
+   "detail": "(201, {'id': 13103, 'username': 'w4rev769073', 'displayName': 'W4 review', 'status': 'ACTIVE', 'mustChangePassword': True, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': None, 'createdAt': '2026-12-20T20:17:53.906+08:00', 'updatedAt': '2026-12-20T20:17:53.906+08:00', 'roleIds': [13098], 'roles': [{'id': 13098, 'code': 'W4REV769073', 'name': 'W4 review scope 769073'}]})"
+  },
+  {
+   "name": "scoped user login",
+   "pass": true,
+   "detail": "(200, {'authenticated': True, 'authEnabled': True, 'userId': 13103, 'username': 'w4rev769073', 'displayName': 'W4 review', 'roles': ['W4REV769073'], 'roleRefs': [{'id': 13098, 'code': 'W4REV769073', 'name': 'W4 review scope 769073'}], 'permissions': ['host.view', 'command.view'], 'superAdmin': False, 'mustChangePassword': False, 'csrfToken': 'WVPful1n5fVqxYHDHBV_gSzLNKtsEsY1n1ZH1FD8fR0'})"
+  },
+  {
+   "name": "P0-1 non-super-admin GET /api/upgrades -> 200 (not 500)",
+   "pass": true,
+   "detail": "(200, None)"
+  },
+  {
+   "name": "P0-1 non-super-admin list scoped to granted host only",
+   "pass": true,
+   "detail": "[(1123, 1050)]"
+  },
+  {
+   "name": "P0-1 non-super-admin filtered query -> 200",
+   "pass": true,
+   "detail": "(200, None)"
+  },
+  {
+   "name": "P0-1 non-super-admin out-of-scope hostId -> 403",
+   "pass": true,
+   "detail": "(403, '')"
+  },
+  {
+   "name": "P0-1 non-super-admin status filter -> 200",
+   "pass": true,
+   "detail": "(200, None)"
+  },
+  {
+   "name": "create host.view-only role 201",
+   "pass": true,
+   "detail": "(201, {'id': 13112, 'code': 'W4NOVIEW769073', 'name': 'W4 review no-command-view 769073', 'description': 'no command.view', 'builtin': False, 'permissions': ['host.view'], 'grants': [{'resourceType': 'HOST', 'resourceId': 1050}], 'userCount': 0, 'createdAt': '2026-12-20T20:17:54.295+08:00', 'updatedAt': '2026-12-20T20:17:54.295+08:00'})"
+  },
+  {
+   "name": "create host.view-only user 201",
+   "pass": true,
+   "detail": "(201, {'id': 13116, 'username': 'w4revv769073', 'displayName': 'W4 review viewer', 'status': 'ACTIVE', 'mustChangePassword': True, 'failedLoginCount': 0, 'lockedUntil': None, 'lastLoginAt': None, 'createdAt': '2026-12-20T20:17:54.3+08:00', 'updatedAt': '2026-12-20T20:17:54.3+08:00', 'roleIds': [13112], 'roles': [{'id': 13112, 'code': 'W4NOVIEW769073', 'name': 'W4 review no-command-view 769073'}]})"
+  },
+  {
+   "name": "host.view-only user login",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "name": "P0-1 user without command.view -> 403",
+   "pass": true,
+   "detail": "(403, '')"
+  }
+ ]
+}

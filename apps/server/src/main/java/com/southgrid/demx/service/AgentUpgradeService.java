@@ -111,6 +111,23 @@ public class AgentUpgradeService {
         return m;
     }
 
+    /** 超长 result 的合法 JSON 摘要（丢弃原结构但保留长度、原首部类型与截断标记；永不返回半截 JSON）。 */
+    static String truncateResult(String serializedJson) {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("truncated", true);
+        summary.put("originalLength", serializedJson == null ? 0 : serializedJson.length());
+        summary.put("note", "result too large; omitted to stay within 4000-column limit");
+        if (serializedJson != null && serializedJson.length() > 0) {
+            char first = serializedJson.charAt(0);
+            summary.put("originalType", first == '{' ? "object" : first == '[' ? "array" : "scalar");
+        }
+        try {
+            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(summary);
+        } catch (Exception e) {
+            return "{\"truncated\":true}";
+        }
+    }
+
     private Map<String, Object> find(long id) {
         List<Map<String, Object>> rows = jdbc.query("SELECT " + COLS + " FROM AGENT_UPGRADE WHERE ID=?", this::map, id);
         return rows.isEmpty() ? null : rows.get(0);
@@ -267,13 +284,15 @@ public class AgentUpgradeService {
             where.append(')');
         }
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM AGENT_UPGRADE" + where, Long.class, args.toArray());
-        List<Object> qargs = new ArrayList<>();
+        // P0-1 修复（W4 复审）：内层 SELECT 也带 where 占位符，必须先把 where 的参数（hostId/status/visibleHostIds）
+        // 一并传入，再追加外层分页的两个参数；此前漏传 args 导致筛选或非超管查询必然 SQL 参数不匹配 500。
+        List<Object> qargs = new ArrayList<>(args);
         qargs.add(s + (long) (p - 1) * s);
         qargs.add((long) (p - 1) * s);
         List<Map<String, Object>> items = new ArrayList<>();
         for (Map<String, Object> row : jdbc.query("SELECT " + COLS + " FROM (SELECT T.*, ROWNUM RN FROM (SELECT " + COLS
                 + " FROM AGENT_UPGRADE" + where + " ORDER BY ID DESC) T WHERE ROWNUM <= ?) WHERE RN > ?",
-            this::map, s + (long) (p - 1) * s, (long) (p - 1) * s)) {
+            this::map, qargs.toArray())) {
             items.add(view(row));
         }
         Map<String, Object> out = new LinkedHashMap<>();
@@ -424,8 +443,9 @@ public class AgentUpgradeService {
         } catch (Exception e) {
             throw ApiException.badRequest("result 无法序列化为 JSON");
         }
+        // P1-6 修复（W4 复审）：超长 result 不得截断字符串（会变成非法 JSON），改用有界的合法 JSON 摘要。
         if (resultJson != null && resultJson.length() > 3900) {
-            resultJson = resultJson.substring(0, 3900);
+            resultJson = truncateResult(resultJson);
         }
         LocalDateTime now = times.now();
         int updated = jdbc.update("UPDATE AGENT_UPGRADE SET STATUS=?, FINISHED_AT=?, RESULT_MESSAGE=?, RESULT_JSON=? WHERE UPGRADE_ID=? AND STATUS='CLAIMED'",

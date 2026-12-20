@@ -799,3 +799,12 @@ Agent 结果码新增：`CANCELLED`、`LEASE_LOST`、`AGENT_RESTARTED`、`PROCES
   `validateParams` 为扩展点）、任意 env/cwd（仅白名单）、sudo/提权、流式实时输出。
 - 仍保持“Agent 只主动出站”：新增的 lease/cancelled 都是 Agent 出站调用；服务端不连接 Agent。
 - 租约续期端点对旧服务端不存在（404/405）时 Agent 自动退化为旧租约语义，不重试刷请求。
+
+
+## 14. W4 复审整改补充（2026-12-20 晚）
+
+- **Windows 能力过滤**：`AgentProtocol.capabilitiesFor(windows=true)` 去掉 Linux-only 能力 `script.v1`、`exec.v2`、`proc.v1`、`upgrade.v1`；Windows 注册/心跳宣告不含这些能力（保留 commands.v1、agent.ping、agent.sync_config、collect.now、host/db/probe、process.v1、deep.v1、os.windows）。平台据此不向 Windows 下发脚本/服务控制/自升级。
+- **claim 时策略复核**：script.run 在 claim 时若 `agent_script_enabled != 1` → PENDING 直接 FAILED/`SCRIPT_DISABLED`；process.* 若 `agent_process_enabled != 1` → FAILED/`PROCESS_DISABLED`，service 不在 `agent_process_services` → FAILED/`SERVICE_NOT_ALLOWED`（旧 CLAIMED/RUNNING 仍用按 attempt 的 complete）。
+- **升级包校验**：Agent 用 `tar -tvzf` 逐行只允许 `-`（普通文件）与 `d`（目录），拒绝 symlink/hardlink/设备；SHA-256 必须与平台登记一致。
+- **升级结果**：超长 result 由平台转为合法 JSON 摘要（`truncated:true, originalLength, originalType`），不再截断产生非法 JSON。
+- **升级/回滚 lib 清理**：新包带 lib/*.jar 时先清旧 jar 再拷贝；回滚整目录还原备份 lib；helper 启动新 Agent 时关闭 flock fd 9（连续升级必需）。

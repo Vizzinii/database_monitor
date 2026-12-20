@@ -112,7 +112,13 @@ ENROLL=$(demx_read_secret "$ENROLL_FILE" 'enroll-key' )
 ADMIN_INIT=$(demx_read_secret "$ADMIN_INIT_FILE" 'admin-init-password' )
 HP=$(demx_jdbc_hostport "$JDBC_URL") || demx_die "无法解析 JDBC URL: $JDBC_URL"
 db_probe() {
-  printf 'SELECT 20261220 AS DEMX_PROBE FROM DUAL;\nEXIT\n' | timeout 20 "$DISQL" "$META_USER/$1@$HP" 2>&1 | grep -q 20261220
+  # W4 复审 P1-5：disql 以 /nolog 启动，CONN 凭据只经 600 临时文件的 stdin 输入，不进 argv（ps 不可见）。
+  local tf out
+  tf=$(mktemp); chmod 600 "$tf"
+  printf 'SELECT 20261220 AS DEMX_PROBE FROM DUAL;\nEXIT\n' > "$tf"
+  out=$(demx_disql_stdin "$DISQL" "$META_USER" "$1" "$HP" "$tf" 20 2>&1) || true
+  rm -f "$tf"
+  case "$out" in *20261220*) return 0 ;; *) return 1 ;; esac
 }
 DB_OK=0
 if [ "$SKIP_DB_CHECK" != 1 ]; then
@@ -125,7 +131,7 @@ if [ "$SKIP_DB_CHECK" != 1 ]; then
     TMP_SQL=$(mktemp); trap 'rm -f "$TMP_SQL"' EXIT
     printf 'CREATE USER %s IDENTIFIED BY %s DEFAULT TABLESPACE MAIN;\nGRANT RESOURCE TO %s;\nCOMMIT;\nEXIT\n' "$META_USER" "$META_PW" "$META_USER" > "$TMP_SQL"
     chmod 600 "$TMP_SQL"
-    if ! timeout 60 "$DISQL" "SYSDBA/$SYS_PW@$HP" < "$TMP_SQL" >/dev/null 2>&1; then
+    if ! demx_disql_stdin "$DISQL" SYSDBA "$SYS_PW" "$HP" "$TMP_SQL" 60 >/dev/null 2>&1; then
       demx_die '创建 schema 失败（检查 SYSDBA 口令/权限/DM 服务；未打印敏感输出）'
     fi
     rm -f "$TMP_SQL"; trap - EXIT

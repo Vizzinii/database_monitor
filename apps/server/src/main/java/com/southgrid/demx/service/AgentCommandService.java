@@ -1,5 +1,6 @@
 package com.southgrid.demx.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.southgrid.demx.common.ApiException;
 import com.southgrid.demx.common.TimeService;
@@ -668,8 +669,21 @@ public class AgentCommandService {
                 if (TERMINAL_STATUSES.contains(c.status())) {
                     continue;
                 }
-                if (SCRIPT_RUN.equals(c.type()) && !scriptEnabled()) {
-                    store.complete(c.id(), FAILED, now, "SCRIPT_DISABLED", "脚本命令已被管理员禁用", null, c.attempts());
+                // W4 复审 P1-4：领取前复核平台策略（管理员可能在入队后关闭开关/改白名单）。
+                // PENDING 行此前误用 store.complete()（其 WHERE 仅 CLAIMED/RUNNING）导致 0 行更新、滞留队列；
+                // 现在 PENDING 用 failPending 条件更新为 FAILED，CLAIMED/RUNNING 仍走 complete（按 attempt 条件）。
+                String[] denial = claimPolicyDenial(c);
+                if (denial != null) {
+                    boolean pendingDeny = PENDING.equals(c.status());
+                    int denied = pendingDeny
+                        ? store.failPending(c.id(), now, denial[0], denial[1])
+                        : store.complete(c.id(), FAILED, now, denial[0], denial[1], null, c.attempts());
+                    if (denied == 1) {
+                        audit(false, Actions.RESULT, "COMMAND", c.commandId(), detail("commandId", c.commandId(),
+                            "agentId", agent.agentId(), "hostId", c.hostId(), "type", c.type(), "status", FAILED,
+                            "resultCode", denial[0], "reason", "claim-time policy denial (" + c.status() + ")",
+                            "attempt", c.attempts()));
+                    }
                     continue;
                 }
                 boolean pending = PENDING.equals(c.status());
@@ -709,6 +723,35 @@ public class AgentCommandService {
         resp.put("serverTime", times.iso(now));
         resp.put("cancelled", cancelledViews(agent.agentId()));
         return resp;
+    }
+
+    /**
+     * W4 复审 P1-4：claim 时的服务端策略复核（返回 {resultCode, message}，null 表示允许执行）。
+     * script.run 需 agent_script_enabled=1；process.* 需 agent_process_enabled=1 且 service 仍在
+     * agent_process_services 白名单内（创建后管理员可能关闭/移出）。
+     */
+    private String[] claimPolicyDenial(AgentCommandRow c) {
+        if (SCRIPT_RUN.equals(c.type()) && !scriptEnabled()) {
+            return new String[] {"SCRIPT_DISABLED", "脚本命令已被管理员禁用"};
+        }
+        if (PROCESS_TYPES.contains(c.type())) {
+            if (!processEnabled()) {
+                return new String[] {"PROCESS_DISABLED", "进程/服务控制命令已被管理员禁用"};
+            }
+            String svc = null;
+            try {
+                JsonNode n = json.readTree(c.paramsJson() == null ? "{}" : c.paramsJson()).get("service");
+                if (n != null && n.isTextual()) {
+                    svc = n.asText();
+                }
+            } catch (Exception ignored) {
+                svc = null;
+            }
+            if (svc == null || !allowedServices().contains(svc)) {
+                return new String[] {"SERVICE_NOT_ALLOWED", "服务不在平台白名单 agent_process_services 中"};
+            }
+        }
+        return null;
     }
 
     private static int effectiveTimeoutSec(AgentCommandRow row) {

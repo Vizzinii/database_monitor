@@ -255,4 +255,21 @@ class SpoolStoreTest {
         assertEquals(4, spool.getQuarantined());
         assertTrue(files(spool.quarantineDir(), "batch-") <= 2, "quarantined/ 目录应有上限");
     }
+
+    @Test
+    void singleOversizedBatchIsRejectedWithoutEvictingExistingBacklog(@TempDir Path dir) throws Exception {
+        SpoolStore probe = SpoolStore.open(dir.resolve("probe-oversize"), 1024 * 1024, 100, 1000, 8000, 10);
+        long one = probe.enqueue(body("probe")).bytes;
+        Path d = dir.resolve("oversize-existing");
+        SpoolStore spool = SpoolStore.open(d, one * 3, 100, 1000, 8000, 10);
+        SpoolStore.Entry e1 = spool.enqueue(body("b-1"));
+        SpoolStore.Entry e2 = spool.enqueue(body("b-2"));
+        Map<String, Object> huge = body("too-big");
+        huge.put("pad", "x".repeat(5000));
+        assertNull(spool.enqueue(huge), "single oversized batch must be rejected");
+        assertEquals(2, spool.size(), "existing backlog must not be evicted by an oversized newcomer");
+        assertTrue(Files.exists(e1.file) && Files.exists(e2.file));
+        assertEquals(1, spool.getDropped());
+        assertNotNull(spool.diagnostics().lastError());
+    }
 }

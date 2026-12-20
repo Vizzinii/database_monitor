@@ -56,6 +56,7 @@ if (-not $sameDir) {
         $p = Join-Path $src $name
         if (Test-Path -LiteralPath $p -PathType Leaf) { Copy-Item -LiteralPath $p -Destination (Join-Path $dest $name) -Force; $installedRel.Add($name) }
     }
+    Copy-Item -LiteralPath (Join-Path $src 'conf\agent.properties.template') -Destination (Join-Path $dest 'conf\agent.properties.template') -Force
     $installedRel.Add('conf\agent.properties.template')
 } else {
     # Package was extracted directly into the install directory: keep files in place.
@@ -66,7 +67,7 @@ if (-not $sameDir) {
     $installedRel.Add('conf\agent.properties.template')
 }
 
-$template = Join-Path $src 'conf\agent.properties.template'
+$template = Join-Path $dest 'conf\agent.properties.template'
 $confDir = Join-Path $dest 'conf'
 $confFile = Join-Path $confDir 'agent.properties'
 if (-not (Test-Path -LiteralPath $confFile -PathType Leaf)) {

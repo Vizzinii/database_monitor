@@ -180,7 +180,8 @@ public final class AgentMain {
         commandOptions.maxEntries = config.commandStateMaxEntries;
         this.commandHandler = new AgentCommandHandler(client, () -> agentId, () -> config.agentKey,
             new CommandActions(), commandOptions);
-            this.upgradeManager = new AgentUpgradeManager(client, () -> agentId, () -> config.agentKey, config.home, config.version);
+            // W4 复审 P1-6：Windows 没有 /bin/tar 与 Linux helper，不自升级（也不宣告 upgrade.v1）。
+        this.upgradeManager = HostFacts.isWindows() ? null : new AgentUpgradeManager(client, () -> agentId, () -> config.agentKey, config.home, config.version);
 
         final long[] lastHeartbeatAt = {0};
         final long[] lastProbePollAt = {0};
@@ -276,13 +277,16 @@ public final class AgentMain {
             // 协议 v1.2：显式 protocolVersion + 能力宣告（commands.v1 / agent.ping / agent.sync_config / collect.now）。
             // 旧 v1.1 服务端会忽略未知字段或仍按 capabilities 前缀判断，不影响注册/心跳/上报兼容。
             body.put("protocolVersion", PROTOCOL_VERSION);
-            body.put("capabilities", AgentProtocol.CAPABILITIES);
-            List<String> caps = new ArrayList<>(AgentProtocol.CAPABILITIES);
+            // W4 复审 P1-6：Windows 不宣告 Linux-only 能力（script.v1/exec.v2/proc.v1/upgrade.v1），
+            // 因此平台不会把脚本/服务控制/自升级任务派给无法执行的 Windows Agent；process.v1(进程监控)/deep.v1 保留。
+            boolean windows = HostFacts.isWindows();
+            List<String> caps = new ArrayList<>(AgentProtocol.capabilitiesFor(windows));
             caps.add("process.v1");
             caps.add("deep.v1");
-            caps.add("upgrade.v1");
-            // W4.4：追加 OS 能力标记，不删除旧 capability（script.v1 等仍保留）。
-            caps.add("os." + (HostFacts.isWindows() ? "windows" : "linux"));
+            if (!windows) {
+                caps.add("upgrade.v1");
+            }
+            caps.add("os." + (windows ? "windows" : "linux"));
             body.put("capabilities", caps);
             if (state.installTime != null) {
                 body.put("installTime", state.installTime);
@@ -688,7 +692,7 @@ public final class AgentMain {
                             + " attempts=" + entry.attempts + " configVersion=" + b.path("configVersion").asLong(-1));
                     } else if (retryableStatus(r.status())) {
                         String reason = "HTTP " + r.status() + " code=" + r.body().path("code").asText("?");
-                        spool.retryLater(entry, now, reason);
+                        spool.retryLater(entry, System.currentTimeMillis(), reason);
                         Log.warn("Report failed (will retry with backoff): batchId=" + entry.batchId + " " + reason);
                         break;
                     } else {
@@ -698,7 +702,7 @@ public final class AgentMain {
                         Log.error("Report rejected (quarantined, not retried): batchId=" + entry.batchId + " " + reason);
                     }
                 } catch (Exception e) {
-                    spool.retryLater(entry, now, "network: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+                    spool.retryLater(entry, System.currentTimeMillis(), "network: " + e.getClass().getSimpleName() + ": " + e.getMessage());
                     Log.warn("Report failed (platform unreachable, retry with backoff): batchId=" + entry.batchId
                         + " :: " + e.getMessage());
                     break;

@@ -51,10 +51,19 @@ import json,sys
 st,msg,frm,to=sys.argv[1:5]
 print(json.dumps({"status":st,"message":msg,"result":{"fromVersion":frm,"toVersion":to,"currentVersion":to if st=='SUCCEEDED' else frm,"helper":True}}))
 PY
-  local code
-  code=$(curl -sS -k -o "$WORK/.report.out" -w '%{http_code}' --max-time 15 -X POST \
-    -H "X-Agent-Id: $agentId" -H "X-Agent-Key: $agentKey" -H 'Content-Type: application/json' \
-    --data-binary @"$WORK/.report.json" "$url/agent/upgrades/$UID_/result" 2>/dev/null || echo 000)
+  local code cfg
+  # W4 复审 P1-5：凭据经 curl -K 600 临时配置文件传入（不进 argv/ps），且不再无条件 -k。
+  #   TLS 行为：默认使用系统 CA 校验证书；若 agent.properties 配置了 tls.cacert（PEM）则 --cacert 使用之。
+  #   Java 的 tls.truststore(PKCS12) 不用于 curl；自签环境建议配置 tls.cacert 或由运行中的 Agent 正常回传。
+  cfg="$WORK/.curl.cfg"
+  ( umask 077; printf 'header = "X-Agent-Id: %s"\nheader = "X-Agent-Key: %s"\nheader = "Content-Type: application/json"\n' "$agentId" "$agentKey" > "$cfg" )
+  chmod 600 "$cfg"
+  local cacert tlsopt=()
+  cacert=$(awk -F= '/^tls\.cacert=/{print substr($0,index($0,"=")+1); exit}' "$HOME_DIR/conf/agent.properties" | tr -d '\r')
+  if [ -n "$cacert" ] && [ -f "$cacert" ]; then tlsopt=(--cacert "$cacert"); fi
+  code=$(curl -sS "${tlsopt[@]}" -K "$cfg" -o "$WORK/.report.out" -w '%{http_code}' --max-time 15 -X POST \
+    --data-binary @"$WORK/.report.json" "$url/agent/upgrades/$UID_/result" 2>/dev/null 9>&- || echo 000)
+  rm -f "$cfg"
   echo "[helper] direct report HTTP $code"
   if [ "$code" = 200 ] || [ "$code" = 201 ]; then rm -f "$UPG/result-$UID_.properties" "$UPG/message-$UID_.txt"; return 0; fi
   return 1
@@ -98,7 +107,11 @@ install_new() {
   local tmpjar="$HOME_DIR/.demx-agent.jar.new"
   cp -f "$STAGE/demx-agent.jar" "$tmpjar" && chmod 644 "$tmpjar" && mv -f "$tmpjar" "$HOME_DIR/demx-agent.jar" || return 1
   mkdir -p "$HOME_DIR/lib"
-  if [ -d "$STAGE/lib" ]; then for f in "$STAGE"/lib/*.jar; do [ -f "$f" ] && cp -f "$f" "$HOME_DIR/lib/" || true; done; fi
+  # W4 复审 P1-6：新包的 lib 存在时先清掉旧 jar，避免跨版本新旧依赖共存于 classpath。
+  if [ -d "$STAGE/lib" ] && ls "$STAGE"/lib/*.jar >/dev/null 2>&1; then
+    rm -f "$HOME_DIR/lib"/*.jar
+    for f in "$STAGE"/lib/*.jar; do [ -f "$f" ] && cp -f "$f" "$HOME_DIR/lib/" || true; done
+  fi
   if [ -d "$STAGE/bin" ]; then for f in "$STAGE"/bin/*; do [ -f "$f" ] || continue; b=$(basename "$f"); [ "$b" = 'upgrade-helper.sh' ] && continue; install -m 755 "$f" "$HOME_DIR/bin/$b" || return 1; done; fi
   if [ -f "$STAGE/conf/agent.properties.template" ]; then cp -f "$STAGE/conf/agent.properties.template" "$HOME_DIR/conf/agent.properties.template"; chmod 644 "$HOME_DIR/conf/agent.properties.template"; fi
   [ -f "$STAGE/THIRD_PARTY_NOTICES.txt" ] && cp -f "$STAGE/THIRD_PARTY_NOTICES.txt" "$HOME_DIR/THIRD_PARTY_NOTICES.txt" || true
@@ -125,7 +138,9 @@ wait_health() {
 
 start_agent() {
   [ -x "$HOME_DIR/bin/start.sh" ] || return 1
-  HOME="$HOME_DIR" bash "$HOME_DIR/bin/start.sh" > "$WORK/start.out" 2>&1 || return 1
+  # W4 复审（自升级回归发现）：本 helper 持有 flock fd 9；被启动的新 Agent 会继承该 fd 并把锁带到长期运行的
+  # JVM 中，导致下一次升级 helper 永久报 "another upgrade helper is running"。启动子进程时显式关闭 fd 9。
+  HOME="$HOME_DIR" bash "$HOME_DIR/bin/start.sh" > "$WORK/start.out" 2>&1 9>&- || return 1
   return 0
 }
 
@@ -147,7 +162,7 @@ stop_agent
 cp -p "$BACKUP/demx-agent.jar" "$HOME_DIR/demx-agent.jar" || true
 rm -rf "$HOME_DIR/bin.new" 2>/dev/null || true
 if [ -d "$BACKUP/bin" ]; then rm -rf "$HOME_DIR/bin.failed"; cp -a "$HOME_DIR/bin" "$HOME_DIR/bin.failed" 2>/dev/null || true; cp -a "$BACKUP/bin/." "$HOME_DIR/bin/" || true; chmod 755 "$HOME_DIR/bin/"*.sh 2>/dev/null || true; fi
-if [ -d "$BACKUP/lib" ]; then cp -a "$BACKUP/lib/." "$HOME_DIR/lib/" || true; fi
+if [ -d "$BACKUP/lib" ]; then rm -rf "$HOME_DIR/lib"; cp -a "$BACKUP/lib" "$HOME_DIR/lib" || true; fi
 if [ -d "$BACKUP/conf" ]; then cp -a "$BACKUP/conf/." "$HOME_DIR/conf/" || true; chmod 600 "$HOME_DIR/conf/agent.properties"; fi
 if start_agent; then
   if wait_health "$FROM" 60; then

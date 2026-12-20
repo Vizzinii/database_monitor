@@ -57,6 +57,9 @@ public final class AgentUpgradeManager {
     }
 
     public void tick() {
+        if (HostFacts.isWindows()) {
+            return; // W4 复审 P1-6：Windows Agent 不支持自升级（无 /bin/tar 与 Linux helper）
+        }
         long now = System.currentTimeMillis();
         if (now - lastPollAt < pollIntervalMs) {
             return;
@@ -318,7 +321,50 @@ public final class AgentUpgradeManager {
         importing = false;
     }
 
+    /** W4 复审 P1-6：tar 详细列表行首字符必须仅为普通文件 '-' 或目录 'd'（拒绝 symlink 'l'/硬链接 'h'/设备等）。 */
+    static boolean tarEntryTypeAllowed(String verboseLine) {
+        if (verboseLine == null || verboseLine.isEmpty()) {
+            return false;
+        }
+        char t = verboseLine.charAt(0);
+        return t == '-' || t == 'd';
+    }
+
+    /** 用 tar -tvzf 逐行检查条目类型；任何链接/设备/未知类型即拒绝。返回 null 表示通过。 */
+    private String validateTarEntryTypes(Path archive) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder("/bin/tar", "-tvzf", archive.toString());
+        pb.redirectErrorStream(true);
+        pb.environment().put("LC_ALL", "C");
+        Process p = pb.start();
+        int count = 0;
+        try (java.io.BufferedReader br = new java.io.BufferedReader(
+            new java.io.InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (++count > MAX_ARCHIVE_ENTRIES) {
+                    p.destroyForcibly();
+                    return "条目数超过上限";
+                }
+                if (!tarEntryTypeAllowed(line)) {
+                    p.destroyForcibly();
+                    return "升级包包含不允许的条目类型（符号链接/硬链接/设备等）: "
+                        + (line.length() > 100 ? line.substring(0, 100) : line);
+                }
+            }
+        }
+        if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS) || p.exitValue() != 0) {
+            p.destroyForcibly();
+            return "tar 类型列表读取失败";
+        }
+        return null;
+    }
+
     private String validateTarEntries(Path archive) throws Exception {
+        // W4 复审 P1-6：先拒绝 symlink/hardlink 等非普通文件条目，再检查路径（绝对路径/..）。
+        String typeError = validateTarEntryTypes(archive);
+        if (typeError != null) {
+            return typeError;
+        }
         ProcessBuilder pb = new ProcessBuilder("/bin/tar", "-tzf", archive.toString());
         pb.redirectErrorStream(true);
         Process p = pb.start();

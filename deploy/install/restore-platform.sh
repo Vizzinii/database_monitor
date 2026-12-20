@@ -43,7 +43,7 @@ demx_log '恢复 jar/config/bin ...'
 cp -p "$BACKUP/server.jar.prev" "$ROOT/app/southgrid-dem-server.jar"
 cp -p "$BACKUP/server.env.prev" "$ENV_FILE"; chmod 600 "$ENV_FILE"
 if [ -d "$BACKUP/bin-prev" ]; then rm -rf "$ROOT/bin.pre-restore"; cp -a "$ROOT/bin" "$ROOT/bin.pre-restore"; cp -a "$BACKUP/bin-prev/." "$ROOT/bin/"; chmod 755 "$ROOT/bin/"*.sh 2>/dev/null || true; fi
-if [ -f "$BACKUP/data.tar.gz" ]; then
+if [ -f "$BACKUP/data.tar.gz" ] && [ "$FILES_ONLY" != 1 ]; then
   DATA_DIR=$(demx_env_value "$ENV_FILE" DEMX_DATA_DIR); DATA_DIR=${DATA_DIR:-$ROOT/data}
   demx_log "恢复数据目录 $DATA_DIR（仅当为空或缺失时；已有文件不覆盖）"
   if [ ! -d "$DATA_DIR" ] || [ -z "$(ls -A "$DATA_DIR" 2>/dev/null | head -1)" ]; then mkdir -p "$(dirname "$DATA_DIR")"; tar xzf "$BACKUP/data.tar.gz" -C "$(dirname "$DATA_DIR")"; else demx_log 'data 目录非空：保留现有数据，跳过 tar 覆盖（如需还原请人工处理）'; fi
@@ -56,7 +56,8 @@ if [ "$RESTORE_DB" = 1 ] && [ "$FILES_ONLY" != 1 ]; then
   demx_log '使用 dimp 还原数据库备份（覆盖同名对象） ...'
   # DM8 dimp: 用 SYSDBA 账号，TABLE_EXISTS_ACTION=REPLACE 覆盖已有表；以 schema 为粒度还原。
   DIMP_LOG="$BACKUP/dimp-restore-$(date '+%Y%m%d-%H%M%S').log"
-  if ! timeout 900 "$DIMP" "USERID=SYSDBA/$SYS_PW@$HP" FILE=demx-schema.dmp DIRECTORY="$BACKUP" LOG="$DIMP_LOG" SCHEMAS="$META_USER" TABLE_EXISTS_ACTION=REPLACE IGNORE=N >/dev/null 2>&1; then demx_log "dimp 失败：见 $DIMP_LOG"; exit 5; fi
+  # W4 复审 P1-5：dimp 的 USERID 只给用户名+地址，口令经 stdin 提示输入（argv/ps 不可见）。
+  if ! printf '%s\n' "$SYS_PW" | timeout 900 "$DIMP" "USERID=SYSDBA@$HP" FILE=demx-schema.dmp DIRECTORY="$BACKUP" LOG="$DIMP_LOG" SCHEMAS="$META_USER" TABLE_EXISTS_ACTION=REPLACE IGNORE=N >/dev/null 2>&1; then demx_log "dimp 失败：见 $DIMP_LOG"; exit 5; fi
   demx_log "dimp 完成：$DIMP_LOG"
 fi
 demx_log '启动并等待健康检查 ...'

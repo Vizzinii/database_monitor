@@ -84,8 +84,26 @@ demx_start_platform() {
     DEMX_HOME="$root" bash "$root/bin/start.sh"
   fi
 }
+# W4 复审 P1-5：把 CONN 行 + SQL 文件经 600 临时文件喂给 'disql /nolog' 的 stdin（口令永不进 argv/ps）。
+# 用法: demx_disql_stdin <disql> <user> <password> <hostport> <sql-file(不含 CONN，含 EXIT 也可)> [timeout-sec]
+# stdout/stderr 原样输出；返回 disql 退出码。
+demx_disql_stdin() {
+  local disql=$1 user=$2 pw=$3 hp=$4 sqlfile=$5 tmo=${6:-30}
+  local tf rc
+  tf=$(mktemp) || return 1
+  chmod 600 "$tf"
+  { printf 'CONN %s/%s@%s\n' "$user" "$pw" "$hp"; cat "$sqlfile"; } > "$tf"
+  timeout "$tmo" "$disql" /nolog < "$tf"
+  rc=$?
+  rm -f "$tf"
+  return $rc
+}
 demx_db_query_scalar() {
   # args: disql user password hostport sql ; prints trimmed scalar from output if possible (best-effort)
-  local disql=$1 user=$2 pw=$3 hp=$4 sql=$5
-  printf '%s\nEXIT\n' "$sql" | timeout 30 "$disql" "$user/$pw@$hp" 2>&1 | tr -d '\r' | grep -Ev '^$|^SQL>|^-+$|^行号|^服务器|^登录使用|^已用时间|^disql' | tail -8
+  local disql=$1 user=$2 pw=$3 hp=$4 sql=$5 tf out
+  tf=$(mktemp); chmod 600 "$tf"
+  printf '%s\nEXIT\n' "$sql" > "$tf"
+  out=$(demx_disql_stdin "$disql" "$user" "$pw" "$hp" "$tf" 30 2>&1) || true
+  rm -f "$tf"
+  printf '%s\n' "$out" | tr -d '\r' | grep -Ev '^$|^SQL>|^-+$|^行号|^服务器|^登录使用|^已用时间|^disql' | tail -8
 }

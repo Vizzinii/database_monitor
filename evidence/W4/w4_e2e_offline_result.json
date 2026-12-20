@@ -1,6 +1,6 @@
 {
  "suite": "w4_e2e",
- "time": "2026-12-20T14:56:29",
+ "time": "2026-12-20T20:20:10",
  "withOffline": true,
  "passed": 38,
  "total": 38,
@@ -28,22 +28,22 @@
   {
    "name": "late report accepted 200",
    "pass": true,
-   "detail": "(200, {'batchId': 'w4e2e-late-fa976675', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 6, 'processMs': 1, 'serverTime': '2026-12-20T14:54:30.233825407+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500233, 'ingestMode': 'REPLAY', 'alertSkipped': True})"
+   "detail": "(200, {'batchId': 'w4e2e-late-12207542', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 21, 'processMs': 5, 'serverTime': '2026-12-20T20:18:11.659878983+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500659, 'ingestMode': 'REPLAY', 'alertSkipped': True})"
   },
   {
    "name": "late report ingestMode REPLAY + alertSkipped",
    "pass": true,
-   "detail": "{'batchId': 'w4e2e-late-fa976675', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 6, 'processMs': 1, 'serverTime': '2026-12-20T14:54:30.233825407+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500233, 'ingestMode': 'REPLAY', 'alertSkipped': True}"
+   "detail": "{'batchId': 'w4e2e-late-12207542', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 21, 'processMs': 5, 'serverTime': '2026-12-20T20:18:11.659878983+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500659, 'ingestMode': 'REPLAY', 'alertSkipped': True}"
   },
   {
    "name": "late report delay ~1500s",
    "pass": true,
-   "detail": "1500233"
+   "detail": "1500659"
   },
   {
    "name": "late sample queryable",
    "pass": true,
-   "detail": "[{'id': 2015, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-fa976675', 'resourceType': 'HOST', 'resourceId': 1050, 'family': 'host.stat', 'metric': 'host.cpu.usage_percent', 'value': 7.25, 'valueText': None, 'unit': '%', 'status': 'OK', 'error': None, 'collectedAt': '2026-12-20T14:29:30+08:00', 'receivedAt': '2026-12-20T14:54:30.233825+08:00', 'late': True, 'lateFlag': 1}]"
+   "detail": "[{'id': 13128, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-12207542', 'resourceType': 'HOST', 'resourceId': 1050, 'family': 'host.stat', 'metric': 'host.cpu.usage_percent', 'value': 7.25, 'valueText': None, 'unit': '%', 'status': 'OK', 'error': None, 'collectedAt': '2026-12-20T19:53:11+08:00', 'receivedAt': '2026-12-20T20:18:11.659879+08:00', 'late': True, 'lateFlag': 1}]"
   },
   {
    "name": "sample late flag true",
@@ -53,17 +53,17 @@
   {
    "name": "sample collectedAt preserved",
    "pass": true,
-   "detail": "2026-12-20T14:29:30+08:00"
+   "detail": "2026-12-20T19:53:11+08:00"
   },
   {
    "name": "stats late incremented",
    "pass": true,
-   "detail": "(4, 5)"
+   "detail": "(7, 8)"
   },
   {
    "name": "stats alertSkipped incremented",
    "pass": true,
-   "detail": "(4, 5)"
+   "detail": "(7, 8)"
   },
   {
    "name": "duplicate replay returns DUPLICATE",
@@ -78,7 +78,7 @@
   {
    "name": "stats duplicate incremented",
    "pass": true,
-   "detail": "(4, 5)"
+   "detail": "(9, 10)"
   },
   {
    "name": "future report rejected 400 TIME_OUT_OF_WINDOW",
@@ -93,12 +93,12 @@
   {
    "name": "stats rejectedFuture/TooOld incremented",
    "pass": true,
-   "detail": "(5, 5)"
+   "detail": "(7, 7)"
   },
   {
    "name": "ingest-batches exposes late/mode fields",
    "pass": true,
-   "detail": "[{'id': 2014, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-fa976675', 'collectedAt': '2026-12-20T14:29:30+08:00', 'receivedAt': '2026-12-20T14:54:30.233825+08:00', 'status': 'ACCEPTED', 'configVersion': 0, 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0, 'duplicateCount': 1, 'lastDuplicateAt': '2026-12-20T14:54:30.247178+08:00', 'errorText': None, 'processMs': 1, 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500233, 'ingestMode': 'REPLAY', 'alertSkipped': True}]"
+   "detail": "[{'id': 13127, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-12207542', 'collectedAt': '2026-12-20T19:53:11+08:00', 'receivedAt': '2026-12-20T20:18:11.659879+08:00', 'status': 'ACCEPTED', 'configVersion': 0, 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0, 'duplicateCount': 1, 'lastDuplicateAt': '2026-12-20T20:18:11.678799+08:00', 'errorText': None, 'processMs': 5, 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500659, 'ingestMode': 'REPLAY', 'alertSkipped': True}]"
   },
   {
    "name": "rejected batches visible (not swallowed)",
@@ -108,17 +108,17 @@
   {
    "name": "late sample rolled up into original 5m bucket",
    "pass": true,
-   "detail": "(200, [{'t': '2026-12-20T14:20:00+08:00', 'avg': 0.908, 'min': 0.0, 'max': 2.02, 'last': 0.0, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T14:25:00+08:00', 'avg': 2.63, 'min': 1.0, 'max': 7.25, 'last': 7.25, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T14:30:00+08:00', 'avg': 5.9159999999999995, 'min': 0.5, 'max': 15.08, 'last': 6.0, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}])"
+   "detail": "(200, [{'t': '2026-12-20T19:45:00+08:00', 'avg': 0.9079999999999998, 'min': 0.51, 'max': 1.01, 'last': 0.51, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T19:50:00+08:00', 'avg': 1.9583333333333333, 'min': 0.5, 'max': 7.25, 'last': 0.5, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T19:55:00+08:00', 'avg': 0.704, 'min': 0.0, 'max': 1.01, 'last': 0.5, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}])"
   },
   {
    "name": "rollup bucket aggregates match independent raw recompute",
    "pass": true,
-   "detail": "{'rollup': {'t': '2026-12-20T14:25:00+08:00', 'avg': 2.63, 'min': 1.0, 'max': 7.25, 'last': 7.25, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, 'rawCount': 6, 'rawAvg': 2.63, 'rawMax': 7.25}"
+   "detail": "{'rollup': {'t': '2026-12-20T19:50:00+08:00', 'avg': 1.9583333333333333, 'min': 0.5, 'max': 7.25, 'last': 0.5, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, 'rawCount': 6, 'rawAvg': 1.9583333333333333, 'rawMax': 7.25}"
   },
   {
    "name": "late sample value included in rollup bucket (7.25 within [min,max])",
    "pass": true,
-   "detail": "{'t': '2026-12-20T14:25:00+08:00', 'avg': 2.63, 'min': 1.0, 'max': 7.25, 'last': 7.25, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}"
+   "detail": "{'t': '2026-12-20T19:50:00+08:00', 'avg': 1.9583333333333333, 'min': 0.5, 'max': 7.25, 'last': 0.5, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}"
   },
   {
    "name": "offline: agent spools batches while platform down",
@@ -158,7 +158,7 @@
   {
    "name": "offline: replayed late batches counted",
    "pass": true,
-   "detail": "(5, 5)"
+   "detail": "(8, 8)"
   },
   {
    "name": "offline: agent log shows replay report accepted",
@@ -168,7 +168,7 @@
   {
    "name": "offline: spooled batch persisted after recovery",
    "pass": true,
-   "detail": "87f3f508-d15f-4eb6-90ad-32e846b4f120"
+   "detail": "df6e2382-99d9-4eb3-97f9-1ac163df3ad0"
   },
   {
    "name": "offline: replayed batch marked REPLAY/LATE",
@@ -193,7 +193,7 @@
   {
    "name": "offline: agents API exposes spool diagnostics",
    "pass": true,
-   "detail": "[{'id': 1049, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'hostname': 'kylin10', 'os': 'Linux', 'osVersion': 'Kylin Linux Advanced Server V10 (Halberd)', 'arch': 'amd64', 'ipList': ['192.168.17.129'], 'cpuCores': 2, 'memTotalMb': 2908, 'diskTotalMb': 36794, 'version': '0.2.0', 'capabilities': ['host', 'db', 'probe', 'commands.v1', 'agent.ping', 'agent.sync_config', 'collect.now', 'script.v1', 'exec.v2', 'proc.v1', 'process.v1', 'deep.v1', 'upgrade.v1', 'os.linux'], 'status': 'ONLINE', 'lastHeartbeatAt': '2026-12-20T14:56:27.5013+08:00', 'heartbeatAgeSec': 1, 'registeredA"
+   "detail": "[{'id': 1049, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'hostname': 'kylin10', 'os': 'Linux', 'osVersion': 'Kylin Linux Advanced Server V10 (Halberd)', 'arch': 'amd64', 'ipList': ['192.168.17.129'], 'cpuCores': 2, 'memTotalMb': 2908, 'diskTotalMb': 36794, 'version': '0.2.0', 'capabilities': ['host', 'db', 'probe', 'commands.v1', 'agent.ping', 'agent.sync_config', 'collect.now', 'script.v1', 'exec.v2', 'proc.v1', 'process.v1', 'deep.v1', 'upgrade.v1', 'os.linux'], 'status': 'ONLINE', 'lastHeartbeatAt': '2026-12-20T20:20:08.902721+08:00', 'heartbeatAgeSec': 1, 'registere"
   }
  ]
 }

@@ -225,6 +225,13 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
     }
 
     @Override
+    public int failPending(long id, LocalDateTime now, String resultCode, String resultMessage) {
+        return jdbc.update("UPDATE AGENT_COMMAND SET STATUS='FAILED', FINISHED_AT=?, RESULT_CODE=?, RESULT_MESSAGE=? "
+                + "WHERE ID=? AND STATUS='PENDING' AND FINISHED_AT IS NULL",
+            Rows.ts(now), resultCode, resultMessage, id);
+    }
+
+    @Override
     public int cancel(long id, LocalDateTime now) {
         return jdbc.update("UPDATE AGENT_COMMAND SET STATUS='CANCELLED', FINISHED_AT=?, RESULT_CODE='CANCELLED', "
                 + "RESULT_MESSAGE=? WHERE ID=? AND FINISHED_AT IS NULL AND STATUS IN ('PENDING','CLAIMED','RUNNING')",

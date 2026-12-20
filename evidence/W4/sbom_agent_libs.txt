@@ -1,1 +1,9 @@
-
+jackson-databind-2.22.4.jar
+jackson-annotations-2.22.jar
+jackson-core-2.22.4.jar
+DmJdbcDriver8-8.1.4.jar
+oshi-core-6.9.3.jar
+jna-5.18.1.jar
+jna-platform-5.18.1.jar
+slf4j-api-2.0.17.jar
+demx-agent.jar (shaded: jackson+oshi+jna+slf4j+DmJdbcDriver)

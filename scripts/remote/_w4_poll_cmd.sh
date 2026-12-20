@@ -1,1 +1,0 @@
-pw=$(cat /home/demxdev/w4-secrets/meta.pass); set -o pipefail; timeout 30 /dm/dmdbms/bin/disql "DEMX_W4/$pw@127.0.0.1:5237" < /tmp/w4c.sql > /tmp/w4out.txt 2>&1; echo disql_rc=$?; tr -d '\r' < /tmp/w4out.txt | tail -20; echo ---; tr -d '\r' < /tmp/w4out.txt | grep -E '^ *[0-9]+ *$' | tr '\n' ' '; echo; echo grep_rc=$?

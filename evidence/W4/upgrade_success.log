@@ -1,19 +1,19 @@
-[demx 2026-12-20 15:31:15] 升级: root=/home/demxdev/w4-fresh 旧jar=65e1d5a463ca13d611a05feae1a00376a4f7589c465cdc28a34824268fc8b797 新jar=65e1d5a463ca13d611a05feae1a00376a4f7589c465cdc28a34824268fc8b797 backup=/home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-153115
-[demx 2026-12-20 15:31:15] 新旧 jar 相同（继续：可能仅更新脚本/重跑检查）
-[demx 2026-12-20 15:31:15] == 1/6 升级前备份（jar/config/bin） ==
-[demx 2026-12-20 15:31:15] == 2/6 升级前 dexp 数据库备份 ==
-[demx 2026-12-20 15:31:19] DB 备份完成: 620478 bytes, sha256=acfde59d8ff8231a70811c6eb0c2b0dbf0e4cadc77ea96c60e0ddee991a7e941
-[demx 2026-12-20 15:31:19] == 3/6 停止平台 ==
-DEMX platform stopped (pid 1190166)
-[demx 2026-12-20 15:31:20] == 4/6 替换 jar/脚本（保留旧版本备份） ==
-[demx 2026-12-20 15:31:20] == 5/6 启动并等待健康检查 ==
-DEMX platform started (pid 1196435) at http://127.0.0.1:18087/
-[demx 2026-12-20 15:31:39] == 6/6 升级后检查 ==
+[demx 2026-12-20 20:30:53] 升级: root=/home/demxdev/w4-fresh 旧jar=801ff7036e517ed54e5a2513a2eda1a0d5c735a6dbcb581ccc8f8418eab5d9e1 新jar=801ff7036e517ed54e5a2513a2eda1a0d5c735a6dbcb581ccc8f8418eab5d9e1 backup=/home/demxdev/w4-secrets/upgrade-backups/upgrade-20261220-203053
+[demx 2026-12-20 20:30:53] 新旧 jar 相同（继续：可能仅更新脚本/重跑检查）
+[demx 2026-12-20 20:30:53] == 1/6 升级前备份（jar/config/bin） ==
+[demx 2026-12-20 20:30:54] == 2/6 升级前 dexp 数据库备份 ==
+[demx 2026-12-20 20:30:55] DB 备份完成: 2681449 bytes, sha256=ab1ff76c03467dfa427ca21f56ef46cbb60354f8efa3267dde690b681b1437de
+[demx 2026-12-20 20:30:56] == 3/6 停止平台 ==
+DEMX platform stopped (pid 1283323)
+[demx 2026-12-20 20:30:57] == 4/6 替换 jar/脚本（保留旧版本备份） ==
+[demx 2026-12-20 20:30:57] == 5/6 启动并等待健康检查 ==
+DEMX platform started (pid 1288486) at http://127.0.0.1:18087/
+[demx 2026-12-20 20:31:16] == 6/6 升级后检查 ==
 行号       DEMX_TABLE_COUNT    
 1          58
-已用时间: 21.050(毫秒). 执行号:9993201.
+已用时间: 16.071(毫秒). 执行号:11039101.
 行号       DEMX_SCHEMA_VERSIONS
 1          19
-已用时间: 0.376(毫秒). 执行号:9993202.
-UPGRADE_OK installDir=/home/demxdev/w4-fresh newJarSha256=65e1d5a463ca13d611a05feae1a00376a4f7589c465cdc28a34824268fc8b797 backupDir=/home/demxdev/w4-lead/evidence/W4/upgrade-backups/upgrade-20261220-153115
+已用时间: 0.284(毫秒). 执行号:11039102.
+UPGRADE_OK installDir=/home/demxdev/w4-fresh newJarSha256=801ff7036e517ed54e5a2513a2eda1a0d5c735a6dbcb581ccc8f8418eab5d9e1 backupDir=/home/demxdev/w4-secrets/upgrade-backups/upgrade-20261220-203053
 upgrade_rc=0

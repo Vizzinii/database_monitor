@@ -422,7 +422,7 @@ function CreateCommandDialog({ hostId, hostName, supported, caps, onClose, onCre
         env[line.slice(0, i).trim()] = line.slice(i + 1);
       }
       if (Object.keys(env).length > 0) {
-        if (!['LANG', 'LC_ALL', 'TZ'].every((k) => Object.keys(env).includes(k))) { setErr('env 仅允许键 LANG / LC_ALL / TZ'); return; }
+        if (!Object.keys(env).every((k) => ['LANG', 'LC_ALL', 'TZ'].includes(k))) { setErr('env 仅允许键 LANG / LC_ALL / TZ'); return; }
         if (Object.values(env).some((v) => v.length > 64 || !/^[A-Za-z0-9_./:+-]*$/.test(v))) { setErr('env 值仅允许字母数字 _ . / : + - 且 <= 64 字符'); return; }
         params.env = env;
       }
