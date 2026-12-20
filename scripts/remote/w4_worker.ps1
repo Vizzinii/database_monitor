@@ -28,7 +28,7 @@ switch ($Action) {
         $tmp = Join-Path $env:TEMP ('demx-w4-' + [guid]::NewGuid().ToString('N') + '.tgz')
         Push-Location $LocalDir
         try {
-            & tar.exe -czf $tmp --exclude=.git --exclude=target --exclude=node_modules --exclude=evidence --exclude='*.tgz' --exclude='*.baiduyun.*' --exclude=artifacts .
+            & tar.exe -czf $tmp --exclude=.git --exclude=target --exclude=node_modules --exclude=evidence --exclude='*.tgz' --exclude='*.baiduyun.*' --exclude=artifacts --exclude=dist/w4-windows --exclude=./build --exclude='*.zip' --exclude='*.dmp' .
             if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
             & scp.exe @scpArgs $tmp "demxdev@$($ep.HostName):$remoteDir-src.tgz"
             if ($LASTEXITCODE -ne 0) { throw 'scp failed' }

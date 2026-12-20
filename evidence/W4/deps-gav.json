@@ -1,0 +1,278 @@
+[
+ {
+  "group": "com.fasterxml",
+  "artifact": "classmate",
+  "version": "1.7.0",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "com.dameng",
+  "artifact": "DmJdbcDriver8",
+  "version": "8.1.4",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.hibernate.validator",
+  "artifact": "hibernate-validator",
+  "version": "8.0.1.Final",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "com.zaxxer",
+  "artifact": "HikariCP",
+  "version": "5.1.0",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "com.fasterxml.jackson.core",
+  "artifact": "jackson-annotations",
+  "version": "2.17.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "com.fasterxml.jackson.core",
+  "artifact": "jackson-core",
+  "version": "2.17.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "com.fasterxml.jackson.core",
+  "artifact": "jackson-databind",
+  "version": "2.17.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "com.fasterxml.jackson.datatype",
+  "artifact": "jackson-datatype-jdk8",
+  "version": "2.17.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "com.fasterxml.jackson.datatype",
+  "artifact": "jackson-datatype-jsr310",
+  "version": "2.17.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "com.fasterxml.jackson.module",
+  "artifact": "jackson-module-parameter-names",
+  "version": "2.17.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "jakarta.annotation",
+  "artifact": "jakarta.annotation-api",
+  "version": "2.1.1",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "jakarta.validation",
+  "artifact": "jakarta.validation-api",
+  "version": "3.0.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.jboss.logging",
+  "artifact": "jboss-logging",
+  "version": "3.5.3.Final",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.slf4j",
+  "artifact": "jcl-over-slf4j",
+  "version": "2.0.16",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.slf4j",
+  "artifact": "jul-to-slf4j",
+  "version": "2.0.16",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.apache.logging.log4j",
+  "artifact": "log4j-api",
+  "version": "2.23.1",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.apache.logging.log4j",
+  "artifact": "log4j-to-slf4j",
+  "version": "2.23.1",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "ch.qos.logback",
+  "artifact": "logback-classic",
+  "version": "1.5.11",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "ch.qos.logback",
+  "artifact": "logback-core",
+  "version": "1.5.11",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "io.micrometer",
+  "artifact": "micrometer-commons",
+  "version": "1.13.6",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "io.micrometer",
+  "artifact": "micrometer-observation",
+  "version": "1.13.6",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.slf4j",
+  "artifact": "slf4j-api",
+  "version": "2.0.16",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.yaml",
+  "artifact": "snakeyaml",
+  "version": "2.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-aop",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-beans",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework.boot",
+  "artifact": "spring-boot",
+  "version": "3.3.5",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework.boot",
+  "artifact": "spring-boot-autoconfigure",
+  "version": "3.3.5",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework.boot",
+  "artifact": "spring-boot-jarmode-tools",
+  "version": "3.3.5",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-context",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-core",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-expression",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-jcl",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-jdbc",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework.security",
+  "artifact": "spring-security-crypto",
+  "version": "6.3.4",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-tx",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-web",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.springframework",
+  "artifact": "spring-webmvc",
+  "version": "6.1.14",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.apache.sshd",
+  "artifact": "sshd-common",
+  "version": "2.13.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.apache.sshd",
+  "artifact": "sshd-core",
+  "version": "2.13.2",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.apache.tomcat.embed",
+  "artifact": "tomcat-embed-core",
+  "version": "10.1.31",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.apache.tomcat.embed",
+  "artifact": "tomcat-embed-el",
+  "version": "10.1.31",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.apache.tomcat.embed",
+  "artifact": "tomcat-embed-websocket",
+  "version": "10.1.31",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "net.java.dev.jna",
+  "artifact": "jna",
+  "version": "5.18.1",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "net.java.dev.jna",
+  "artifact": "jna-platform",
+  "version": "5.18.1",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "com.github.oshi",
+  "artifact": "oshi-core",
+  "version": "6.9.3",
+  "ecosystem": "Maven"
+ },
+ {
+  "group": "org.slf4j",
+  "artifact": "slf4j-api",
+  "version": "2.0.17",
+  "ecosystem": "Maven"
+ }
+]

@@ -1,0 +1,1 @@
+cd /home/demxdev/w4-lead && python3 scripts/remote/_w4_deps.py | tail -70

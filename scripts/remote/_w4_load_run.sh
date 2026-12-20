@@ -1,0 +1,1 @@
+cd /home/demxdev/w4-lead; python3 tests/w4_load.py evidence/W4/w4_load_result.json 160 4 | tail -30

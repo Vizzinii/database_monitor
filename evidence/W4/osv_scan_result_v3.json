@@ -1,0 +1,171 @@
+{
+ "time": "2026-12-20T08:00:03.926Z",
+ "source": "https://api.osv.dev/v1/query",
+ "note": "after Spring Boot 3.5.16 + Jackson 2.22.4 + log4j 2.26.1",
+ "packages": 27,
+ "packagesWithVulns": 0,
+ "results": [
+  {
+   "group": "ch.qos.logback",
+   "artifact": "logback-classic",
+   "version": "1.5.34",
+   "vulns": []
+  },
+  {
+   "group": "ch.qos.logback",
+   "artifact": "logback-core",
+   "version": "1.5.34",
+   "vulns": []
+  },
+  {
+   "group": "com.fasterxml.jackson.core",
+   "artifact": "jackson-annotations",
+   "version": "2.22",
+   "vulns": []
+  },
+  {
+   "group": "com.fasterxml.jackson.core",
+   "artifact": "jackson-core",
+   "version": "2.22.4",
+   "vulns": []
+  },
+  {
+   "group": "com.fasterxml.jackson.core",
+   "artifact": "jackson-databind",
+   "version": "2.22.4",
+   "vulns": []
+  },
+  {
+   "group": "com.fasterxml.jackson.datatype",
+   "artifact": "jackson-datatype-jdk8",
+   "version": "2.22.4",
+   "vulns": []
+  },
+  {
+   "group": "com.fasterxml.jackson.datatype",
+   "artifact": "jackson-datatype-jsr310",
+   "version": "2.22.4",
+   "vulns": []
+  },
+  {
+   "group": "com.fasterxml.jackson.module",
+   "artifact": "jackson-module-parameter-names",
+   "version": "2.22.4",
+   "vulns": []
+  },
+  {
+   "group": "com.fasterxml",
+   "artifact": "classmate",
+   "version": "1.7.3",
+   "vulns": []
+  },
+  {
+   "group": "com.github.oshi",
+   "artifact": "oshi-core",
+   "version": "6.9.3",
+   "vulns": []
+  },
+  {
+   "group": "com.zaxxer",
+   "artifact": "HikariCP",
+   "version": "6.3.3",
+   "vulns": []
+  },
+  {
+   "group": "jakarta.annotation",
+   "artifact": "jakarta.annotation-api",
+   "version": "2.1.1",
+   "vulns": []
+  },
+  {
+   "group": "jakarta.validation",
+   "artifact": "jakarta.validation-api",
+   "version": "3.0.2",
+   "vulns": []
+  },
+  {
+   "group": "org.apache.logging.log4j",
+   "artifact": "log4j-api",
+   "version": "2.26.1",
+   "vulns": []
+  },
+  {
+   "group": "org.apache.logging.log4j",
+   "artifact": "log4j-to-slf4j",
+   "version": "2.26.1",
+   "vulns": []
+  },
+  {
+   "group": "org.apache.sshd",
+   "artifact": "sshd-common",
+   "version": "2.13.2",
+   "vulns": []
+  },
+  {
+   "group": "org.apache.sshd",
+   "artifact": "sshd-core",
+   "version": "2.13.2",
+   "vulns": []
+  },
+  {
+   "group": "org.hibernate.validator",
+   "artifact": "hibernate-validator",
+   "version": "8.0.3.Final",
+   "vulns": []
+  },
+  {
+   "group": "org.jboss.logging",
+   "artifact": "jboss-logging",
+   "version": "3.6.3.Final",
+   "vulns": []
+  },
+  {
+   "group": "org.slf4j",
+   "artifact": "jcl-over-slf4j",
+   "version": "2.0.18",
+   "vulns": []
+  },
+  {
+   "group": "org.slf4j",
+   "artifact": "jul-to-slf4j",
+   "version": "2.0.18",
+   "vulns": []
+  },
+  {
+   "group": "org.slf4j",
+   "artifact": "slf4j-api",
+   "version": "2.0.17",
+   "vulns": []
+  },
+  {
+   "group": "org.slf4j",
+   "artifact": "slf4j-api",
+   "version": "2.0.18",
+   "vulns": []
+  },
+  {
+   "group": "org.yaml",
+   "artifact": "snakeyaml",
+   "version": "2.4",
+   "vulns": []
+  },
+  {
+   "group": "net.java.dev.jna",
+   "artifact": "jna",
+   "version": "5.18.1",
+   "vulns": []
+  },
+  {
+   "group": "net.java.dev.jna",
+   "artifact": "jna-platform",
+   "version": "5.18.1",
+   "vulns": []
+  },
+  {
+   "group": "com.dameng",
+   "artifact": "DmJdbcDriver8",
+   "version": "8.1.4",
+   "vulns": []
+  }
+ ]
+}

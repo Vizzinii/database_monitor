@@ -1,0 +1,46 @@
+{
+ "suite": "w4_load",
+ "note": "Functional VM 2 vCPU/2.9GB shared with 2 Agents and one DM8 instance; NOT a capacity conclusion (target environment 8 vCPU/16GB is unavailable).",
+ "time": "2026-12-20T15:34:39",
+ "batches": 160,
+ "concurrency": 4,
+ "samplesPerBatch": 14,
+ "reportOk": 160,
+ "reportFailed": {},
+ "reportLatencyMs": {
+  "p50": 19.36,
+  "p95": 35.06,
+  "p99": 43.06,
+  "max": 47.5
+ },
+ "ingestElapsedSec": 0.83,
+ "reportsPerSec": 193.83,
+ "samplesAccepted": 2240,
+ "acceptedDeltaByStats": 160,
+ "queryLatencyMs": {
+  "hosts": {
+   "p50": 16.86,
+   "p95": 27.29,
+   "max": 32.52,
+   "status": 200
+  },
+  "samples": {
+   "p50": 4.71,
+   "p95": 6.48,
+   "max": 9.16,
+   "status": 200
+  },
+  "ingestStats": {
+   "p50": 3.22,
+   "p95": 6.99,
+   "max": 13.59,
+   "status": 200
+  },
+  "metricQuery24h": {
+   "p50": 3.05,
+   "p95": 3.85,
+   "max": 6.72,
+   "status": 200
+  }
+ }
+}
