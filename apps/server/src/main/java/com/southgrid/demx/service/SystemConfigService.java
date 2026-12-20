@@ -53,6 +53,8 @@ public class SystemConfigService implements ApplicationRunner {
         DEFAULTS.put("notify_retry_base_sec", "30");
         DEFAULTS.put("snapshot_retention_days", "30");
         DEFAULTS.put("agent_script_enabled", "0");
+        DEFAULTS.put("agent_process_enabled", "0");
+        DEFAULTS.put("agent_process_services", "");
         DEFAULTS.put("inspect_retention_days", "90");
         DEFAULTS.put("custom_run_retention_days", "90");
         DEFAULTS.put("batch_run_retention_days", "90");
@@ -72,6 +74,7 @@ public class SystemConfigService implements ApplicationRunner {
         NUMERIC_BOUNDS.put("notify_retry_base_sec", new int[] {1, 3600});
         NUMERIC_BOUNDS.put("snapshot_retention_days", new int[] {1, 3650});
         NUMERIC_BOUNDS.put("agent_script_enabled", new int[] {0, 1});
+        NUMERIC_BOUNDS.put("agent_process_enabled", new int[] {0, 1});
         NUMERIC_BOUNDS.put("inspect_retention_days", new int[] {1, 3650});
         NUMERIC_BOUNDS.put("custom_run_retention_days", new int[] {1, 3650});
         NUMERIC_BOUNDS.put("batch_run_retention_days", new int[] {1, 3650});
@@ -79,6 +82,8 @@ public class SystemConfigService implements ApplicationRunner {
         NUMERIC_BOUNDS.put("api_token_default_ttl_sec", new int[] {60, 604800});
         NUMERIC_BOUNDS.put("job_run_log_retention_days", new int[] {1, 365});
         GROUP.put("agent_script_enabled", "日常运维与安全");
+        GROUP.put("agent_process_enabled", "日常运维与安全");
+        GROUP.put("agent_process_services", "日常运维与安全");
         GROUP.put("inspect_retention_days", "日常运维与安全");
         GROUP.put("custom_run_retention_days", "日常运维与安全");
         GROUP.put("batch_run_retention_days", "日常运维与安全");
@@ -238,7 +243,8 @@ public class SystemConfigService implements ApplicationRunner {
             m.put("description", row.get("description"));
             m.put("group", GROUP.getOrDefault(key, "其他"));
             m.put("editable", true);
-            m.put("type", masked ? "SECRET" : ("agent_script_enabled".equals(key) ? "BOOL" : "INT"));
+            m.put("type", masked ? "SECRET" : ("agent_script_enabled".equals(key) || "agent_process_enabled".equals(key)
+                ? "BOOL" : ("agent_process_services".equals(key) ? "STRING" : "INT")));
             int[] bounds = NUMERIC_BOUNDS.get(key);
             if (bounds != null) {
                 m.put("min", bounds[0]);
@@ -267,6 +273,10 @@ public class SystemConfigService implements ApplicationRunner {
             if (v.length() < 8 || v.length() > 128) {
                 throw ApiException.badRequest("service_key 长度需为 8-128 字符");
             }
+            return;
+        }
+        if ("agent_process_services".equals(key)) {
+            validateServiceList(v);
             return;
         }
         int[] bounds = NUMERIC_BOUNDS.get(key);
@@ -321,6 +331,29 @@ public class SystemConfigService implements ApplicationRunner {
             }
             return resp;
         }
+        if ("agent_process_services".equals(key)) {
+            // W4.2 服务白名单（字符串配置）：仅允许 systemd unit 名（无 shell 元字符），逗号分隔、最多 32 项。
+            validateServiceList(value);
+            String normalized = normalizeServiceList(value);
+            if (configs.systemConfig(key) == null) {
+                configs.insertSystemConfig(key, normalized, false, defaultDescription(key), now);
+            } else {
+                configs.updateSystemConfig(key, normalized, now);
+            }
+            configs.bumpConfigVersion(now);
+            Map<String, Object> resp = new LinkedHashMap<>();
+            resp.put("configKey", key);
+            resp.put("configValue", normalized);
+            resp.put("saved", true);
+            resp.put("updatedAt", times.iso(now));
+            if (audit != null) {
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("configKey", key);
+                d.put("configValue", normalized);
+                audit.success("system.config.update", "SYSTEM_CONFIG", key, d);
+            }
+            return resp;
+        }
         int[] bounds = NUMERIC_BOUNDS.get(key);
         int number;
         try {
@@ -337,7 +370,7 @@ public class SystemConfigService implements ApplicationRunner {
         } else {
             configs.updateSystemConfig(key, Integer.toString(number), now);
         }
-        if ("agent_script_enabled".equals(key)) {
+        if ("agent_script_enabled".equals(key) || "agent_process_enabled".equals(key)) {
             // W3 审计整改 P0-3：脚本总开关变化必须 bump configVersion，Agent 下一次心跳即重取配置。
             configs.bumpConfigVersion(now);
         }
@@ -357,5 +390,42 @@ public class SystemConfigService implements ApplicationRunner {
             audit.success("system.config.update", "SYSTEM_CONFIG", key, d);
         }
         return resp;
+    }
+
+    private static final String PROCESS_SERVICE_REGEX = "[A-Za-z0-9][A-Za-z0-9_.@-]{0,79}";
+
+    private static String normalizeServiceList(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String part : raw.split(",")) {
+            String s = part.trim();
+            if (!s.isEmpty()) {
+                out.add(s);
+            }
+        }
+        return String.join(",", out);
+    }
+
+    private static void validateServiceList(String raw) {
+        if (raw == null) {
+            throw ApiException.badRequest("agent_process_services 不能为空值");
+        }
+        java.util.List<String> items = new java.util.ArrayList<>();
+        for (String part : raw.split(",")) {
+            String s = part.trim();
+            if (!s.isEmpty()) {
+                items.add(s);
+            }
+        }
+        if (items.size() > 32) {
+            throw ApiException.badRequest("agent_process_services 最多 32 个服务名");
+        }
+        for (String s : items) {
+            if (!s.matches(PROCESS_SERVICE_REGEX)) {
+                throw ApiException.badRequest("agent_process_services 含非法服务名（仅允许字母数字 _ . @ -，首字符字母/数字，<=80）");
+            }
+        }
     }
 }

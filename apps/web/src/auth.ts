@@ -183,12 +183,20 @@ export const COMMAND_TYPES: { value: string; label: string; hint: string }[] = [
   { value: 'agent.ping', label: 'agent.ping · 连通性探测', hint: '让 Agent 立即回传平台时间/版本，验证命令通道可用。' },
   { value: 'agent.sync_config', label: 'agent.sync_config · 立即同步配置', hint: '让 Agent 立刻重新拉取配置（采集频率、监控对象等）。' },
   { value: 'collect.now', label: 'collect.now · 立即采集', hint: '让 Agent 立即执行一次主机/已启用数据库采集。' },
+  { value: 'script.run', label: 'script.run · 受控脚本（W3/W4）', hint: '内联 sh 脚本，必须附带 SHA-256；增强参数 args/cwd/env/outputLimit 需 Agent exec.v2 能力。平台侧 agent_script_enabled 默认关。' },
+  { value: 'process.start', label: 'process.start · 启动受管服务（W4）', hint: '仅对本机白名单内的 systemd unit 以 argv 方式执行 systemctl start；平台与 Agent 双重白名单，默认关闭。' },
+  { value: 'process.stop', label: 'process.stop · 停止受管服务（W4）', hint: '仅对本机白名单内的 systemd unit 以 argv 方式执行 systemctl stop；平台与 Agent 双重白名单，默认关闭。' },
+  { value: 'process.restart', label: 'process.restart · 重启受管服务（W4）', hint: '仅对本机白名单内的 systemd unit 以 argv 方式执行 systemctl restart；平台与 Agent 双重白名单，默认关闭。' },
 ];
 
 export function commandTypeLabel(type?: string | null): string {
   if (type === 'agent.ping') return '连通性探测';
   if (type === 'agent.sync_config') return '立即同步配置';
   if (type === 'collect.now') return '立即采集';
+  if (type === 'script.run') return '受控脚本';
+  if (type === 'process.start') return '启动服务';
+  if (type === 'process.stop') return '停止服务';
+  if (type === 'process.restart') return '重启服务';
   return type || '—';
 }
 

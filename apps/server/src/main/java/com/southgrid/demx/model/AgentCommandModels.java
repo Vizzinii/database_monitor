@@ -26,6 +26,10 @@ public final class AgentCommandModels {
                                        String startedAt, String finishedAt, Long durationMs, Integer attempt) {
     }
 
+    /** W4.2：Agent 租约续期请求 POST /agent/commands/{commandId}/lease（attempt 必须为当前尝试）。 */
+    public record CommandLeaseRequest(Integer attempt) {
+    }
+
     /**
      * AGENT_COMMAND 行投影（含 LEFT JOIN HOST 得到的 hostId，AGENT_COMMAND 表本身按契约不含 HOST_ID）。
      * 状态：PENDING/CLAIMED/RUNNING/SUCCEEDED/FAILED/TIMEOUT/CANCELLED/EXPIRED。
@@ -35,6 +39,6 @@ public final class AgentCommandModels {
                                   LocalDateTime createdAt, LocalDateTime expiresAt, LocalDateTime claimedAt,
                                   LocalDateTime leaseUntil, LocalDateTime startedAt, LocalDateTime finishedAt,
                                   Integer timeoutSec, int attempts, String resultCode, String resultMessage,
-                                  String resultJson) {
+                                  String resultJson, int leaseRenewals, LocalDateTime cancelAckAt) {
     }
 }

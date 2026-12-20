@@ -160,8 +160,16 @@ public final class AgentMain {
         // W1.6：心跳/配置/上报/探针/命令各自独立线程；采集由 CollectionScheduler 独立调度。
         this.scheduler = new CollectionScheduler(new SchedulerListener());
         this.scheduler.start();
+        // W4.2：脚本/进程双重白名单 + cwd 根 + 持久化命令台账（data/command-state/，默认 200 条）。
+        AgentCommandHandler.Options commandOptions = new AgentCommandHandler.Options();
+        commandOptions.scriptAllowed = () -> config.allowScripts;
+        commandOptions.processControlAllowed = config.allowProcessControl;
+        commandOptions.processServices = config.allowedProcessServices;
+        commandOptions.scriptCwdRoots = config.scriptCwdRoots;
+        commandOptions.stateDir = config.commandStateDir;
+        commandOptions.maxEntries = config.commandStateMaxEntries;
         this.commandHandler = new AgentCommandHandler(client, () -> agentId, () -> config.agentKey,
-            new CommandActions(), () -> config.allowScripts);
+            new CommandActions(), commandOptions);
 
         final long[] lastHeartbeatAt = {0};
         final long[] lastProbePollAt = {0};

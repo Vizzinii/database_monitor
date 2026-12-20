@@ -10,6 +10,7 @@ import {
   commandStatusTone, commandTypeLabel,
 } from '../auth';
 import { IconDatabase, IconMonitor, IconPlay, IconRefresh, IconStop, IconTerminal } from '../Icons';
+import { sha256Hex } from '../sha256';
 
 const STATUS_FILTERS: { value: string; label: string }[] = [
   { value: '', label: '全部状态' },
@@ -247,11 +248,19 @@ export default function HostCommandsPage() {
                           <div className="sub-small muted">#{c.id}</div>
                         </td>
                         <td><div>{commandTypeLabel(c.type)}</div><div className="mono small muted">{c.type}</div></td>
-                        <td><CommandBadge status={c.status} /></td>
+                        <td>
+                          <CommandBadge status={c.status} />
+                          {commandActionable(c.status) && c.leaseUntil && (
+                            <div className="sub-small muted" title="租约到期时间（Agent 执行中会周期续期）">租约至 {fmtTime(c.leaseUntil)}</div>
+                          )}
+                          {c.status === 'CANCELLED' && (
+                            <div className="sub-small muted" data-testid={`command-cancel-ack-${c.id}`}>{c.cancelAckAt ? '取消已确认' : '取消待确认'}</div>
+                          )}
+                        </td>
                         <td>{fmtTime(c.createdAt)}</td>
                         <td className="small">{c.createdBy ?? '—'}</td>
                         <td>{fmtTime(c.finishedAt)}</td>
-                        <td>{c.attempts ?? 0}</td>
+                        <td>{c.attempts ?? 0}{(c.leaseRenewals ?? 0) > 0 && <div className="sub-small muted" title="租约续期次数">续租 {c.leaseRenewals}</div>}</td>
                         <td className="small cmd-result-cell" title={resultSummary || undefined}>
                           {resultSummary ? <span className={tone === 'err' ? 'err-text' : ''}>{resultSummary}</span> : <span className="muted">—</span>}
                         </td>
@@ -277,8 +286,12 @@ export default function HostCommandsPage() {
               <button type="button" className="btn btn-sm" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} data-testid="commands-next">下一页</button>
             </div>
             <div className="table-foot-note">
-              W1 命令白名单：<code>agent.ping</code>（连通性探测）、<code>agent.sync_config</code>（立即同步配置）、<code>collect.now</code>（立即采集）。
-              不开放任意 shell/脚本/文件写。仅 PENDING/CLAIMED/RUNNING 可取消；已终态取消返回 409 <code>COMMAND_ALREADY_FINISHED</code>。
+              命令白名单：<code>agent.ping</code>（连通性探测）、<code>agent.sync_config</code>（立即同步配置）、<code>collect.now</code>（立即采集）；
+              W3 <code>script.run</code>（内联脚本 + SHA-256，需 <code>agent_script_enabled=1</code> 与 Agent <code>script.v1</code>，增强参数需 <code>exec.v2</code>）；
+              W4 <code>process.start/stop/restart</code>（仅白名单内的 systemd unit，需 <code>agent_process_enabled=1</code> 与 Agent <code>proc.v1</code>，argv 执行不经 shell）。
+              不开放任意 shell/文件写。仅 PENDING/CLAIMED/RUNNING 可取消；已终态取消返回 409 <code>COMMAND_ALREADY_FINISHED</code>。
+              取消先置 CANCELLED，Agent 在执行中查询到取消通知后会尽力终止进程树并回传实际终态（终态不覆盖，回执 200 duplicate）；
+              “取消确认时间”为空表示 Agent 尚未确认。执行中的命令由 Agent 定期续租（续租次数见详情），续租后服务端不再按 startedAt 误判超时，租约到期仍可重领（attempts ≤ 3）。
               命令按当前账号的主机授权范围过滤；旧版 Agent（v1.1）不进入命令路径，页面显示“待升级”。
             </div>
           </div>
@@ -290,6 +303,7 @@ export default function HostCommandsPage() {
           hostId={id || ''}
           hostName={host?.name || `主机 #${id}`}
           supported={supported}
+          caps={capabilityKnown ? agentCapabilities(agent) : null}
           onClose={() => setCreating(false)}
           onCreated={async (cmd) => {
             setCreating(false);
@@ -335,10 +349,12 @@ export function CommandBadge({ status }: { status?: CommandStatus | null }) {
   return <span className={cls} data-command-status={status || ''}>{commandStatusLabel(status)}</span>;
 }
 
-function CreateCommandDialog({ hostId, hostName, supported, onClose, onCreated }: {
+function CreateCommandDialog({ hostId, hostName, supported, caps, onClose, onCreated }: {
   hostId: string;
   hostName: string;
   supported: boolean;
+  /** null = 能力未知（允许提交，由服务端判定）；数组 = 已注册的 Agent 能力（用于隐藏不支持的 W4 类型）。 */
+  caps: string[] | null;
   onClose: () => void;
   onCreated: (cmd: AgentCommand) => Promise<void>;
 }) {
@@ -346,6 +362,12 @@ function CreateCommandDialog({ hostId, hostName, supported, onClose, onCreated }
   const [target, setTarget] = useState('ALL');
   const [timeoutSec, setTimeoutSec] = useState('30');
   const [expiresInSec, setExpiresInSec] = useState('300');
+  const [script, setScript] = useState('');
+  const [argsText, setArgsText] = useState('');
+  const [cwd, setCwd] = useState('');
+  const [envText, setEnvText] = useState('');
+  const [outputLimit, setOutputLimit] = useState('3000');
+  const [service, setService] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(() => {
     try {
       if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') return (crypto as any).randomUUID();
@@ -355,15 +377,65 @@ function CreateCommandDialog({ hostId, hostName, supported, onClose, onCreated }
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const hint = COMMAND_TYPES.find((t) => t.value === type)?.hint || '';
+  const isScript = type === 'script.run';
+  const isProcess = type.startsWith('process.');
+  const hasScript = caps === null || caps.includes('script.v1');
+  const hasExecV2 = caps === null || caps.includes('exec.v2');
+  const hasProc = caps === null || caps.includes('proc.v1');
+  // 只列出该 Agent 声明了能力的 W4 类型；未声明时不列出（服务端仍会 409/400 校验）。
+  const typeOptions = COMMAND_TYPES.filter((t) => {
+    if (t.value === 'script.run') return hasScript;
+    if (t.value.startsWith('process.')) return hasProc;
+    return true;
+  });
+  const maxTimeout = isScript ? 120 : isProcess ? 60 : 300;
 
   async function submit() {
     setErr(null);
     if (!supported) { setErr('当前 Agent 版本不支持远程命令（待升级至 v1.2）'); return; }
     const timeout = Number(timeoutSec);
-    if (!Number.isInteger(timeout) || timeout < 1 || timeout > 3600) { setErr('超时时间须为 1–3600 的整数（秒）'); return; }
+    if (!Number.isInteger(timeout) || timeout < 1 || timeout > maxTimeout) { setErr(`超时时间须为 1–${maxTimeout} 的整数（秒）`); return; }
     const expires = Number(expiresInSec);
-    if (!Number.isInteger(expires) || expires < 1 || expires > 86400) { setErr('有效期须为 1–86400 的整数（秒）'); return; }
-    const params: Record<string, unknown> = type === 'collect.now' ? { target } : {};
+    if (!Number.isInteger(expires) || expires < 10 || expires > 86400 || expires < timeout) { setErr('有效期须为 10–86400 且 >= 超时的整数（秒）'); return; }
+    let params: Record<string, unknown> = {};
+    if (type === 'collect.now') {
+      params = { target };
+    } else if (isScript) {
+      if (!script.trim()) { setErr('script 不能为空'); return; }
+      if (script.length > 4000) { setErr('script 不能超过 4000 字符'); return; }
+      params = { script, sha256: sha256Hex(script), interpreter: 'sh' };
+      const args = argsText.split(/\r?\n/).filter((a) => a.length > 0);
+      if (args.length > 0) {
+        if (args.length > 32) { setErr('args 最多 32 项'); return; }
+        if (args.some((a) => a.length > 512 || /[\x00-\x1f\x7f]/.test(a))) { setErr('args 单项 <= 512 且不能含控制字符'); return; }
+        if (args.join('').length > 2000) { setErr('args 总长度不能超过 2000 字符'); return; }
+        params.args = args;
+      }
+      if (cwd.trim()) {
+        if (!cwd.trim().startsWith('/') || cwd.split('/').includes('..')) { setErr('cwd 必须是绝对路径且不能含 ..'); return; }
+        params.cwd = cwd.trim();
+      }
+      const env: Record<string, string> = {};
+      for (const line of envText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+        const i = line.indexOf('=');
+        if (i <= 0) { setErr('env 每行格式为 KEY=VALUE'); return; }
+        env[line.slice(0, i).trim()] = line.slice(i + 1);
+      }
+      if (Object.keys(env).length > 0) {
+        if (!['LANG', 'LC_ALL', 'TZ'].every((k) => Object.keys(env).includes(k))) { setErr('env 仅允许键 LANG / LC_ALL / TZ'); return; }
+        if (Object.values(env).some((v) => v.length > 64 || !/^[A-Za-z0-9_./:+-]*$/.test(v))) { setErr('env 值仅允许字母数字 _ . / : + - 且 <= 64 字符'); return; }
+        params.env = env;
+      }
+      if (outputLimit.trim() !== '' && outputLimit.trim() !== '3000') {
+        const ol = Number(outputLimit);
+        if (!Number.isInteger(ol) || ol < 256 || ol > 3000) { setErr('outputLimit 范围 256–3000 的整数'); return; }
+        params.outputLimit = ol;
+      }
+    } else if (isProcess) {
+      if (!service.trim()) { setErr('service（systemd unit 名）必填'); return; }
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.@-]{0,79}$/.test(service.trim())) { setErr('service 必须匹配合法 systemd unit 名（字母数字 _ . @ -，首字符字母/数字）'); return; }
+      params = { service: service.trim() };
+    }
     setBusy(true);
     try {
       const cmd = await commandsApi.create(hostId, {
@@ -382,7 +454,7 @@ function CreateCommandDialog({ hostId, hostName, supported, onClose, onCreated }
   }
 
   return (
-    <Modal title={`新建远程命令 - ${hostName}`} onClose={busy ? () => undefined : onClose} width={600} testId="command-create-dialog"
+    <Modal title={`新建远程命令 - ${hostName}`} onClose={busy ? () => undefined : onClose} width={640} testId="command-create-dialog"
       footer={<>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>取消</button>
         <button type="button" className="btn btn-primary" onClick={() => void submit()} disabled={busy || !supported} data-testid="command-create-submit">{busy ? '创建中…' : '创建命令'}</button>
@@ -390,7 +462,7 @@ function CreateCommandDialog({ hostId, hostName, supported, onClose, onCreated }
       <div className="form-grid">
         <label className="form-label">命令类型<span className="req">*</span></label>
         <select className="input" value={type} onChange={(e) => setType(e.target.value)} disabled={busy} data-testid="command-type-select">
-          {COMMAND_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          {typeOptions.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
         <label className="form-label">参数</label>
         <div>
@@ -402,6 +474,26 @@ function CreateCommandDialog({ hostId, hostName, supported, onClose, onCreated }
                 <option value="HOST">HOST（仅主机）</option>
               </select>
             </label>
+          ) : isScript ? (
+            <div className="form-grid">
+              <label className="form-label">脚本（sh）<span className="req">*</span></label>
+              <textarea className="input mono small" rows={5} value={script} onChange={(e) => setScript(e.target.value)} disabled={busy} data-testid="command-script-input" placeholder="echo hello" />
+              <div className="form-hint">提交时自动计算 SHA-256（script 必须不超过 4000 字符）；以 /bin/sh -c script demx-script &lt;args...&gt; 执行，脚本内容不拼接 shell 字符串。</div>
+              <label className="form-label">args（每行一个）</label>
+              <textarea className="input mono small" rows={2} value={argsText} onChange={(e) => setArgsText(e.target.value)} disabled={busy || !hasExecV2} data-testid="command-script-args" placeholder="参数作为独立 argv 传给脚本（$1、$2…），不经过 shell 解析" />
+              <label className="form-label">cwd（可选）</label>
+              <input className="input mono small" value={cwd} onChange={(e) => setCwd(e.target.value)} disabled={busy || !hasExecV2} data-testid="command-script-cwd" placeholder="/var/log（必须在 Agent 的 agent.exec.cwd.roots 白名单内）" />
+              <label className="form-label">env（每行 KEY=VALUE）</label>
+              <textarea className="input mono small" rows={2} value={envText} onChange={(e) => setEnvText(e.target.value)} disabled={busy || !hasExecV2} data-testid="command-script-env" placeholder="TZ=UTC（仅允许 LANG / LC_ALL / TZ）" />
+              <label className="form-label">outputLimit（字符）</label>
+              <input className="input" value={outputLimit} onChange={(e) => setOutputLimit(e.target.value)} disabled={busy || !hasExecV2} inputMode="numeric" data-testid="command-script-output-limit" />
+              {!hasExecV2 && <div className="form-warn">该 Agent 未声明 exec.v2：只能提交旧参数（script + sha256），args/cwd/env/outputLimit 不可用（服务端 409 AGENT_UPGRADE_REQUIRED）。</div>}
+            </div>
+          ) : isProcess ? (
+            <div>
+              <input className="input mono" value={service} onChange={(e) => setService(e.target.value)} disabled={busy} data-testid="command-process-service" placeholder="demx-agent.service（必须匹配 ^[A-Za-z0-9][A-Za-z0-9_.@-]{0,79}$）" />
+              <div className="form-hint">仅 systemd 受管服务：Agent 以 argv 方式调用 systemctl 执行，不经 shell；需平台 agent_process_enabled=1、agent_process_services 白名单与 Agent 本地 agent.process.enabled / agent.process.services 双重允许。</div>
+            </div>
           ) : <span className="muted small">无参数（{'{}'}）</span>}
         </div>
         <label className="form-label">超时（秒）<span className="req">*</span></label>
@@ -411,7 +503,7 @@ function CreateCommandDialog({ hostId, hostName, supported, onClose, onCreated }
         <label className="form-label">幂等键</label>
         <input className="input mono small" value={idempotencyKey} onChange={(e) => setIdempotencyKey(e.target.value)} disabled={busy} data-testid="command-idempotency-key" />
       </div>
-      <div className="form-hint">{hint} 命令由 Agent 主动出站领取（平台不发起入站连接）；超时/过期由服务端后台任务标记。</div>
+      <div className="form-hint">{hint} 命令由 Agent 主动出站领取（平台不发起入站连接）；超时/过期由服务端后台任务标记，执行中的命令由 Agent 每轮续租并查询取消通知。超时上限：script.run 120s、process.* 60s。</div>
       {!supported && <div className="form-warn">当前 Agent 版本不支持远程命令（待升级至 v1.2）。</div>}
       {err && <div className="form-error" role="alert" data-testid="command-create-error">{err}</div>}
     </Modal>
@@ -462,6 +554,8 @@ function CommandDetailDialog({ cmd, onClose, onRefresh, onCancel, canExecute, ca
         <div><dt>完成时间</dt><dd>{fmtTime(cmd.finishedAt)}</dd></div>
         <div><dt>超时设置</dt><dd>{cmd.timeoutSec ?? '—'} 秒</dd></div>
         <div><dt>尝试次数</dt><dd>{cmd.attempts ?? 0}</dd></div>
+        <div><dt>租约续期次数</dt><dd>{cmd.leaseRenewals ?? 0}</dd></div>
+        <div><dt>取消确认时间</dt><dd>{cmd.status === 'CANCELLED' ? (cmd.cancelAckAt ? fmtTime(cmd.cancelAckAt) : '尚未确认（Agent 下次轮询/回执）') : '—'}</dd></div>
         <div><dt>耗时</dt><dd>{cmd.durationMs != null ? `${cmd.durationMs} ms` : '—'}</dd></div>
         <div><dt>幂等键</dt><dd className="mono small">{cmd.idempotencyKey || '—'}</dd></div>
       </dl>
@@ -476,7 +570,7 @@ function CommandDetailDialog({ cmd, onClose, onRefresh, onCancel, canExecute, ca
           {cmd.error && <div className="err-text">错误：{cmd.error}</div>}
         </div>
       )}
-      {!commandActionable(cmd.status) && <div className="form-hint">该命令已处于终态（{commandStatusLabel(cmd.status)}），不能再取消或修改结果；重复回执不会覆盖终态。</div>}
+      {!commandActionable(cmd.status) && <div className="form-hint">该命令已处于终态（{commandStatusLabel(cmd.status)}），不能再取消或修改结果；重复回执不会覆盖终态。{cmd.status === 'CANCELLED' && !cmd.cancelAckAt ? ' 取消已下发，等待 Agent 确认（执行中的进程树会被尽力终止）。' : ''}</div>}
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>
   );

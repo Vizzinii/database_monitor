@@ -16,3 +16,12 @@ host.sample.window.ms=1000
 state.file=data/state.properties
 # W3：Agent 本地脚本执行开关（默认 false；平台 agent_script_enabled=1 时还需本项为 true 才执行 script.run/SCRIPT 自定义监控）
 agent.exec.allowScripts=false
+# W4.2：script.run.cwd 允许的根目录白名单（逗号分隔绝对路径；空=禁止 cwd。Agent 以 realpath 判定，防符号链接逃逸）
+agent.exec.cwd.roots=
+# W4.2：受管 systemd 服务控制（默认 false；平台 agent_process_enabled=1 + agent_process_services 白名单 + 本项 + 下方本地白名单 四重门禁）
+agent.process.enabled=false
+# W4.2：Agent 本地允许控制的 systemd unit 名（逗号分隔；空=不允许任何服务；须匹配 ^[A-Za-z0-9][A-Za-z0-9_.@-]{0,79}$）
+agent.process.services=
+# W4.2：命令执行台账目录（0600 文件，默认 200 条；执行前落 STARTED、终态落 DONE+pending 回执，重启去重/续发）
+command.state.dir=data/command-state
+command.state.max.entries=200

@@ -609,3 +609,151 @@ Agent 注册时 `capabilities` 在原有 `host,db,probe,commands.v1,agent.ping,a
 
 结果体：`SUCCEEDED`+resultCode=SCRIPT_OK 或 FAILED(`SCRIPT_FAILED`)/TIMEOUT(`SCRIPT_TIMEOUT`)。
 仍不开放任意交互式 shell 会话、文件写 API 或进程控制命令。
+
+---
+
+## 12. 协议 v1.4（W4.2 增量）：完整远程执行引擎——增强 script.run、受管服务启停、租约续期、取消下发
+
+> 2026-12-20 追加；v1.1–v1.3 的注册、心跳、上报、探针、深度快照、自定义监控与旧 `script.run` 参数全部保持兼容。
+> 实现：`agents/demx-agent/.../{AgentCommandHandler,ScriptExecutor,CommandLedger,AgentConfig,AgentProtocol,PlatformClient,CustomMonitorExecutor}.java`；
+> `apps/server/.../{AgentCommandService,AgentCommandStore,JdbcAgentCommandStore,AgentCommandAgentController,SystemConfigService}.java`；`V018__w4_remote_exec.sql`。
+
+### 12.1 版本与能力
+
+- Agent 注册 `protocolVersion="1.4"`；`capabilities` 在原有基础上追加 **`exec.v2`**（script.run 增强参数）与 **`proc.v1`**（process.*）。
+- 平台只对声明对应能力的 Agent 接受：`script.v1`（旧 script.run）是 `exec.v2` 的前提；`process.*` 需要 `proc.v1`；
+  所有命令类型仍需要 `commands.v1`。缺能力 → `409 AGENT_UPGRADE_REQUIRED`，不会静默降级。
+- 旧 v1.3 Agent 仍可用旧 `script.run` 参数；旧 v1.2 Agent 行为不变；旧 v1.1 Agent 不进入命令路径。
+
+### 12.2 script.run 参数扩展（需要 `exec.v2`）
+
+基础参数及语义与 §11.4 一致（`script`、`sha256`、`interpreter="sh"`、`label`；`script` ≤4000，sha256 必须与内容匹配；
+`timeoutSec` 1–120）。v1.4 新增（出现任意一项即要求 `exec.v2`）：
+
+| 参数 | 类型/约束 | 说明 |
+|---|---|---|
+| `args` | string[]，≤32 项；单项 ≤512 字符；合计 ≤2000；不得含控制字符（<0x20 或 0x7f） | 作为独立 argv 传给脚本（`$1..$N`），**不经过 shell 再解析**；`a b`、`$(id)` 均为字面量 |
+| `cwd` | 绝对路径，≤512，不得含 `..` 或控制字符 | Agent 必须配置 `agent.exec.cwd.roots` 根目录白名单，并以 realpath 判定在根内（防符号链接逃逸）；未配置→`INVALID_PARAMS` |
+| `env` | JSON 对象，≤8 键；键仅 `LANG`/`LC_ALL`/`TZ`；值 ≤64，`[A-Za-z0-9_./:+-]*` | 叠加在最小环境（固定 PATH、LANG=C.UTF-8、HOME=Agent 用户 home）上；**不透传 Agent 进程环境**（无 agent.key/凭据） |
+| `outputLimit` | 整数 256–3000（默认 3000） | stdout/stderr 各自的字符上限（按 Unicode 码点截断，附 `stdoutTruncated`/`stderrTruncated`） |
+
+平台参数 JSON 序列化上限 `MAX_SCRIPT_PARAMS_JSON_CHARS = 10000`（V018 将 `AGENT_COMMAND.PARAMS_JSON` 扩为 VARCHAR(16000)，修复 W3 平台允许 7000 而列只有 2000 的存量缺陷）。
+
+**执行方式**：`["/bin/sh", "-c", <script>, "demx-script", <args...>]` —— script 原样作为 `-c` 的单个 argv，
+args 依次为 `$1..$N`（`$0=demx-script`）。平台/Agent 都不把 args 拼进 shell 字符串；因此参数注入（`;`、`$()`、反引号、换行）只能作为字面量。
+`interpreter` 仍仅支持 `sh`。Agent 本地仍要求 `agent.exec.allowScripts=true`（默认 false）且平台 `agent_script_enabled=1`。
+
+`result` 结构（成功/失败/超时均带）：`{output, stderr, exitStatus, exitCode, timedOut, stdoutTruncated, stderrTruncated}`；
+`exitStatus` 保持 W3 的 `SUCCESS|FAILED|TIMEOUT|CANCELLED` 字符串，`exitCode` 为数值（未正常退出 -1）。
+结果码：`SCRIPT_OK` / `SCRIPT_FAILED` / `SCRIPT_TIMEOUT` / `CANCELLED`；本地参数错误 `INVALID_PARAMS`，脚本开关关闭 `SCRIPT_DISABLED`。
+
+### 12.3 process.start / process.stop / process.restart（需要 `proc.v1`）
+
+受管 **systemd 服务**控制，不是任意进程/命令执行：
+
+```json
+{"type": "process.restart", "params": {"service": "demx-agent.service"}, "timeoutSec": 30}
+```
+
+- 唯一参数 `service`，必须匹配 `^[A-Za-z0-9][A-Za-z0-9_.@-]{0,79}$`（首字符必须字母/数字，杜绝 `-` 选项注入；不允许 `/`、空白、`;`、`$()` 等）。未知参数→400。
+- `timeoutSec` 1–60；平台参数 JSON ≤1000 字符。
+- **平台门禁**：系统配置 `agent_process_enabled=1`（默认 0）且 `service` 在 `agent_process_services`（逗号分隔，默认空；每项按同一正则校验，≤32 项；空=不允许任何服务）。
+- **Agent 门禁**：`agent.process.enabled=true`（默认 false）且 `service` 在 `agent.process.services`（本地逗号分隔白名单，默认空）。
+- Agent 只以 argv 数组 `[<systemctl 绝对路径>, "start|stop|restart", <service>]` 执行（PATH 中查找 systemctl 或 `/usr/bin/systemctl` 等绝对路径），
+  **不经 shell**；最小环境；以 Agent 安装账号权限运行（无 sudo/提权）。
+- 结果：`SUCCEEDED`+`PROCESS_OK`；`TIMEOUT`+`PROCESS_TIMEOUT`；`FAILED`+`PROCESS_FAILED`/`SERVICE_NOT_ALLOWED`/`PROCESS_DISABLED`/`SYSTEMCTL_NOT_FOUND`/`CANCELLED`。
+  `result` 含 `{service, action, exitStatus, exitCode, output, stderr, timedOut, stdoutTruncated, stderrTruncated}`（systemctl 非 0 退出 → FAILED，不伪造成功）。
+- 平台错误：`400 PROCESS_DISABLED` / `400 SERVICE_NOT_ALLOWED` / `400 INVALID_REQUEST` / `409 AGENT_UPGRADE_REQUIRED`。
+- 审计仍走既有 `command.create/claim/result/cancel`；`agent_process_enabled` / `agent_process_services` 的修改写 `system.config.update` 审计。
+  默认 0 的开关键不会通过配置导入被改写（`ExportService.SECURITY_SENSITIVE_CONFIG_KEYS`）。
+
+### 12.4 租约续期 `POST /agent/commands/{commandId}/lease`
+
+请求（Agent 密钥鉴权，同其他 `/agent/**`）：
+
+```json
+{"attempt": 2}
+```
+
+响应 200：
+
+```json
+{"id": 1001, "commandId": "8f0c...", "status": "RUNNING", "attempt": 2,
+ "leaseUntil": "2026-12-20T22:01:30.000+08:00", "leaseRenewals": 3, "duplicate": false,
+ "serverTime": "2026-12-20T22:00:50.000+08:00"}
+```
+
+- 条件 UPDATE：仅当 **当前 attempt**、`STATUS IN ('CLAIMED','RUNNING')`、`FINISHED_AT IS NULL`、`EXPIRES_AT > now`。
+  `leaseUntil = now + max(30, timeoutSec + 15)`，`LEASE_RENEWALS = LEASE_RENEWALS + 1`。
+- 冲突：终态→`409 COMMAND_ALREADY_FINISHED`；attempt 不等于当前尝试（含缺省）→`409 STALE_COMMAND_ATTEMPT`；
+  未领取 PENDING→`409 COMMAND_NOT_CLAIMED`；已过有效期→`409 COMMAND_EXPIRED`；条件更新失败→`409 COMMAND_LEASE_RENEW_FAILED`；
+  未知 commandId 或非本 Agent→`404 NOT_FOUND`。
+- **sweep 语义调整**：`RUNNING && startedAt <= now-timeoutSec` 只在 `LEASE_RENEWALS = 0` 时判定 `TIMEOUT/EXECUTION_TIMEOUT`；
+  已续期的 attempt 不再按 startedAt 误判，而按租约：`leaseUntil < now && attempts < 3` 仍可被重领（新 attempt，计数清零），
+  `attempts >= 3` 时 sweep 置 `TIMEOUT/LEASE_EXHAUSTED`。`EXPIRES_AT` 到期的 `EXPIRED` 语义不变（优先）。
+  `attempts` 上限 3 与“到期重领”既有语义保留。
+- Agent：独立 watchdog 线程（`demx-command-watchdog`，与心跳/采集/命令轮询线程分离）按 `max(1s, min(10s, timeoutSec/3))` 周期续租；
+  续租请求失败（网络）时下个 tick 重试；`409` → 判定 attempt 已被重领或已终态，立即终止本地执行（杀进程树）并回 `FAILED/LEASE_LOST`；
+  旧服务端 404/405 → 停止续租（退化为旧租约语义，不阻断执行）。
+
+### 12.5 取消下发（claim 响应 + `GET /agent/commands/cancelled`）
+
+管理员取消语义不变（`PENDING/CLAIMED/RUNNING → CANCELLED`，终态 409 `COMMAND_ALREADY_FINISHED`）。为了让 Agent 尽快终止本地进程树：
+
+- `POST /agent/commands/claim` 响应新增 `cancelled` 数组（无命令时也带）；同时新增 `GET /agent/commands/cancelled`（Agent 密钥鉴权），
+  返回同一个数组：本 Agent 已领取过（`ATTEMPTS > 0`）、`STATUS='CANCELLED'` 且尚未确认（`CANCEL_ACK_AT IS NULL`）的命令，新→旧，最多 20 条：
+  `[{"commandId":"...","attempt":1,"type":"script.run","cancelledAt":"...","resultCode":"CANCELLED"}]`。
+  未领取的 PENDING 取消、其他 Agent 的取消永远不出现（仅本 Agent 范围）。
+- Agent 正在执行 `commandId+attempt` 时，watchdog 约每 1s 调 `/cancelled`：命中 → 中断执行并**杀整棵进程树**，随后照常 POST result
+  （`FAILED`+`resultCode=CANCELLED`）。服务端已是终态 → `200 duplicate=true`，不覆盖 CANCELLED。
+- 非当前执行中的取消通知（例如执行完才看到）：Agent 立即回一条确认回执 `FAILED/CANCELLED`（无任何副作用）；服务端按 `200 duplicate` 确认。
+- 服务端收到 CANCELLED 命令的任何 result（含迟到/确认）都会首次置 `CANCEL_ACK_AT = now`，之后不再下发（幂等）。
+- 管理端 command 视图新增 `leaseRenewals`（租约续期次数）与 `cancelAckAt`（取消确认时间，未确认为 null）。
+- 尽力而为：取消后服务端状态立即 CANCELLED；进程树终止/回执取决于 Agent 下一次轮询（默认 watchdog 1s + 命令轮询 ≤5s）。
+
+### 12.6 Agent 本地持久化与去重（同一 commandId/attempt 不重复执行副作用）
+
+- 台账目录 `command.state.dir`（默认 `data/command-state/`，目录权限 0700、文件 0600）；每条 `(commandId, attempt)` 一个 JSON：
+  `commandId, attempt, type, paramsHash（参数 JSON 的 SHA-256，不存明文参数）, state( STARTED | DONE ), pending, updatedAt, resultBody`。
+  写入为临时文件 + 原子 rename。
+- 执行前先落 `STARTED`；终态后写 `DONE` + 完整回执体并 `pending=true`，在收到 2xx 或非重试 4xx 前持续重试，**重启后继续补发**（同一 body/attempt）。
+- 同一 `(commandId, attempt)` 再次被领取：`DONE` → 只重发已存回执，不再执行；`STARTED`（进程崩溃、结果未知）→ 不重放，回
+  `FAILED`+`resultCode=AGENT_RESTARTED`。**新的 attempt**（服务端租约到期重领，≤3）是新键，允许再次执行（服务端授权的重试；副作用需脚本自身幂等）。
+- 上限 `command.state.max.entries`（默认 200）：超限优先淘汰最早已送达的 DONE，其次最旧 pending；STARTED 不淘汰。
+  待补发回执另有上限（默认 20，超限最旧标记为已送达并记日志）。
+- 新增 Agent 配置：`command.state.dir`、`command.state.max.entries`、`agent.exec.cwd.roots`、`agent.process.enabled`、`agent.process.services`。
+
+### 12.7 超时 / 取消 / 输出边界
+
+- 超时（`timeoutSec` 到达）、取消、租约失效：Agent 中断执行线程，对进程树先 `destroyForcibly` 后代再父进程（最多 3 轮），等待 ≤2s 回收；
+  stdout/stderr 由独立线程分别泵入有界缓冲（不阻塞主流程），先到结果先返回。
+- `outputLimit` 对 stdout/stderr **各自**生效并按 Unicode 码点截断；结果对象再经总长度保护：
+  `result` 序列化必须 ≤3500 字符（服务端 `MAX_RESULT_JSON_CHARS=4000` 内）且**始终为合法 JSON**（按字段收缩 output/stderr 并置截断标识，绝不截断 JSON 字符串）。
+  截断标识：`stdoutTruncated` / `stderrTruncated`；超时：`timedOut`。
+- 结果全部 JSON 转义（引号/反斜杠/控制字符/中文/emoji 安全）；`message` ≤500，`resultCode` 仅 `[A-Za-z0-9_.:-]` ≤64。
+- 并发：每个 Agent 只有一个命令执行线程（`demx-command-exec`）→ 命令串行执行（有界，不积压）；watchdog 为独立线程，
+  心跳 `demx-heartbeat`、采集、上报、探针线程不受命令执行阻塞。
+
+### 12.8 错误码/结果码新增（v1.4）
+
+| HTTP | code | 场景 |
+|---|---|---|
+| 400 | `PROCESS_DISABLED` | `agent_process_enabled` 未开启 |
+| 400 | `SERVICE_NOT_ALLOWED` | `service` 不在平台 `agent_process_services` 白名单 |
+| 409 | `COMMAND_EXPIRED` | 租约续期时命令已过有效期 |
+| 409 | `COMMAND_LEASE_RENEW_FAILED` | 续期条件更新未赢得竞争（状态已变，非终态） |
+| 409 | `STALE_COMMAND_ATTEMPT` | 续期/回执 attempt 非当前尝试（既有） |
+| 409 | `COMMAND_ALREADY_FINISHED` | 续期时命令已终态（既有） |
+
+Agent 结果码新增：`CANCELLED`、`LEASE_LOST`、`AGENT_RESTARTED`、`PROCESS_OK`、`PROCESS_FAILED`、`PROCESS_TIMEOUT`、
+`PROCESS_DISABLED`、`SERVICE_NOT_ALLOWED`、`SYSTEMCTL_NOT_FOUND`、`INVALID_PARAMS`（cwd 根不命中）。
+
+### 12.9 兼容性与边界
+
+- 旧 `script.run` 参数（script/sha256/interpreter/label）在 v1.3 Agent 上语义不变；W3 `BatchService` 批量 Script 与
+  `CustomMonitorExecutor` 的 SCRIPT 监控继续走同一受控执行器（`CustomMonitorExecutor.executeScript` 已委托 `ScriptExecutor`，结果/状态码不变）。
+- 审计沿用 `command.create/claim/result/cancel/timeout/expire`；租约续期是高频心跳类动作，不写审计（避免日志膨胀）。
+- **不实现**：任意 shell/argv 命令（`shell.run`）、文件写、`agent.upgrade`（W4.3 负责；`AgentCommandHandler.execute` 的 switch 与
+  `validateParams` 为扩展点）、任意 env/cwd（仅白名单）、sudo/提权、流式实时输出。
+- 仍保持“Agent 只主动出站”：新增的 lease/cancelled 都是 Agent 出站调用；服务端不连接 Agent。
+- 租约续期端点对旧服务端不存在（404/405）时 Agent 自动退化为旧租约语义，不重试刷请求。

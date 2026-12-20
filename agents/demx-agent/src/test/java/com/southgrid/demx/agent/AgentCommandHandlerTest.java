@@ -45,6 +45,8 @@ class AgentCommandHandlerTest {
     private final BlockingQueue<JsonNode> resultRequests = new LinkedBlockingQueue<>();
     private final BlockingQueue<String> resultPaths = new LinkedBlockingQueue<>();
     private final ConcurrentLinkedQueue<Integer> forcedResultStatuses = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<JsonNode> leaseRequests = new ConcurrentLinkedQueue<>();
+    private final AtomicInteger cancelPolls = new AtomicInteger();
     private AgentCommandHandler handler;
     private FakeActions actions;
 
@@ -104,7 +106,17 @@ class AgentCommandHandlerTest {
             respond(ex, status, status == 200 ? claimResponse.get()
                 : "{\"code\":\"NOT_FOUND\",\"message\":\"no endpoint\"}");
         });
+        server.createContext("/agent/commands/cancelled", ex -> {
+            cancelPolls.incrementAndGet();
+            respond(ex, 200, "{\"cancelled\":[],\"serverTime\":\"2026-12-18T22:00:00+08:00\"}");
+        });
         server.createContext("/agent/commands/", ex -> {
+            if (ex.getRequestURI().getPath().endsWith("/lease")) {
+                // W4.2 租约续期：与 result 分开记录，避免旧断言把 lease 请求当作 result。
+                leaseRequests.add(mapper.readTree(readBody(ex)));
+                respond(ex, 200, "{\"duplicate\":false,\"leaseUntil\":\"2026-12-18T22:01:00+08:00\"}");
+                return;
+            }
             JsonNode body = mapper.readTree(readBody(ex));
             resultRequests.add(body);
             resultPaths.add(ex.getRequestURI().getPath());
@@ -305,7 +317,13 @@ class AgentCommandHandlerTest {
         assertNotNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(badHash)));
         String badInterp = "{\"script\":\"echo 42\",\"sha256\":\"" + AgentCommandHandler.sha256Hex(script) + "\",\"interpreter\":\"bash\"}";
         assertNotNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(badInterp)));
-        String badField = "{\"script\":\"echo 42\",\"sha256\":\"" + AgentCommandHandler.sha256Hex(script) + "\",\"cwd\":\"/tmp\"}";
+        // W4.2 语义更新：cwd 成为 script.run 的合法增强参数（需 exec.v2 能力 + Agent 本地 agent.exec.cwd.roots 白名单）；
+        // 未知字段仍拒绝，cwd 的路径穿越/相对路径仍在参数层拒绝，根目录白名单由执行前 precondition 校验。
+        String cwdGood = "{\"script\":\"echo 42\",\"sha256\":\"" + AgentCommandHandler.sha256Hex(script) + "\",\"cwd\":\"/tmp\"}";
+        assertNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(cwdGood)));
+        String cwdTraversal = "{\"script\":\"echo 42\",\"sha256\":\"" + AgentCommandHandler.sha256Hex(script) + "\",\"cwd\":\"/tmp/../etc\"}";
+        assertNotNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(cwdTraversal)));
+        String badField = "{\"script\":\"echo 42\",\"sha256\":\"" + AgentCommandHandler.sha256Hex(script) + "\",\"other\":\"/tmp\"}";
         assertNotNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(badField)));
         assertEquals("ALL", AgentCommandHandler.collectTarget(mapper.readTree("{}")));
         assertEquals("HOST", AgentCommandHandler.collectTarget(mapper.readTree("{\"target\":\"HOST\"}")));

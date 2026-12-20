@@ -122,7 +122,8 @@ function ConfigDialog({ item, onClose, onSaved, notify }: { item: SystemConfigIt
   async function save() {
     setErr(null);
     if (masked && (!value.trim() || value.trim() === '******')) { setErr('请输入新的 service_key（不能为空或仅星号）'); return; }
-    if (!masked && value.trim() === '') { setErr('配置值不能为空'); return; }
+    // agent_process_services 为空串表示“不允许任何服务”（合法，fail closed）；其他配置项不允许空值。
+    if (!masked && value.trim() === '' && item.configKey !== 'agent_process_services') { setErr('配置值不能为空'); return; }
     setBusy(true);
     try {
       await api(`/api/system-config/${item.configKey}`, { method: 'PUT', body: { value: value.trim() } });
@@ -149,7 +150,7 @@ function ConfigDialog({ item, onClose, onSaved, notify }: { item: SystemConfigIt
           <input className="input" type="password" autoComplete="new-password" name="value" value={value} onChange={(e) => setValue(e.target.value)}
             placeholder="输入新的 service_key（8–128 字符）；保存后不回显" data-testid="config-value-input" />
         ) : (
-          <input className="input" name="value" value={value} onChange={(e) => setValue(e.target.value)} inputMode="numeric" data-testid="config-value-input" />
+          <input className="input" name="value" value={value} onChange={(e) => setValue(e.target.value)} inputMode={item.type === 'STRING' ? undefined : 'numeric'} data-testid="config-value-input" />
         )}
         <label className="form-label">原值</label>
         <div>{masked ? '******（不回显）' : item.configValue}</div>
@@ -159,7 +160,9 @@ function ConfigDialog({ item, onClose, onSaved, notify }: { item: SystemConfigIt
       <div className="form-hint">
         {masked
           ? 'service_key 为只写掩码项：平台只保存新值、不返回明文；保存成功后页面、接口、日志都只出现 ******。'
-          : '数值类配置需为整数（秒）：失联阈值 10–86400，刷新频率 5–3600。'}
+          : item.type === 'STRING'
+            ? '字符串配置：agent_process_services 为逗号分隔的 systemd unit 白名单（空=不允许任何服务，<=32 项）；agent_process_enabled=1 时进程控制命令才可用。'
+            : '数值类配置需为整数（秒）：失联阈值 10–86400，刷新频率 5–3600。'}
       </div>
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>
