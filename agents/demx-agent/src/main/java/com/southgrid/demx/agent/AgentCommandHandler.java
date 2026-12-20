@@ -452,6 +452,11 @@ public final class AgentCommandHandler implements AutoCloseable {
     }
 
     private Outcome executeScript(JsonNode params) {
+        if (HostFacts.isWindows()) {
+            // W4.4：Windows 没有 /bin/sh；本版本明确不支持并给出稳定错误码，不改变 Linux 行为。
+            return Outcome.failed("SCRIPT_UNSUPPORTED_ON_WINDOWS",
+                "Windows Agent 不支持 script.run（仅 Linux /bin/sh）；未执行任何脚本");
+        }
         String script = params.path("script").asText("");
         List<String> args = new ArrayList<>();
         JsonNode argsNode = params.get("args");

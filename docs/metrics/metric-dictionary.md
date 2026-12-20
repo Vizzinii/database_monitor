@@ -157,3 +157,42 @@ W0-A 页面列头中的 数据库级 `CPU使用率 / 内存使用率 / 磁盘读
 - 进程不存在：exists=0(OK)，其余指标 NO_DATA（value=null），不是 ERROR、不是 0。`/proc` 读取异常或主机失联：整族 ERROR / 状态 UNKNOWN。
 - 该族频率由 `PROCESS.COLLECT_FREQ`（5–3600 秒）控制；进程定义写入后 `CONFIG_VERSION` 递增，Agent 重新拉取配置。
 - 仅监控，不提供进程启停；历史趋势走 `/api/metrics/query?resourceType=PROCESS`（W2 已扩展汇总查询支持 PROCESS）。
+
+## 10. W4.4 Windows Agent 口径（同一指标名/单位/状态语义，不按 OS 分叉业务）
+
+> 本节仅补充 **Windows 数据来源**，不改任何既有指标名、单位、OK/ERROR/NO_DATA 语义。平台 `MetricCatalog` 与查询/告警/汇总不分 OS。
+> 实现：`WindowsHostCollector`、`WindowsProcessCollector`（OSHI core 6.9.3，MIT）与 `HostFacts` Windows 分支；Linux 继续 `HostCollector`、`ProcessCollector`（`/proc`）不变。
+> 真实 Windows 11 主机实测见 `docs/acceptance/W4-Windows实测记录.md`；选型/许可/SBOM 见 `docs/adr/ADR-008-windows-os-adapter.md`。
+
+### 10.1 主机 `host.stat`（14 项，指标名/单位/顺序不变）
+
+| 指标 | Windows 数据来源（OSHI 6.9.3） | 口径 / 差异 |
+|---|---|---|
+| `host.cpu.usage_percent` | `CentralProcessor.getSystemCpuLoadTicks()` 采样窗前/后两次；`getSystemCpuLoadBetweenTicks(before, after) × 100` | 同义：1 − idle/total（OSHI 把 idle 计入空闲；Windows 无 iowait 列）。`ticks` 无变化/不可用 → NO_DATA。范围 0–100。 |
+| `host.memory.usage_percent` | `GlobalMemory.getTotal()`、`getAvailable()`：`(total − available)/total × 100` | 与 Linux `(MemTotal−MemAvailable)/MemTotal` 同义；`total≤0` → NO_DATA。 |
+| `host.swap.usage_percent` | `VirtualMemory.getSwapTotal()`、`getSwapUsed()`：`swapUsed/swapTotal × 100` | Windows 为**页面文件**（PF）口径；`swapTotal≤0`（未配置页面文件）→ NO_DATA。 |
+| `host.disk.usage_percent` | Agent 系统盘根（`HostFacts.diskRoot()` = `SystemDrive`，默认 `C:\`）的 `FileStore`：`(total−usable)/total × 100` | 与 `HostFacts.diskTotalMb()` 同口径；`total≤0` → NO_DATA；读失败 → ERROR。 |
+| `host.load.1m` / `host.load.5m` / `host.load.15m` | **不可得** | Windows 无 POSIX load average → 三条均 `NO_DATA`（value=null，error 写明原因），**不写 0**。 |
+| `host.net.rx_kbps` / `host.net.tx_kbps` | `NetworkIF.getBytesRecv()/getBytesSent()` 采样窗前后差分 ×8/1000/Δsec | kbit/s；OSHI `getNetworkIFs(false)` 含所有接口（不排除 lo 类 0 流量虚拟口，无影响）。Δsec≤0.05s → NO_DATA。 |
+| `host.disk.read_kbps` / `host.disk.write_kbps` | `HWDiskStore.getReadBytes()/getWriteBytes()` 采样窗前后差分 /1024/Δsec | KB/s，整盘合计（`getDiskStores()`）。Δsec≤0.05s → NO_DATA。 |
+| `host.uptime_seconds` | `OperatingSystem.getSystemUptime()` | s。 |
+| `host.disk.read_wait_ms_per_op` / `host.disk.write_wait_ms_per_op` | **不可得** | Windows 没有 `/proc/diskstats` 的 `ms_read/ms_write` 等价计数器（OSHI `TransferTime` 是占用时间、非等待，且无逐操作完成次数）→ 两条 `NO_DATA`（value=null，带原因），**不写 0**。 |
+
+- 采样窗口：`host.sample.window.ms`（默认 1000ms）与 Linux 相同；CPU/网络/磁盘吞吐都按窗口前后差分，`windowMs=0` 或 Δsec≤0.05s → 对应速率 NO_DATA。
+- 不可得指标：load×3、disk read/write wait×2 在 Windows 上恒为 NO_DATA（`undefined` → 平台显示 `—`/未知）；**不是 0，也不是 ERROR**。
+- 其余 9 项为 OK 真实数值（CPU、内存、swap、disk 使用率、网络 rx/tx、磁盘读写速率、uptime）。
+- 平台端不按 OS 分叉：仍按 `MetricCatalog`/`HOST_METRICS` 14 项登记；NO_DATA 的 value=null。
+
+### 10.2 进程 `process.stat`（5 项，指标名/单位不变）
+
+| 指标 | Windows 口径（OSHI `OSProcess`） |
+|---|---|
+| `process.exists` | 匹配成功=1；不匹配=0（OK，真实不存在）；其余指标在不存在时 NO_DATA。 |
+| `process.cpu.usage_percent` | `100 × Δ(userTime+kernelTime 毫秒) / Δt 毫秒`（`OSProcess.getUserTime()/getKernelTime()`）；首次无基线/间隔≤100ms/计数回退 → NO_DATA；基线绑定 PID + `getStartTime()`，匹配进程变化/重启后重新 NO_DATA。多线程可 >100（与 Linux 同语义：单核 100% 折算）。 |
+| `process.memory.usage_percent` | `OSProcess.getResidentSetSize()`（RSS 字节）/ `GlobalMemory.getTotal()` × 100。 |
+| `process.threads` | `OSProcess.getThreadCount()`。 |
+| `process.uptime_seconds` | `OSProcess.getUpTime()` 毫秒 / 1000。 |
+
+- 匹配语义：`NAME` 在 Windows 上**不区分大小写**，`.exe` 后缀可省略（`java` ≡ `java.exe`，`JAVA` ≡ `java`）；`COMMAND` 为完整命令行（`getCommandLine()`）子串，区分大小写；`PID` 为进程 ID；`argsFilter` 仍要求命令行包含该子串。多个匹配取启动最早（`getStartTime()` 最小，同值取 PID 最小）。
+- 采集实现：`getProcesses()` 列表按条件筛选（兼容 Windows 非管理员只能看到本用户命令行的情况）；`COMMAND`/`argsFilter` 依赖 OSHI 的批量 WMI 命令行缓存（`oshi.os.windows.commandline.batch=true`，Agent 启动早期设置；否则逐进程 WMI 查询 250 进程约 20s/次，已实测，开启后 ~50ms）。
+- 监控频率/`PROCESS.COLLECT_FREQ`、平台授权与查询/汇总方式与 Linux 一致，无 OS 分叉。

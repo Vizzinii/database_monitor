@@ -32,9 +32,9 @@ public final class AgentMain {
 
     private final AgentConfig config;
     private final PlatformClient client;
-    private final HostCollector hostCollector;
+    private final HostMetricsCollector hostCollector;
     private final DbCollector dbCollector = new DbCollector();
-    private final ProcessCollector processCollector = new ProcessCollector();
+    private final ProcessMetricsCollector processCollector;
     private final AgentDeepCollector deepCollector = new AgentDeepCollector();
     private final ProbeExecutor probeExecutor = new ProbeExecutor();
     private final AgentState state;
@@ -81,7 +81,15 @@ public final class AgentMain {
         this.config = config;
         this.client = new PlatformClient(config.serverUrl, config.tlsTrustStore, config.tlsTrustStorePassword,
             config.tlsTrustStoreType);
-        this.hostCollector = new HostCollector(Paths.get("/proc"), Paths.get("/"), config.hostSampleWindowMs);
+        // W4.4 OS 适配层：Linux 保留 /proc（HostCollector/ProcessCollector），Windows 用 OSHI（WindowsHostCollector/WindowsProcessCollector）。
+        // 两套实现输出同一批指标名/单位/状态语义；仅在此处按 OS 选择一次，业务路径不分叉。
+        if (HostFacts.isWindows()) {
+            this.hostCollector = new WindowsHostCollector(config.hostSampleWindowMs);
+            this.processCollector = new WindowsProcessCollector();
+        } else {
+            this.hostCollector = new HostCollector(Paths.get("/proc"), Paths.get("/"), config.hostSampleWindowMs);
+            this.processCollector = new ProcessCollector();
+        }
         this.state = AgentState.load(config.stateFile);
         this.spool = SpoolStore.open(config.spoolDir, config.spoolMaxBytes, config.spoolMaxBatches,
             config.spoolRetryBaseMs, config.spoolRetryMaxMs, config.spoolQuarantineMaxFiles);
@@ -100,6 +108,10 @@ public final class AgentMain {
     }
 
     public static void main(String[] args) {
+        // W4.4：OSHI 在 Windows 上的进程命令行批量查询开关（须早于任何 OSHI/WindowsOSProcess 类加载）。
+        if (HostFacts.isWindows() && System.getProperty("oshi.os.windows.commandline.batch") == null) {
+            System.setProperty("oshi.os.windows.commandline.batch", "true");
+        }
         String home = args.length > 0 && !args[0].isBlank() ? args[0]
             : System.getProperty("demx.agent.home", System.getenv().getOrDefault("DEMX_AGENT_HOME", "."));
         try {
@@ -269,6 +281,8 @@ public final class AgentMain {
             caps.add("process.v1");
             caps.add("deep.v1");
             caps.add("upgrade.v1");
+            // W4.4：追加 OS 能力标记，不删除旧 capability（script.v1 等仍保留）。
+            caps.add("os." + (HostFacts.isWindows() ? "windows" : "linux"));
             body.put("capabilities", caps);
             if (state.installTime != null) {
                 body.put("installTime", state.installTime);

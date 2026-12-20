@@ -29,6 +29,13 @@
             <scope>system</scope>
             <systemPath>${project.basedir}/../../libs/DmJdbcDriver.jar</systemPath>
         </dependency>
+        <!-- W4.4 Windows OS adapter: OSHI core (MIT license; see docs/adr/ADR-008-windows-os-adapter.md).
+             Only loaded on Windows by WindowsHostCollector / WindowsProcessCollector / HostFacts. -->
+        <dependency>
+            <groupId>com.github.oshi</groupId>
+            <artifactId>oshi-core</artifactId>
+            <version>6.9.3</version>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

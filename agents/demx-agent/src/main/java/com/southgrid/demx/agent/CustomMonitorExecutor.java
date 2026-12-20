@@ -201,6 +201,12 @@ final class CustomMonitorExecutor {
     /** 脚本执行（自定义监控 SCRIPT）：委托 ScriptExecutor（argv 无 shell 拼接）；超时杀进程树；stdout 上限 3000 字符。 */
     static Execution executeScript(String script, int timeoutMs, long startedAt) {
         long t0 = System.currentTimeMillis();
+        // W4.4：Windows 上不执行 /bin/sh（明确不支持，避免 ProcessBuilder 抛异常）；Linux 行为不变。
+        if (HostFacts.isWindows()) {
+            return new Execution("FAILED", null, null,
+                "SCRIPT_UNSUPPORTED_ON_WINDOWS: Windows Agent 不支持 /bin/sh 脚本执行（SCRIPT 自定义监控不可用）",
+                System.currentTimeMillis() - t0);
+        }
         ScriptExecutor.Result r = ScriptExecutor.runScript(script, java.util.List.of(), null, java.util.Map.of(),
             timeoutMs, MAX_OUTPUT_CHARS);
         long elapsed = System.currentTimeMillis() - t0;

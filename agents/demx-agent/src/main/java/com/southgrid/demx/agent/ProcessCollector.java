@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * 首次采样 CPU 无基线 → NO_DATA；任何 /proc 结构错误/读取失败抛异常由调度器生成整族 ERROR，
  * 不把“采集失败”伪装成“进程不存在”。线程数/uptime 取自 /proc/&lt;pid&gt;/stat；内存占用率=RSS/主机 MemTotal。</p>
  */
-public class ProcessCollector {
+public class ProcessCollector implements ProcessMetricsCollector {
     static final long CLK_TCK = 100L;
     private static final long PAGE_SIZE = 4096L;
 
