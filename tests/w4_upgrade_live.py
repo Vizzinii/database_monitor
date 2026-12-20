@@ -84,7 +84,7 @@ def main():
     check('host exists', bool(host), host)
     s, before = api.get('/api/upgrades?hostId=%s&size=10' % host)
     tag = str(int(time.time()))
-    ver = '0.2.0'
+    ver = os.environ.get('DEMX_W4_UPGRADE_VERSION', '0.2.1')
     pkg = build_package(ver)
     sha = hashlib.sha256(open(pkg, 'rb').read()).hexdigest()
     s, uploaded = upload_package(api, pkg, 'demx-agent', ver)
@@ -104,14 +104,19 @@ def main():
             final = cur; break
         time.sleep(2)
     check('upgrade reached SUCCEEDED', final is not None and final.get('status') == 'SUCCEEDED', cur)
-    s, hosts = api.get('/api/hosts')
-    arr = hosts.get('items', []) if isinstance(hosts, dict) else hosts
-    h = [x for x in arr if x.get('id') == host]
+    # 新版本由下一次心跳上报；最多等 40s
+    seen_version = None; waited_until = time.time() + 40
+    while time.time() < waited_until:
+        s, hosts = api.get('/api/hosts')
+        arr = hosts.get('items', []) if isinstance(hosts, dict) else hosts
+        h = [x for x in arr if x.get('id') == host]
+        if h:
+            seen_version = h[0].get('version')
+            if seen_version == ver:
+                break
+        time.sleep(2)
     check('host api lists upgraded agent', bool(h), '')
-    if h:
-        import re
-        txt = json.dumps(h[0], ensure_ascii=False)
-        check('agent version reported 0.2.0 after upgrade', '0.2.0' in txt, txt[:400])
+    check('agent version reported after upgrade heartbeat', seen_version == ver, {'seen': seen_version, 'want': ver})
     s, audits = api.get('/api/audit-logs?action=agent.upgrade.result&size=10')
     check('upgrade audit recorded', s == 200 and isinstance(audits, dict) and audits.get('total', 0) >= 1, audits if s != 200 else {'total': audits.get('total')})
     s, again = api.get('/api/upgrades/%s' % uid)
