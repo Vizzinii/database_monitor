@@ -44,8 +44,8 @@ public class AgentController {
         @RequestHeader(value = "X-Agent-Key", required = false) String agentKey,
         @RequestBody(required = false) HeartbeatRequest request) {
         AgentNode agent = agentService.authenticate(agentId, agentKey);
-        return agentService.heartbeat(agent,
-            request == null ? null : request.status(), request == null ? null : request.version());
+        // W4.1：心跳可携带 Agent 本地 spool 诊断（spooled/dropped/quarantined/corrupt/spoolBytes/lastError，可选）
+        return agentService.heartbeat(agent, request);
     }
 
     @PostMapping("/report")

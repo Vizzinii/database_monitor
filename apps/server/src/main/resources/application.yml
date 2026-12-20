@@ -59,6 +59,10 @@ demx:
     probe-wait-ms: 12000
     probe-timeout-ms: 5000
     max-batch-samples: 500
+    # W4.1：过去样本可补传时限（秒，默认 7 天，与 metric_raw_retention_days 一致）；超过 → 400 TIME_TOO_OLD
+    max-replay-age-sec: ${DEMX_AGENT_MAX_REPLAY_AGE_SEC:604800}
+    # W4.1：迟到超过该秒数的批次不参与实时告警评估/通知（仅记 ALERT_SKIPPED），阈值内正常评估
+    late-alert-horizon-sec: ${DEMX_AGENT_LATE_ALERT_HORIZON_SEC:300}
   auth:
     # W1 起新安装默认开启认证；false 仅允许显式开发 profile（DEMX_AUTH_ENABLED=false）
     enabled: ${DEMX_AUTH_ENABLED:true}

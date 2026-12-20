@@ -16,6 +16,7 @@ import com.southgrid.demx.model.Models.HostGroupsRequest;
 import com.southgrid.demx.model.Models.HostUpdateRequest;
 import com.southgrid.demx.model.Models.NetworkRequest;
 import com.southgrid.demx.model.Models.CollectConfigRequest;
+import com.southgrid.demx.store.AgentSpoolStatusStore;
 import com.southgrid.demx.store.AgentStore;
 import com.southgrid.demx.store.ConfigStore;
 import com.southgrid.demx.store.IngestStore;
@@ -68,6 +69,13 @@ public class PlatformService {
     private AlertPlatformService alertPlatformService;
     private com.southgrid.demx.store.OpsStore opsStore;
     private com.southgrid.demx.store.InspectStore inspectStore;
+    /** W4.1：Agent 心跳上送的本地 spool 诊断（表 AGENT_SPOOL_STATUS）。 */
+    private AgentSpoolStatusStore spoolStatusStore;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSpoolStatusStore(AgentSpoolStatusStore spoolStatusStore) {
+        this.spoolStatusStore = spoolStatusStore;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setOpsStore(com.southgrid.demx.store.OpsStore opsStore) {
@@ -182,6 +190,22 @@ public class PlatformService {
         m.put("heartbeatAgeSec", ageSec(a.lastHeartbeatAt()));
         m.put("registeredAt", times.iso(a.registeredAt()));
         m.put("agentKeyMasked", a.agentKeyMasked());
+        // W4.1：本地 spool 诊断（心跳上送，仅计数/最近错误文本）；未上报过省略该字段。
+        AgentSpoolStatusStore statusStore = spoolStatusStore;
+        if (statusStore != null) {
+            AgentSpoolStatusStore.AgentSpoolStatus sp = statusStore.find(a.agentId());
+            if (sp != null) {
+                Map<String, Object> sm = new LinkedHashMap<>();
+                sm.put("spooled", sp.spooled());
+                sm.put("dropped", sp.dropped());
+                sm.put("quarantined", sp.quarantined());
+                sm.put("corrupt", sp.corrupt());
+                sm.put("spoolBytes", sp.spoolBytes());
+                sm.put("lastError", sp.lastError());
+                sm.put("updatedAt", times.iso(sp.updatedAt()));
+                m.put("spool", sm);
+            }
+        }
         return m;
     }
 
@@ -989,6 +1013,8 @@ public class PlatformService {
             m.put("error", s.errorText());
             m.put("collectedAt", times.iso(s.collectedAt()));
             m.put("receivedAt", times.iso(s.receivedAt()));
+            m.put("late", s.lateFlag() == 1);
+            m.put("lateFlag", s.lateFlag());
             items.add(m);
         }
         Map<String, Object> resp = new LinkedHashMap<>();
@@ -1067,6 +1093,11 @@ public class PlatformService {
             m.put("lastDuplicateAt", times.iso(b.lastDuplicateAt()));
             m.put("errorText", b.errorText());
             m.put("processMs", b.processMs());
+            m.put("late", b.lateFlag() == 1);
+            m.put("lateFlag", b.lateFlag());
+            m.put("ingestDelayMs", b.ingestDelayMs());
+            m.put("ingestMode", b.ingestMode());
+            m.put("alertSkipped", b.alertSkipped() == 1);
             items.add(m);
         }
         Map<String, Object> resp = new LinkedHashMap<>();

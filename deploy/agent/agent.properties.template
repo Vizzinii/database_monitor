@@ -16,3 +16,16 @@ host.sample.window.ms=1000
 state.file=data/state.properties
 # W3：Agent 本地脚本执行开关（默认 false；平台 agent_script_enabled=1 时还需本项为 true 才执行 script.run/SCRIPT 自定义监控）
 agent.exec.allowScripts=false
+# W4.1 持久化 spool：待上报批次落盘目录（相对 Agent home；文件权限 600）
+spool.dir=data/spool
+# spool 容量上限（字节 / 批次数）；满时按 FIFO 淘汰最旧批次并计数 dropped/spooled 心跳可见
+spool.max.bytes=67108864
+spool.max.batches=1000
+# 可重试失败（网络/超时/408/429/5xx）指数退避：base*2^(attempts-1)，封顶 max
+spool.retry.base.ms=5000
+spool.retry.max.ms=300000
+# 每 tick 最多补传批次数与时间预算（毫秒）：补传限流，不饿死心跳/配置/命令线程
+spool.replay.max.batches.per.tick=8
+spool.replay.max.ms.per.tick=2000
+# quarantined/ 目录保留文件数上限（4xx 校验失败隔离；超出删最旧）
+spool.quarantine.max.files=100

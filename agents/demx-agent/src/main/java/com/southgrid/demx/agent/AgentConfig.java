@@ -24,6 +24,20 @@ public final class AgentConfig {
     /** W3 审计整改：Agent 本地脚本执行开关（agent.exec.allowScripts，默认 false；与平台开关双重门禁）。 */
     public final boolean allowScripts;
     public final Path stateFile;
+    /** W4.1 持久化 spool 目录（默认 data/spool，相对 Agent home）。 */
+    public final Path spoolDir;
+    /** spool 容量上限：payload 字节数（默认 64MiB）。 */
+    public final long spoolMaxBytes;
+    /** spool 容量上限：批次数（默认 1000）。 */
+    public final int spoolMaxBatches;
+    /** 可重试失败后的退避基数（毫秒，默认 5000）与上限（默认 300000）。 */
+    public final long spoolRetryBaseMs;
+    public final long spoolRetryMaxMs;
+    /** 每个上报循环 tick 最多补传的批次数与时间预算（毫秒）；避免积压补传占满上报线程。 */
+    public final long spoolReplayMaxBatchesPerTick;
+    public final long spoolReplayMaxMsPerTick;
+    /** quarantined/ 目录保留文件数上限（默认 100，超出删最旧）。 */
+    public final int spoolQuarantineMaxFiles;
     /** W1.2 可选：显式配置的信任库（测试环境自签证书）。为空时使用 JVM 默认信任库，不信任所有证书。 */
     public final String tlsTrustStore;
     public final String tlsTrustStorePassword;
@@ -49,6 +63,21 @@ public final class AgentConfig {
         String state = p.getProperty("state.file", "data/state.properties").trim();
         Path sp = Paths.get(state);
         this.stateFile = sp.isAbsolute() ? sp : home.resolve(sp).normalize();
+        String spool = p.getProperty("spool.dir", "data/spool").trim();
+        Path spoolPath = Paths.get(spool.isEmpty() ? "data/spool" : spool);
+        this.spoolDir = spoolPath.isAbsolute() ? spoolPath : home.resolve(spoolPath).normalize();
+        this.spoolMaxBytes = number(p.getProperty("spool.max.bytes", "67108864"), SpoolStore.DEFAULT_MAX_BYTES,
+            1024L, 1024L * 1024 * 1024);
+        this.spoolMaxBatches = (int) number(p.getProperty("spool.max.batches", "1000"),
+            SpoolStore.DEFAULT_MAX_BATCHES, 1, 100000);
+        this.spoolRetryBaseMs = number(p.getProperty("spool.retry.base.ms", "5000"),
+            SpoolStore.DEFAULT_RETRY_BASE_MS, 100, 3600000);
+        this.spoolRetryMaxMs = number(p.getProperty("spool.retry.max.ms", "300000"),
+            SpoolStore.DEFAULT_RETRY_MAX_MS, this.spoolRetryBaseMs, 86400000);
+        this.spoolReplayMaxBatchesPerTick = number(p.getProperty("spool.replay.max.batches.per.tick", "8"), 8, 1, 1000);
+        this.spoolReplayMaxMsPerTick = number(p.getProperty("spool.replay.max.ms.per.tick", "2000"), 2000, 100, 60000);
+        this.spoolQuarantineMaxFiles = (int) number(p.getProperty("spool.quarantine.max.files", "100"),
+            SpoolStore.DEFAULT_QUARANTINE_MAX_FILES, 1, 100000);
     }
 
     public static AgentConfig load(Path home) throws IOException {
@@ -77,6 +106,15 @@ public final class AgentConfig {
             return Math.max(min, Math.min(max, v));
         } catch (RuntimeException e) {
             return fallback;
+        }
+    }
+
+    private static long number(String raw, long fallback, long min, long max) {
+        try {
+            long v = Long.parseLong(raw.trim());
+            return Math.max(min, Math.min(max, v));
+        } catch (RuntimeException e) {
+            return Math.max(min, Math.min(max, fallback));
         }
     }
 
