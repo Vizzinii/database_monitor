@@ -120,10 +120,10 @@ if [ "$SKIP_DB_CHECK" != 1 ]; then
   if db_probe "$META_PW"; then DB_OK=1; demx_log "DB 连通预检查通过（schema $META_USER）"
   elif [ "$CREATE_SCHEMA" = 1 ]; then
     [ -n "$SYS_PW_FILE" ] || demx_die '--create-schema 需要 --sysdba-password-file'
-    [[ "$META_PW" =~ ^[A-Za-z0-9_@#.+-]{8,64}$ ]] || demx_die '自动建 schema 时 meta 口令仅允许字母数字 _ @ # . + -（8-64）'
+    [[ "$META_PW" =~ ^[A-Za-z][A-Za-z0-9_]{7,63}$ ]] || demx_die '自动建 schema 时 meta 口令仅允许字母开头的字母/数字/下划线（8-64，避免 SQL 元字符）'
     SYS_PW=$(demx_read_secret "$SYS_PW_FILE" 'sysdba-password')
     TMP_SQL=$(mktemp); trap 'rm -f "$TMP_SQL"' EXIT
-    printf 'CREATE USER %s IDENTIFIED BY "%s" DEFAULT TABLESPACE MAIN;\nGRANT RESOURCE TO %s;\nCOMMIT;\nEXIT\n' "$META_USER" "$META_PW" "$META_USER" > "$TMP_SQL"
+    printf 'CREATE USER %s IDENTIFIED BY %s DEFAULT TABLESPACE MAIN;\nGRANT RESOURCE TO %s;\nCOMMIT;\nEXIT\n' "$META_USER" "$META_PW" "$META_USER" > "$TMP_SQL"
     chmod 600 "$TMP_SQL"
     if ! timeout 60 "$DISQL" "SYSDBA/$SYS_PW@$HP" < "$TMP_SQL" >/dev/null 2>&1; then
       demx_die '创建 schema 失败（检查 SYSDBA 口令/权限/DM 服务；未打印敏感输出）'
