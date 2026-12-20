@@ -1,99 +1,653 @@
 openapi: 3.0.3
 info:
-  title: DEMX DEM API v2 兼容层（W3.7 P0 域）
-  version: "1.0.0-w3"
+  title: DEMX DEM API v2 兼容层（W3.7 P0 域 + W4.5 全量收口）
+  version: "1.1.0-w4"
   description: |
-    兼容入口 POST /api/v2/{domain}?action={action}。鉴权：token 请求头（getToken 返回）。
-    统一响应 data/successful/timestamp/duration/status/message；响应头 X-Api-Stage。
-    已实现动作见 docs/api/dem-v2-matrix.md；未实现/实验动作返回 501 NOT_IMPLEMENTED。
+    兼容入口 POST /api/v2/{domain}?action={action}。鉴权：token 请求头（getToken 返回，仅存 SHA-256；
+    浏览器 Cookie 不参与）。统一响应 data/successful/timestamp/duration/status/message（失败带 code）；
+    响应头 X-Api-Stage：GA 动作=GA，501 动作=-。
+    W4.5 收口后 113 个官方条目中 50 个已实现 GA（W3.7 29 + W4.5 21），63 个 501（待用户确认 26 / 明确不支持 18 / Beta 19）。
+    逐 action 结论与原因见 docs/api/dem-v2-matrix.md；机器可读清单 docs/api/dem-v2-actions.json。
+    未实现/实验 action 一律 HTTP 501 successful=false code=NOT_IMPLEMENTED；未知 action 400 UNKNOWN_ACTION；
+    未知 domain 400 INVALID_DOMAIN；缺少/无效 token 401 UNAUTHENTICATED。
 servers:
   - url: /
+tags:
+  - name: sysconfig
+  - name: sysstat
+  - name: resource
+  - name: alert
+  - name: audit
+  - name: user
+  - name: role
+  - name: resource_pkg
+  - name: ud_sql
+  - name: ud_script
+x-dem-v2-summary:
+  apiDocumentEntries: 113
+  distinctActionNames: 110
+  implemented: 50
+  implementedW37: 29
+  implementedW45: 21
+  pendingConfirmation501: 26
+  explicitlyNotSupported501: 18
+  experimentalBeta501: 19
+  matrix: docs/api/dem-v2-matrix.md
+  machineReadable: docs/api/dem-v2-actions.json
+x-dem-v2-actions:
+  - { domain: alert, action: getAlertRuleItems, stage: GA, since: W3.7 }
+  - { domain: alert, action: getAlertRuleGroups, stage: GA, since: W3.7 }
+  - { domain: alert, action: getAlertRuleGroup, stage: GA, since: W3.7 }
+  - { domain: alert, action: createAlertRuleGroup, stage: GA, since: W3.7 }
+  - { domain: alert, action: modifyAlertRuleGroup, stage: GA, since: W3.7 }
+  - { domain: alert, action: deleteAlertRuleGroups, stage: GA, since: W3.7 }
+  - { domain: alert, action: addAlertRulesForGroup, stage: GA, since: W3.7 }
+  - { domain: alert, action: removeAlertRulesFromGroup, stage: GA, since: W3.7 }
+  - { domain: alert, action: getAlertConfigs, stage: GA, since: W3.7 }
+  - { domain: alert, action: getAlertConfig, stage: GA, since: W3.7 }
+  - { domain: alert, action: getAlertHistories, stage: GA, since: W3.7 }
+  - { domain: alert, action: getAlertHistory, stage: GA, since: W3.7 }
+  - { domain: alert, action: markAlertHistories, stage: GA, since: W3.7 }
+  - { domain: alert, action: getAlertNotifications, stage: GA, since: W3.7 }
+  - { domain: alert, action: setAlertEnable, stage: GA, since: W3.7 }
+  - { domain: audit, action: getAuditRecords, stage: GA, since: W3.7 }
+  - { domain: audit, action: getAuditRecord, stage: GA, since: W3.7 }
+  - { domain: resource, action: getMainframes, stage: GA, since: W3.7 }
+  - { domain: resource, action: getMainframe, stage: GA, since: W3.7 }
+  - { domain: resource, action: deleteMainframe, stage: GA, since: W3.7 }
+  - { domain: resource, action: getDatabases, stage: GA, since: W3.7 }
+  - { domain: resource, action: getDatabase, stage: GA, since: W3.7 }
+  - { domain: resource, action: createDatabase, stage: GA, since: W3.7 }
+  - { domain: resource, action: modifyDatabase, stage: GA, since: W3.7 }
+  - { domain: resource, action: deleteDatabase, stage: GA, since: W3.7 }
+  - { domain: resource, action: getMetricGroups, stage: GA, since: W3.7 }
+  - { domain: resource, action: getMetrics, stage: GA, since: W3.7 }
+  - { domain: resource, action: getDatabaseSqlStatistic, stage: GA, since: W3.7 }
+  - { domain: resource, action: getDatabaseSqls, stage: GA, since: W3.7 }
+  - { domain: resource, action: getDmIni, stage: GA, since: W3.7 }
+  - { domain: resource_pkg, action: getResourcePkgs, stage: GA, since: W3.7 }
+  - { domain: resource_pkg, action: getResourcePkg, stage: GA, since: W3.7 }
+  - { domain: resource_pkg, action: deleteResourcePkgs, stage: GA, since: W3.7 }
+  - { domain: ud_script, action: getUdScripts, stage: GA, since: W3.7 }
+  - { domain: ud_script, action: getUdScript, stage: GA, since: W3.7 }
+  - { domain: ud_script, action: deleteUdScripts, stage: GA, since: W3.7 }
+  - { domain: ud_sql, action: getUdSqls, stage: GA, since: W3.7 }
+  - { domain: ud_sql, action: getUdSql, stage: GA, since: W3.7 }
+  - { domain: ud_sql, action: deleteUdSqls, stage: GA, since: W3.7 }
+  - { domain: role, action: getRoles, stage: GA, since: W3.7 }
+  - { domain: role, action: getRole, stage: GA, since: W3.7 }
+  - { domain: user, action: getUsers, stage: GA, since: W3.7 }
+  - { domain: user, action: getUser, stage: GA, since: W3.7 }
+  - { domain: user, action: createUser, stage: GA, since: W3.7 }
+  - { domain: user, action: modifyUser, stage: GA, since: W3.7 }
+  - { domain: sysconfig, action: encrypt, stage: GA, since: W3.7 }
+  - { domain: sysconfig, action: getToken, stage: GA, since: W3.7 }
+  - { domain: sysconfig, action: getSYSConfig, stage: GA, since: W3.7 }
+  - { domain: sysconfig, action: modifySYSConfig, stage: GA, since: W3.7 }
+  - { domain: sysstat, action: getSYSStatus, stage: GA, since: W3.7 }
+x-dem-v2-not-implemented:
+  - { domain: base, action: modifyCurrentUser, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: development, action: getServerConnections, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: getServerConnection, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: createServerConnection, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: modifyServerConnection, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: deleteServerConnections, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: getDatabaseUsers, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: getDatabaseUser, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: createDatabaseUser, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: modifyDatabaseUserPassword, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: modifyDatabaseUserPrivilege, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: resetDatabaseUserPrivilege, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: deleteDatabaseUser, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: getObjectDDL, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: executeSelect, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: executeDDL, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: executeDDLAsync, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: querySqlAsyncTask, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: development, action: cancelSqlAsyncTask, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: alert, action: createAlertConfig, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: modifyAlertConfig, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: deleteAlertConfigs, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: addAlertRulesForConfig, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: removeAlertRulesFromConfig, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: addApplyRuleGroups, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: removeApplyRuleGroups, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: setMailNotifyEnable, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: setCustomNotifyEnable, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: addNotificationUsers, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: removeNotificationUsers, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: addApplyResources, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: alert, action: removeApplyResources, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: resource, action: setMainframesNetCfg, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: resource, action: getDatabaseNodes, status: 501, conclusion: "实验或范围外（Beta 🧪）" }
+  - { domain: resource, action: getCluster, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: resource, action: createCluster, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: resource, action: modifyCluster, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: resource, action: deleteCluster, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: resource, action: getTopMetricGroups, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: resource, action: getTopMetrics, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: resource, action: getIniFileContent, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: deploy, action: deployDatabases, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: deploy, action: startDatabases, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: deploy, action: stopDatabases, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: deploy, action: modifyInis, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: deploy, action: redeployDatabases, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: deploy, action: undeployDatabases, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: role, action: createRole, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: role, action: modifyRole, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: role, action: deleteRoles, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: role, action: getDemModules, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: role, action: getSYSObjectGrants, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: role, action: addSYSObjectGrants, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: role, action: deleteSYSObjectGrants, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: user, action: deleteUsers, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: user, action: getSsoUsers, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: user, action: getSsoUser, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: user, action: createSsoUser, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: user, action: modifySsoUser, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: user, action: deleteSsoUsers, status: 501, conclusion: "明确 501 不支持" }
+  - { domain: user, action: getSYSObjectGrants, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: user, action: addSYSObjectGrants, status: 501, conclusion: "待用户确认（本轮 501）" }
+  - { domain: user, action: deleteSYSObjectGrants, status: 501, conclusion: "待用户确认（本轮 501）" }
+x-dem-v2-w45-notes:
+  - "audit:getAuditRecord — query id（必填，Long）；返回官方 AuditRecord；不存在 404 NOT_FOUND；权限 audit.view。"
+  - "resource:getDatabaseSqls — query dbId 或 ip+port、startTime/endTime（必填，yyyy-MM-dd HH:mm:ss 或 ISO-8601 带偏移）、pageNum/pageSize（0=不分页，最大 2000）、analysisType 0|1（3 不支持→400）、keyword；数据为最近一次 SQL_DETAIL 深快照（最多 50 行，不虚构历史区间检索）；db.view。"
+  - "resource:getDmIni — query dbId（必填）、pageNum/pageSize；返回 colNames/elements/page；数据为最近一次 INI 快照（V$DM_INI）；db.view。"
+  - "resource:deleteMainframe — query id；走 PlatformService.deleteHost（有 DB 实例→409 HOST_HAS_DB）；host.manage。"
+  - "resource:createDatabase — JSON body: mfId 或 outerIp、port、userName、password、name、instName、connParams、serviceName、desc、type=DB；不支持 config/backupSeachPath/startParam/autoRestart=true（400 UNSUPPORTED_PARAMETER）；密码可用 encrypt 密文；db.manage。"
+  - "resource:modifyDatabase — JSON body id 必填；可改 mfId/outerIp/port/userName/password/name/instName/connParams/serviceName/desc；换连接目标须同时给 password（PlatformService 约束）；db.manage。"
+  - "resource:deleteDatabase — query id；走 PlatformService.deleteDbInstance（级联关闭告警/深度快照等既有逻辑）；db.manage。"
+  - "alert:getAlertConfigs — query pageNum/pageSize/name；返回 elements/page；AlertConfig 形状按 DEMX 模型映射（rules=[]，ruleGroups=[模板]，resources=[单目标]，users=[]）；alert.view。"
+  - "alert:getAlertConfig — query id；alert.view。"
+  - "alert:setAlertEnable — query id + enable（必填 true/false）；调用 AlertPlatformService.updateConfig，保留原 name/description/template/target/channelIds；alert.manage。"
+  - "alert:markAlertHistories — query ids（逗号分隔，≤100）；对未 CLOSED/RESOLVED 的事件调用 close（ACTIVE/ACKNOWLEDGED/IGNORED→CLOSED）；返回 {requested,marked}；alert.manage。"
+  - "alert:getAlertNotifications — query alertHistoryId（可选）；由 NotificationService.listRecords 派生；mailNotificationStatus/customNotificationStatus：SENT→SUCCESS、PENDING/SENDING→PENDING、无对应渠道→NO；userId/userName 无模型→null；alert.view。"
+  - "alert:createAlertRuleGroup / modifyAlertRuleGroup — JSON body name 必填、desc、gid=0、rules[{id?,itemId(字符串指标 key),operation,value1,level,critical|info|trivial|warn,customMessage}]；value2/strFilters/monItemId≠0/gid≠0/数值 itemId→400；alert.manage；modify 需 query id。"
+  - "alert:deleteAlertRuleGroups — query ids（≤100）；alert.manage；模板仍被配置使用→409 TEMPLATE_IN_USE。"
+  - "alert:addAlertRulesForGroup — JSON body {id, rules:[...]}；alert:removeAlertRulesFromGroup — query id + ruleIds；alert.manage。"
+  - "ud_sql:deleteUdSqls / ud_script:deleteUdScripts — query ids（逗号分隔，≤50）；走 CustomMonitorService.delete（类型不符 404）；custom.manage。"
+  - "user:createUser — JSON body loginName/realName/pwd/roleId 必填，enable 可选（false=建后禁用）；pwd 可用 encrypt 密文；走 IdentityService.createUser（建用户审计/强制改密）。"
+  - "user:modifyUser — JSON body id 必填 + realName/enable/roleId/pwd 至少一项；走 IdentityService.updateUser/resetPassword（重置口令会吊销会话与 token）。"
+  - "resource_pkg:deleteResourcePkgs — query ids（官方逗号分隔；兼容旧 id）；package.manage；逐个调用 packages.delete。"
 paths:
   /api/v2/sysconfig:
     post:
-      summary: sysconfig 域：encrypt / getToken / getSYSConfig / modifySYSConfig
+      tags: [sysconfig]
+      operationId: demV2_sysconfig
+      summary: "sysconfig 域：已实现 4 个 action（其余官方 action → 501）"
+      description: |
+        已实现：encrypt、getToken、getSYSConfig、modifySYSConfig
+        encrypt/getToken 不需要 token；其余需 token。
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
       parameters:
-        - { name: action, in: query, required: true, schema: { type: string } }
-        - { name: token, in: header, required: false, schema: { type: string } }
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [encrypt, getToken, getSYSConfig, modifySYSConfig]
+        - name: token
+          in: header
+          required: false
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
       requestBody:
+        required: false
         content:
           application/json:
-            schema: { type: object }
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
       responses:
         '200':
-          description: 统一 envelope
+          description: 统一 envelope（successful=true, status=200）
           headers:
-            X-Api-Stage: { schema: { type: string }, description: GA/Beta/Deprecated }
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Envelope' }
-        '400': { description: INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION }
-        '401': { description: UNAUTHENTICATED / BAD_CREDENTIALS }
-        '501': { description: NOT_IMPLEMENTED（不伪造成功） }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
   /api/v2/sysstat:
     post:
-      summary: sysstat 域：getSYSStatus
+      tags: [sysstat]
+      operationId: demV2_sysstat
+      summary: "sysstat 域：已实现 1 个 action（其余官方 action → 501）"
+      description: |
+        已实现：getSYSStatus
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
       parameters:
-        - { name: action, in: query, required: true, schema: { type: string } }
-        - { name: token, in: header, required: true, schema: { type: string } }
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [getSYSStatus]
+        - name: token
+          in: header
+          required: true
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
       responses:
-        '200': { description: 统一 envelope }
+        '200':
+          description: 统一 envelope（successful=true, status=200）
+          headers:
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
   /api/v2/resource:
     post:
-      summary: resource 域：getMainframes / getMainframe / getDatabases / getDatabase / getMetricGroups / getMetrics / getDatabaseSqlStatistic
+      tags: [resource]
+      operationId: demV2_resource
+      summary: "resource 域：已实现 13 个 action（其余官方 action → 501）"
+      description: |
+        已实现：getMainframes、getMainframe、deleteMainframe、getDatabases、getDatabase、createDatabase、modifyDatabase、deleteDatabase、getMetricGroups、getMetrics、getDatabaseSqlStatistic、getDatabaseSqls、getDmIni
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
       parameters:
-        - { name: action, in: query, required: true, schema: { type: string } }
-        - { name: token, in: header, required: true, schema: { type: string } }
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [getMainframes, getMainframe, deleteMainframe, getDatabases, getDatabase, createDatabase, modifyDatabase, deleteDatabase, getMetricGroups, getMetrics, getDatabaseSqlStatistic, getDatabaseSqls, getDmIni]
+        - name: token
+          in: header
+          required: true
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
       responses:
-        '200': { description: 统一 envelope }
-  /api/v2/user:
-    post:
-      summary: user 域：getUsers / getUser
-      responses:
-        '200': { description: 统一 envelope }
-  /api/v2/role:
-    post:
-      summary: role 域：getRoles / getRole
-      responses:
-        '200': { description: 统一 envelope }
-  /api/v2/audit:
-    post:
-      summary: audit 域：getAuditRecords（getAuditRecord 501）
-      responses:
-        '200': { description: 统一 envelope }
-  /api/v2/resource_pkg:
-    post:
-      summary: resource_pkg 域：getResourcePkgs / getResourcePkg / deleteResourcePkgs
-      responses:
-        '200': { description: 统一 envelope }
-  /api/v2/ud_sql:
-    post:
-      summary: ud_sql 域：getUdSqls / getUdSql
-      responses:
-        '200': { description: 统一 envelope }
-  /api/v2/ud_script:
-    post:
-      summary: ud_script 域：getUdScripts / getUdScript
-      responses:
-        '200': { description: 统一 envelope }
+        '200':
+          description: 统一 envelope（successful=true, status=200）
+          headers:
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
   /api/v2/alert:
     post:
-      summary: alert 域：getAlertRuleGroups / getAlertRuleGroup / getAlertRuleItems / getAlertHistories / getAlertHistory
+      tags: [alert]
+      operationId: demV2_alert
+      summary: "alert 域：已实现 15 个 action（其余官方 action → 501）"
+      description: |
+        已实现：getAlertRuleItems、getAlertRuleGroups、getAlertRuleGroup、createAlertRuleGroup、modifyAlertRuleGroup、deleteAlertRuleGroups、addAlertRulesForGroup、removeAlertRulesFromGroup、getAlertConfigs、getAlertConfig、getAlertHistories、getAlertHistory、markAlertHistories、getAlertNotifications、setAlertEnable
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
       parameters:
-        - { name: action, in: query, required: true, schema: { type: string } }
-        - { name: token, in: header, required: true, schema: { type: string } }
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [getAlertRuleItems, getAlertRuleGroups, getAlertRuleGroup, createAlertRuleGroup, modifyAlertRuleGroup, deleteAlertRuleGroups, addAlertRulesForGroup, removeAlertRulesFromGroup, getAlertConfigs, getAlertConfig, getAlertHistories, getAlertHistory, markAlertHistories, getAlertNotifications, setAlertEnable]
+        - name: token
+          in: header
+          required: true
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
       responses:
-        '200': { description: 统一 envelope }
+        '200':
+          description: 统一 envelope（successful=true, status=200）
+          headers:
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+  /api/v2/audit:
+    post:
+      tags: [audit]
+      operationId: demV2_audit
+      summary: "audit 域：已实现 2 个 action（其余官方 action → 501）"
+      description: |
+        已实现：getAuditRecords、getAuditRecord
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
+      parameters:
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [getAuditRecords, getAuditRecord]
+        - name: token
+          in: header
+          required: true
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
+      responses:
+        '200':
+          description: 统一 envelope（successful=true, status=200）
+          headers:
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+  /api/v2/user:
+    post:
+      tags: [user]
+      operationId: demV2_user
+      summary: "user 域：已实现 4 个 action（其余官方 action → 501）"
+      description: |
+        已实现：getUsers、getUser、createUser、modifyUser
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
+      parameters:
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [getUsers, getUser, createUser, modifyUser]
+        - name: token
+          in: header
+          required: true
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
+      responses:
+        '200':
+          description: 统一 envelope（successful=true, status=200）
+          headers:
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+  /api/v2/role:
+    post:
+      tags: [role]
+      operationId: demV2_role
+      summary: "role 域：已实现 2 个 action（其余官方 action → 501）"
+      description: |
+        已实现：getRoles、getRole
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
+      parameters:
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [getRoles, getRole]
+        - name: token
+          in: header
+          required: true
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
+      responses:
+        '200':
+          description: 统一 envelope（successful=true, status=200）
+          headers:
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+  /api/v2/resource_pkg:
+    post:
+      tags: [resource_pkg]
+      operationId: demV2_resource_pkg
+      summary: "resource_pkg 域：已实现 3 个 action（其余官方 action → 501）"
+      description: |
+        已实现：getResourcePkgs、getResourcePkg、deleteResourcePkgs
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
+      parameters:
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [getResourcePkgs, getResourcePkg, deleteResourcePkgs]
+        - name: token
+          in: header
+          required: true
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
+      responses:
+        '200':
+          description: 统一 envelope（successful=true, status=200）
+          headers:
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+  /api/v2/ud_sql:
+    post:
+      tags: [ud_sql]
+      operationId: demV2_ud_sql
+      summary: "ud_sql 域：已实现 3 个 action（其余官方 action → 501）"
+      description: |
+        已实现：getUdSqls、getUdSql、deleteUdSqls
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
+      parameters:
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [getUdSqls, getUdSql, deleteUdSqls]
+        - name: token
+          in: header
+          required: true
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
+      responses:
+        '200':
+          description: 统一 envelope（successful=true, status=200）
+          headers:
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+  /api/v2/ud_script:
+    post:
+      tags: [ud_script]
+      operationId: demV2_ud_script
+      summary: "ud_script 域：已实现 3 个 action（其余官方 action → 501）"
+      description: |
+        已实现：getUdScripts、getUdScript、deleteUdScripts
+        未实现/实验动作（501）清单与原因见 docs/api/dem-v2-matrix.md。
+      parameters:
+        - name: action
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [getUdScripts, getUdScript, deleteUdScripts]
+        - name: token
+          in: header
+          required: true
+          schema: { type: string, description: "getToken 返回的 token（仅存 SHA-256）" }
+        - { name: version, in: query, required: false, schema: { type: integer, default: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, description: "非数组动作的命名参数；也可用 query 传；数组体仅 modifySYSConfig。详见 x-dem-v2-w45-notes 与官方 api.md" }
+      responses:
+        '200':
+          description: 统一 envelope（successful=true, status=200）
+          headers:
+            X-Api-Stage: { schema: { type: string, enum: [GA] }, description: "已实现动作=GA" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Envelope' }
+        '400': { description: "INVALID_REQUEST / INVALID_ACTION / UNKNOWN_ACTION / INVALID_DOMAIN / 参数校验失败（业务规则）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '401': { description: "UNAUTHENTICATED（token 缺失/无效/过期/吊销）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '403': { description: "FORBIDDEN（权限不足）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '404': { description: "NOT_FOUND（对象不存在）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '409': { description: "冲突（如名称重复/对象被引用/状态非法）", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+        '501': { description: "NOT_IMPLEMENTED：已知但未实现的官方 action，successful=false，X-Api-Stage=-；不伪造成功", content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
 components:
   schemas:
     Envelope:
       type: object
       required: [successful, timestamp, duration, status, message]
       properties:
-        data: {}
+        data: { description: "成功时的数据；失败为 null" }
         successful: { type: boolean }
-        timestamp: { type: string, example: "2026-12-19 20:50:00" }
+        timestamp: { type: string, example: "2026-12-20 12:00:00" }
         duration: { type: integer, example: 12 }
         status: { type: integer, example: 200 }
-        message: { type: string }
-        code: { type: string, description: 失败时的结构化错误码 }
+        message: { type: string, example: success }
+        code: { type: string, description: "仅失败时的结构化错误码：INVALID_REQUEST/UNKNOWN_ACTION/INVALID_DOMAIN/UNAUTHENTICATED/FORBIDDEN/NOT_FOUND/CONFLICT/NOT_IMPLEMENTED/INTERNAL_ERROR 等" }
+    Page:
+      type: object
+      properties:
+        totalCount: { type: integer }
+        totalPage: { type: integer }
+        number: { type: integer }
+        size: { type: integer }
+    AlertRule:
+      type: object
+      properties:
+        id: { type: integer }
+        itemId: { type: string, description: "alert 指标 key（DEMX getAlertRuleItems 的 id；官方示例为数值，DEMX 用字符串 key）" }
+        itemName: { type: string }
+        operation: { type: string }
+        value1: { type: string }
+        value2: { type: string, nullable: true }
+        level: { type: string, enum: [critical, info, trivial, warn] }
+        monItemId: { type: integer, nullable: true }
+        customMessage: { type: string, nullable: true }
+    AlertRuleGroup:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        gid: { type: integer, description: "恒为 0（DEMX 模板无分组）" }
+        gname: { type: string, nullable: true }
+        gmtCreate: { type: string }
+        desc: { type: string, nullable: true }
+        rules: { type: array, items: { $ref: '#/components/schemas/AlertRule' } }
+    AlertConfig:
+      type: object
+      description: "DEMX 映射口径：一个配置=模板×单资源×通知渠道；rules 恒空；ruleGroups 为模板；resources 为单个目标；users 恒空（无通知用户模型）。完整多资源模型未实现（见矩阵 5.11-5.17/5.23-5.28）。"
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        gid: { type: integer }
+        creatorId: { type: integer, nullable: true }
+        gmtCreate: { type: string }
+        description: { type: string, nullable: true }
+        mailNotification: { type: boolean }
+        customNotification: { type: boolean }
+        enable: { type: boolean }
+        rules: { type: array, items: { $ref: '#/components/schemas/AlertRule' } }
+        ruleGroups: { type: array, items: { $ref: '#/components/schemas/AlertRuleGroup' } }
+        resources: { type: array, items: { type: object, properties: { type: { type: string, example: DB }, id: { type: integer }, name: { type: string } } } }
+        users: { type: array, items: { type: object } }
+    AuditRecord:
+      type: object
+      properties:
+        id: { type: integer }
+        timestamp: { type: integer, description: "epoch 毫秒" }
+        module: { type: string }
+        operation: { type: string }
+        interfaceName: { type: string, nullable: true }
+        status: { type: integer, description: "0=成功，1=失败" }
+        errorMsg: { type: string, nullable: true }
+        loginUserId: { type: integer, nullable: true }
+        loginUserName: { type: string, nullable: true }
+        loginIp: { type: string, nullable: true }
+        description: { type: object, nullable: true }
+    DmIniPage:
+      type: object
+      properties:
+        colNames: { type: array, items: { type: string } }
+        elements: { type: array, items: { type: object, additionalProperties: true } }
+        page: { $ref: '#/components/schemas/Page' }
+        hasData: { type: boolean }
+        collectedAt: { type: string, nullable: true }
+    DatabaseSqlPage:
+      type: object
+      properties:
+        elements: { type: array, items: { type: object, properties: { sqlText: { type: string }, sessId: { type: integer }, startTime: { type: integer }, endTime: { type: integer }, timeUsed: { type: integer }, userName: { type: string, nullable: true }, ip: { type: string, nullable: true }, appName: { type: string, nullable: true } } } }
+        page: { $ref: '#/components/schemas/Page' }
+        dbId: { type: integer }
+        hasData: { type: boolean }
+        collectedAt: { type: string, nullable: true }
+        timeRangeNote: { type: string, description: "仅返回最近一次 SQL_DETAIL 快照（最多 50 行），不做历史区间检索" }

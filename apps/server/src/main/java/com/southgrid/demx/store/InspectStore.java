@@ -433,7 +433,40 @@ public class InspectStore {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
-    /** DM8 VARCHAR 按 UTF-8 字节计长：按字节安全截断，避免中文内容截断后仍超列宽。 */
+    // ------------------------------------------------------------------ W4.6 retention
+
+    /** 过期巡检运行引用（只选已结束且 STARTED_AT 早于 cutoff 的；RUNNING 永不清理）。 */
+    public List<Map<String, Object>> findExpiredRuns(LocalDateTime cutoff, int batch) {
+        int lim = Math.max(1, Math.min(batch, 500));
+        return jdbc.query("SELECT * FROM (SELECT ID, REPORT_FILE_ID FROM INSPECT_RUN WHERE STATUS <> 'RUNNING' "
+                + "AND STARTED_AT < ? ORDER BY ID) WHERE ROWNUM <= ?",
+            (rs, i) -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", rs.getLong("ID"));
+                m.put("reportFileId", Rows.longObj(rs, "REPORT_FILE_ID"));
+                return m;
+            }, Rows.ts(cutoff), lim);
+    }
+
+    public List<Map<String, Object>> reportFilesForOwner(String ownerType, long ownerId) {
+        return jdbc.query("SELECT * FROM REPORT_FILE WHERE OWNER_TYPE = ? AND OWNER_ID = ? ORDER BY ID",
+            InspectStore::report, ownerType, ownerId);
+    }
+
+    public int deleteResultsForRun(long runId) {
+        return jdbc.update("DELETE FROM INSPECT_RESULT WHERE RUN_ID = ?", runId);
+    }
+
+    public int deleteReportFilesForOwner(String ownerType, long ownerId) {
+        return jdbc.update("DELETE FROM REPORT_FILE WHERE OWNER_TYPE = ? AND OWNER_ID = ?", ownerType, ownerId);
+    }
+
+    /** 只删除已结束的运行行（WHERE STATUS<>'RUNNING' 再保证一次不误删并发运行）。 */
+    public int deleteExpiredRun(long runId) {
+        return jdbc.update("DELETE FROM INSPECT_RUN WHERE ID = ? AND STATUS <> 'RUNNING'", runId);
+    }
+
+        /** DM8 VARCHAR 按 UTF-8 字节计长：按字节安全截断，避免中文内容截断后仍超列宽。 */
     private static String cut(String s, int max) {
         if (s == null) {
             return null;

@@ -10,6 +10,14 @@ import com.southgrid.demx.model.MetricQueryDtos.MetricQueryResponse;
 import com.southgrid.demx.model.MetricQueryDtos.MetricPoint;
 import com.southgrid.demx.model.IdentityDtos.RoleView;
 import com.southgrid.demx.model.IdentityDtos.UserView;
+import com.southgrid.demx.model.IdentityDtos.UserCreateRequest;
+import com.southgrid.demx.model.IdentityDtos.UserUpdateRequest;
+import com.southgrid.demx.model.IdentityDtos.ResetPasswordRequest;
+import com.southgrid.demx.model.W2Models.AlertConfigRequest;
+import com.southgrid.demx.model.W2Models.EventActionRequest;
+import com.southgrid.demx.model.W2Models.TemplateRequest;
+import com.southgrid.demx.model.W2Models.TemplateRuleRequest;
+import com.southgrid.demx.model.Models.DbInstanceRequest;
 import com.southgrid.demx.model.MetricCatalog;
 import com.southgrid.demx.service.ApiTokenService;
 import com.southgrid.demx.service.AuditService;
@@ -18,6 +26,7 @@ import com.southgrid.demx.service.CustomMonitorService;
 import com.southgrid.demx.service.DeepSnapshotService;
 import com.southgrid.demx.service.IdentityService;
 import com.southgrid.demx.service.MetricQueryService;
+import com.southgrid.demx.service.NotificationService;
 import com.southgrid.demx.service.PermissionCatalog;
 import com.southgrid.demx.service.PermissionService;
 import com.southgrid.demx.service.PlatformService;
@@ -56,6 +65,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v2")
 public class DemV2Controller {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DemV2Controller.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final ApiTokenService tokens;
@@ -69,6 +79,7 @@ public class DemV2Controller {
     private final SystemConfigService systemConfig;
     private final ResourcePackageService packages;
     private final CustomMonitorService customMonitors;
+    private final NotificationService notifications;
     private final PermissionService permissions;
     private final TimeService times;
     private final ObjectMapper json;
@@ -77,7 +88,8 @@ public class DemV2Controller {
                            DeepSnapshotService deepSnapshots, AlertPlatformService alertPlatform, AlertEngine alerts,
                            AuditService audit, IdentityService identity, SystemConfigService systemConfig,
                            ResourcePackageService packages, CustomMonitorService customMonitors,
-                           PermissionService permissions, TimeService times, ObjectMapper json) {
+                           NotificationService notifications, PermissionService permissions, TimeService times,
+                           ObjectMapper json) {
         this.tokens = tokens;
         this.platform = platform;
         this.metricQuery = metricQuery;
@@ -89,6 +101,7 @@ public class DemV2Controller {
         this.systemConfig = systemConfig;
         this.packages = packages;
         this.customMonitors = customMonitors;
+        this.notifications = notifications;
         this.permissions = permissions;
         this.times = times;
         this.json = json;
@@ -124,6 +137,31 @@ public class DemV2Controller {
         IMPLEMENTED.put("ud_sql:getUdSql", "GA");
         IMPLEMENTED.put("ud_script:getUdScripts", "GA");
         IMPLEMENTED.put("ud_script:getUdScript", "GA");
+        // ---- W4.5 收口（2026-12-20）：在既有 service 能力内补齐的 GA 动作；逐项依据见 docs/api/dem-v2-matrix.md
+        IMPLEMENTED.put("audit:getAuditRecord", "GA");
+        for (String a : List.of("getDatabaseSqls", "getDmIni", "deleteMainframe", "createDatabase", "modifyDatabase",
+            "deleteDatabase")) {
+            IMPLEMENTED.put("resource:" + a, "GA");
+        }
+        for (String a : List.of("getAlertConfigs", "getAlertConfig", "setAlertEnable", "markAlertHistories",
+            "getAlertNotifications", "createAlertRuleGroup", "modifyAlertRuleGroup", "deleteAlertRuleGroups",
+            "addAlertRulesForGroup", "removeAlertRulesFromGroup")) {
+            IMPLEMENTED.put("alert:" + a, "GA");
+        }
+        IMPLEMENTED.put("ud_sql:deleteUdSqls", "GA");
+        IMPLEMENTED.put("ud_script:deleteUdScripts", "GA");
+        IMPLEMENTED.put("user:createUser", "GA");
+        IMPLEMENTED.put("user:modifyUser", "GA");
+    }
+
+    /** 测试/盘点用只读视图：IMPLEMENTED 的 domain:action → X-Api-Stage。 */
+    static Map<String, String> implementedActions() {
+        return java.util.Collections.unmodifiableMap(IMPLEMENTED);
+    }
+
+    /** 测试/盘点用只读视图：官方文档出现过、已知的 action 名。 */
+    static Set<String> knownActionNames() {
+        return KNOWN_ACTIONS;
     }
 
     private static final Set<String> NO_AUTH_ACTIONS = Set.of("getToken", "encrypt");
@@ -195,7 +233,7 @@ public class DemV2Controller {
             }
             if (stage == null) {
                 return envelope(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED",
-                    "action " + action + " 未在本平台 W3 兼容层实现（不支持，不返回伪成功）", null, "-", start);
+                    "action " + action + " 未在本平台 DEM API v2 兼容层实现（不支持，不返回伪成功）", null, "-", start);
             }
             if (NO_AUTH_ACTIONS.contains(action)) {
                 if (!"sysconfig".equalsIgnoreCase(domain)) {
@@ -237,6 +275,9 @@ public class DemV2Controller {
         } catch (ApiException e) {
             return envelope(e.status(), e.code(), e.getMessage(), null, stage == null ? "-" : stage, start);
         } catch (RuntimeException e) {
+            // 记录异常类型和堆栈便于排障（不把异常消息回传客户端，避免泄漏内部细节/敏感值）。
+            log.error("DEM API v2 action failed domain={} action={} type={}", domain, action,
+                e.getClass().getSimpleName(), e);
             return envelope(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "服务端处理失败", null,
                 stage == null ? "-" : stage, start);
         } finally {
@@ -284,7 +325,7 @@ public class DemV2Controller {
             case "sysconfig" -> sysconfig(action, p, body);
             case "sysstat" -> sysstat(action);
             case "resource" -> resource(action, p);
-            case "alert" -> alert(action, p);
+            case "alert" -> alert(action, p, body);
             case "audit" -> audit(action, p);
             case "user" -> user(action, p);
             case "role" -> role(action, p);
@@ -536,6 +577,20 @@ public class DemV2Controller {
                 }
                 yield out;
             }
+            case "getDatabaseSqls" -> databaseSqls(p);
+            case "getDmIni" -> dmIni(p);
+            case "deleteMainframe" -> {
+                long id = requiredLong(p, "id");
+                platform.deleteHost(id);
+                yield Map.of("deleted", true, "id", id);
+            }
+            case "createDatabase" -> createDatabase(p);
+            case "modifyDatabase" -> modifyDatabase(p);
+            case "deleteDatabase" -> {
+                long id = requiredLong(p, "id");
+                platform.deleteDbInstance(id);
+                yield Map.of("deleted", true, "id", id);
+            }
             default -> throw new ApiException(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", "action 未实现");
         };
     }
@@ -604,7 +659,265 @@ public class DemV2Controller {
         return m;
     }
 
-    private Object alert(String action, Map<String, Object> p) {
+    // ------------------------------------------------------------------ W4.5 resource additions
+
+    /** 官方 getDatabaseSqls：只返回最近一次 SQL_DETAIL 快照（W2.7 能力边界），分页/关键词/analysisType 0|1。 */
+    private Object databaseSqls(Map<String, Object> p) {
+        String fromRaw = text(p, "startTime");
+        String toRaw = text(p, "endTime");
+        if (fromRaw == null || toRaw == null) {
+            throw ApiException.badRequest("startTime/endTime 必填");
+        }
+        String from = isoTimeParam(fromRaw, "startTime");
+        String to = isoTimeParam(toRaw, "endTime");
+        if (OffsetDateTime.parse(from).isAfter(OffsetDateTime.parse(to))) {
+            throw ApiException.badRequest("startTime 不能晚于 endTime");
+        }
+        long dbId = resolveDbId(p);
+        Integer analysis = optionalIntParam(p, "analysisType", 0, 3);
+        if (analysis == 3) {
+            throw ApiException.badRequest("analysisType=3（错误SQL）不支持：SQL_DETAIL 快照没有错误标记");
+        }
+        String keyword = lower(p.get("keyword"));
+        Map<String, Object> latest = deepSnapshots.latest(dbId, "SQL_DETAIL");
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (latest.get("rows") instanceof List<?> rl) {
+            for (Object o : rl) {
+                if (!(o instanceof Map<?, ?> rm)) {
+                    continue;
+                }
+                String sqlText = rm.get("SQL_TEXT") == null ? "" : String.valueOf(rm.get("SQL_TEXT"));
+                if (keyword != null && !sqlText.toLowerCase(Locale.ROOT).contains(keyword)) {
+                    continue;
+                }
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("sqlText", rm.get("SQL_TEXT"));
+                m.put("sessId", longObj(rm.get("SESS_ID")));
+                m.put("timeUsed", longObj(rm.get("EXEC_TIME")));
+                Long end = epochFromDbTime(rm.get("FINISH_TIME"));
+                Long used = longObj(rm.get("EXEC_TIME"));
+                m.put("endTime", end);
+                m.put("startTime", end != null && used != null ? end - used : null);
+                m.put("userName", null);
+                m.put("ip", null);
+                m.put("appName", null);
+                m.put("trxId", null);
+                m.put("errorCode", null);
+                m.put("updateCount", null);
+                m.put("maxMemUsed", null);
+                rows.add(m);
+            }
+        }
+        if (analysis == 1) {
+            rows.sort((a, b) -> Long.compare(longObj(b.get("timeUsed")) == null ? Long.MIN_VALUE : longObj(b.get("timeUsed")),
+                longObj(a.get("timeUsed")) == null ? Long.MIN_VALUE : longObj(a.get("timeUsed"))));
+        }
+        Map<String, Object> data = pagedOfficial(rows, p);
+        data.put("dbId", dbId);
+        data.put("hasData", latest.get("hasData"));
+        data.put("collectedAt", latest.get("collectedAt"));
+        data.put("rowCount", latest.get("rowCount"));
+        data.put("timeRangeNote", "仅返回该库最近一次 SQL_DETAIL 快照（最多 50 行）；不做历史区间检索");
+        return data;
+    }
+
+    /** 官方 getDmIni：V$DM_INI 参数来自最近一次 INI 快照；列名由快照行 key 推导（缺失列为 null，不补假值）。 */
+    private Object dmIni(Map<String, Object> p) {
+        long dbId = requiredLong(p, "dbId");
+        Map<String, Object> latest = deepSnapshots.latest(dbId, "INI");
+        List<Map<String, Object>> rows = new ArrayList<>();
+        java.util.LinkedHashSet<String> cols = new java.util.LinkedHashSet<>();
+        if (latest.get("rows") instanceof List<?> rl) {
+            for (Object o : rl) {
+                if (o instanceof Map<?, ?> rm) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    for (Map.Entry<?, ?> e : rm.entrySet()) {
+                        String k = String.valueOf(e.getKey());
+                        cols.add(k);
+                        row.put(k, e.getValue());
+                    }
+                    rows.add(row);
+                }
+            }
+        }
+        Map<String, Object> data = pagedOfficial(rows, p);
+        data.put("colNames", new ArrayList<>(cols));
+        data.put("hasData", latest.get("hasData"));
+        data.put("collectedAt", latest.get("collectedAt"));
+        return data;
+    }
+
+    private long resolveDbId(Map<String, Object> p) {
+        Long dbId = optionalLong(p, "dbId");
+        if (dbId != null) {
+            return dbId;
+        }
+        String ip = text(p, "ip");
+        Long port = optionalLong(p, "port");
+        if (ip != null && port != null) {
+            List<Map<String, Object>> dbs = platform.listDbInstances(null);
+            for (Map<String, Object> d : dbs) {
+                if (ip.equals(String.valueOf(d.get("host"))) && d.get("port") instanceof Number n
+                    && n.longValue() == port) {
+                    return ((Number) d.get("id")).longValue();
+                }
+            }
+            throw notFound("按 ip/port 未找到数据库监控对象: " + ip + ":" + port);
+        }
+        throw ApiException.badRequest("dbId 或 ip+port 必填");
+    }
+
+    private Object createDatabase(Map<String, Object> p) {
+        String type = text(p, "type");
+        if (type != null && !"DB".equalsIgnoreCase(type)) {
+            throw ApiException.badRequest("仅支持 type=DB 单实例监控；集群/其他站点类型未实现");
+        }
+        rejectUnsupportedDatabaseFields(p);
+        Long mfId = optionalLong(p, "mfId");
+        String outerIp = text(p, "outerIp");
+        Map<String, Object> host = null;
+        if (mfId != null) {
+            host = findHost(mfId);
+            if (host == null) {
+                throw notFound("主机不存在: " + mfId);
+            }
+        }
+        Long portL = optionalLong(p, "port");
+        if (portL == null || portL < 1 || portL > 65535) {
+            throw ApiException.badRequest("port 必填且在 1-65535");
+        }
+        String userName = text(p, "userName");
+        if (userName == null) {
+            throw ApiException.badRequest("userName 必填");
+        }
+        String password = text(p, "password");
+        if (password == null) {
+            throw ApiException.badRequest("password 必填（只写不读）");
+        }
+        if (host == null) {
+            if (outerIp == null) {
+                throw ApiException.badRequest("mfId 或 outerIp 必填");
+            }
+            host = findHostByIp(outerIp);
+            if (host == null) {
+                throw ApiException.badRequest("无法根据 outerIp 定位已登记主机: " + outerIp);
+            }
+        }
+        String hostAddr = outerIp != null ? outerIp : String.valueOf(host.get("innerIp"));
+        if (hostAddr == null || hostAddr.isBlank() || "null".equals(hostAddr)) {
+            throw ApiException.badRequest("主机未配置 IP，请提供 outerIp 或先配置主机网络");
+        }
+        String name = text(p, "name");
+        if (name == null) {
+            name = hostAddr + ":" + portL;
+        }
+        String desc = text(p, "desc");
+        if (desc != null && desc.length() > 500) {
+            throw ApiException.badRequest("desc 不能超过 500 字符");
+        }
+        DbInstanceRequest req = new DbInstanceRequest(((Number) host.get("id")).longValue(), name, "DM8",
+            portL.intValue(), text(p, "instName"), text(p, "serviceName"), "DB", userName, decodeDbPassword(password),
+            text(p, "connParams"), "agent", true, desc, hostAddr, null);
+        Map<String, Object> created = platform.createDbInstance(req);
+        if (!(created.get("id") instanceof Number n)) {
+            throw new IllegalStateException("createDatabase 后未能重新读取数据库对象");
+        }
+        return database(platform.getDbInstance(n.longValue()));
+    }
+
+    private Object modifyDatabase(Map<String, Object> p) {
+        long id = requiredLong(p, "id");
+        String type = text(p, "type");
+        if (type != null && !"DB".equalsIgnoreCase(type)) {
+            throw ApiException.badRequest("仅支持 type=DB 单实例监控；集群/其他站点类型未实现");
+        }
+        rejectUnsupportedDatabaseFields(p);
+        String desc = text(p, "desc");
+        if (desc != null && desc.length() > 500) {
+            throw ApiException.badRequest("desc 不能超过 500 字符");
+        }
+        Long mfId = optionalLong(p, "mfId");
+        Long port = optionalLong(p, "port");
+        String password = text(p, "password");
+        DbInstanceRequest req = new DbInstanceRequest(mfId, text(p, "name"), null,
+            port == null ? null : port.intValue(), text(p, "instName"), text(p, "serviceName"), "DB",
+            text(p, "userName"), password == null ? null : decodeDbPassword(password), text(p, "connParams"),
+            null, null, desc, text(p, "outerIp"), null);
+        platform.updateDbInstance(id, req);
+        return database(platform.getDbInstance(id));
+    }
+
+    private void rejectUnsupportedDatabaseFields(Map<String, Object> p) {
+        for (String k : List.of("backupSeachPath", "startParam", "config")) {
+            if (text(p, k) != null) {
+                throw ApiException.badRequest("UNSUPPORTED_PARAMETER", "参数 " + k + " 在 DEMX DB_INSTANCE 模型无对应字段，不能假成功");
+            }
+        }
+        Boolean autoRestart = boolParam(p, "autoRestart");
+        if (Boolean.TRUE.equals(autoRestart)) {
+            throw ApiException.badRequest("UNSUPPORTED_PARAMETER", "autoRestart 在 DEMX 无对应能力，不能假成功");
+        }
+    }
+
+    /** DB 口令兼容：本平台 encrypt 生成的 hex 密文先解密；否则按明文（同 DEMX /api/db-instances 表单）。 */
+    private String decodeDbPassword(String raw) {
+        String s = raw.trim();
+        if (s.length() >= 32 && s.length() % 2 == 0 && s.matches("[0-9A-Fa-f]+")) {
+            try {
+                return tokens.decryptApi(s);
+            } catch (RuntimeException ignored) {
+                // 不是本平台密文 → 按明文处理
+            }
+        }
+        return raw;
+    }
+
+    private Map<String, Object> findHostByIp(String ip) {
+        for (Map<String, Object> h : platform.listHosts()) {
+            if (ip.equals(String.valueOf(h.get("innerIp"))) || ip.equals(String.valueOf(h.get("outerIp")))) {
+                return h;
+            }
+            if (h.get("ipList") instanceof List<?> ips) {
+                for (Object x : ips) {
+                    if (ip.equals(String.valueOf(x))) {
+                        return h;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static Long epochFromDbTime(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        if (raw instanceof Number n) {
+            return n.longValue();
+        }
+        String s = String.valueOf(raw).trim();
+        if (s.isEmpty()) {
+            return null;
+        }
+        try {
+            return OffsetDateTime.parse(s).toInstant().toEpochMilli();
+        } catch (RuntimeException ignored) {
+        }
+        String base = s.replace('T', ' ');
+        if (base.length() > 19) {
+            base = base.substring(0, 19);
+        }
+        try {
+            return LocalDateTime.parse(base, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                .atZone(ZoneId.of("Asia/Shanghai")).toInstant().toEpochMilli();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------ W4.5 alert additions
+
+    private Object alert(String action, Map<String, Object> p, JsonNode body) {
         permissions.require(PermissionCatalog.ALERT_VIEW);
         return switch (action) {
             case "getAlertRuleGroups" -> {
@@ -637,26 +950,7 @@ public class DemV2Controller {
                 }
                 yield paged(items, p);
             }
-            case "getAlertRuleGroup" -> {
-                long id = requiredLong(p, "id");
-                Map<String, Object> t = alertPlatform.getTemplate(id);
-                Map<String, Object> g = new LinkedHashMap<>();
-                g.put("id", t.get("id"));
-                g.put("name", t.get("name"));
-                g.put("gid", 0);
-                g.put("desc", t.get("description"));
-                g.put("gmtCreate", t.get("createdAt"));
-                List<Map<String, Object>> rules = new ArrayList<>();
-                if (t.get("rules") instanceof List<?> rl) {
-                    for (Object ro : rl) {
-                        if (ro instanceof Map<?, ?> rm) {
-                            rules.add(alertRule(rm));
-                        }
-                    }
-                }
-                g.put("rules", rules);
-                yield g;
-            }
+            case "getAlertRuleGroup" -> alertGroupView(alertPlatform.getTemplate(requiredLong(p, "id")));
             case "getAlertRuleItems" -> {
                 String keyword = lower(p.get("keyword"));
                 List<Map<String, Object>> out = new ArrayList<>();
@@ -725,7 +1019,372 @@ public class DemV2Controller {
                 h.put("solved", !"ACTIVE".equals(String.valueOf(e.get("status"))));
                 yield h;
             }
+            // ---- W4.5 告警配置/事件/模板
+            case "getAlertConfigs" -> {
+                String keyword = lower(p.get("name"));
+                Map<Long, String> ctypes = channelTypes();
+                List<Map<String, Object>> items = new ArrayList<>();
+                for (Map<String, Object> c : alertPlatform.listConfigs()) {
+                    if (keyword != null && !String.valueOf(c.get("name")).toLowerCase(Locale.ROOT).contains(keyword)) {
+                        continue;
+                    }
+                    items.add(alertConfigView(c, ctypes));
+                }
+                yield pagedOfficial(items, p);
+            }
+            case "getAlertConfig" -> alertConfigView(alertPlatform.getConfig(requiredLong(p, "id")), channelTypes());
+            case "setAlertEnable" -> {
+                long id = requiredLong(p, "id");
+                Boolean enable = boolParam(p, "enable");
+                if (enable == null) {
+                    throw ApiException.badRequest("enable 必填（true/false）");
+                }
+                Map<String, Object> existing = alertPlatform.getConfig(id);
+                alertPlatform.updateConfig(id, configRequest(existing, enable));
+                yield alertConfigView(alertPlatform.getConfig(id), channelTypes());
+            }
+            case "markAlertHistories" -> {
+                List<Long> ids = requiredIds(p, "ids", 100);
+                int changed = 0;
+                for (Long id : ids) {
+                    Map<String, Object> ev = alerts.getEvent(id);
+                    String st = String.valueOf(ev.get("status"));
+                    if ("CLOSED".equals(st) || "RESOLVED".equals(st)) {
+                        continue;
+                    }
+                    alertPlatform.close(id, new EventActionRequest("DEM API markAlertHistories"));
+                    changed++;
+                }
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("requested", ids.size());
+                out.put("marked", changed);
+                yield out;
+            }
+            case "getAlertNotifications" -> {
+                Long eventId = optionalLong(p, "alertHistoryId");
+                Map<Long, String> ctypes = channelTypes();
+                List<Map<String, Object>> out = new ArrayList<>();
+                for (Map<String, Object> r : notifications.listRecords(null, null, eventId, 500)) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    Object evObj = r.get("eventId");
+                    m.put("alertHistoryId", evObj);
+                    m.put("userId", null);
+                    m.put("userName", null);
+                    Boolean solved = null;
+                    if (evObj instanceof Number n) {
+                        try {
+                            Map<String, Object> ev = alerts.getEvent(n.longValue());
+                            solved = !"ACTIVE".equals(String.valueOf(ev.get("status")));
+                        } catch (ApiException ignored) {
+                            // 事件已不可见 → solved 未知，返回 null 而不猜
+                        }
+                    }
+                    m.put("solved", solved);
+                    String channelType = r.get("channelId") instanceof Number n ? ctypes.get(n.longValue()) : null;
+                    String status = notifyStatusLabel(r.get("status"));
+                    m.put("mailNotificationStatus", "SMTP".equals(channelType) ? status : "NO");
+                    m.put("customNotificationStatus", "WEBHOOK".equals(channelType) ? status : "NO");
+                    out.add(m);
+                }
+                yield out;
+            }
+            case "createAlertRuleGroup" -> {
+                permissions.require(PermissionCatalog.ALERT_MANAGE);
+                yield alertGroupWrite(body, null);
+            }
+            case "modifyAlertRuleGroup" -> {
+                permissions.require(PermissionCatalog.ALERT_MANAGE);
+                yield alertGroupWrite(body, requiredLong(p, "id"));
+            }
+            case "deleteAlertRuleGroups" -> {
+                permissions.require(PermissionCatalog.ALERT_MANAGE);
+                List<Long> ids = requiredIds(p, "ids", 100);
+                int n = 0;
+                for (Long id : ids) {
+                    alertPlatform.deleteTemplate(id);
+                    n++;
+                }
+                yield Map.of("deleted", n);
+            }
+            case "addAlertRulesForGroup" -> {
+                permissions.require(PermissionCatalog.ALERT_MANAGE);
+                long id = requiredLong(p, "id");
+                Map<String, Object> t = alertPlatform.getTemplate(id);
+                List<TemplateRuleRequest> all = templateRuleRequests(t);
+                all.addAll(officialTemplateRules(body == null ? null : body.get("rules"), null));
+                if (all.size() > 100) {
+                    throw ApiException.badRequest("模板规则最多 100 条");
+                }
+                updateTemplateRules(id, t, all);
+                yield alertGroupView(alertPlatform.getTemplate(id));
+            }
+            case "removeAlertRulesFromGroup" -> {
+                permissions.require(PermissionCatalog.ALERT_MANAGE);
+                long id = requiredLong(p, "id");
+                List<Long> removeIds = requiredIds(p, "ruleIds", 100);
+                Map<String, Object> t = alertPlatform.getTemplate(id);
+                List<TemplateRuleRequest> all = templateRuleRequests(t);
+                int before = all.size();
+                all.removeIf(r -> r.id() != null && removeIds.contains(r.id()));
+                if (all.size() == before) {
+                    throw ApiException.badRequest("ruleIds 未匹配该模板的任何规则");
+                }
+                if (all.isEmpty()) {
+                    throw ApiException.badRequest("不能删除模板的全部规则（至少保留一条）");
+                }
+                updateTemplateRules(id, t, all);
+                yield alertGroupView(alertPlatform.getTemplate(id));
+            }
             default -> throw new ApiException(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED", "action 未实现");
+        };
+    }
+
+    /** 官方 AlertRuleGroup 形状（getAlertRuleGroup/create/modify/add/remove 共用）。 */
+    private Map<String, Object> alertGroupView(Map<String, Object> t) {
+        Map<String, Object> g = new LinkedHashMap<>();
+        g.put("id", t.get("id"));
+        g.put("name", t.get("name"));
+        g.put("gid", 0);
+        g.put("desc", t.get("description"));
+        g.put("gmtCreate", t.get("createdAt"));
+        List<Map<String, Object>> rules = new ArrayList<>();
+        if (t.get("rules") instanceof List<?> rl) {
+            for (Object ro : rl) {
+                if (ro instanceof Map<?, ?> rm) {
+                    rules.add(alertRule(rm));
+                }
+            }
+        }
+        g.put("rules", rules);
+        return g;
+    }
+
+    /** create/modifyAlertRuleGroup：官方 rules[] → TemplateRequest；id 为空即新建。 */
+    private Object alertGroupWrite(JsonNode body, Long id) {
+        if (body == null || !body.isObject()) {
+            throw ApiException.badRequest("请求体必须为 JSON 对象");
+        }
+        if (body.hasNonNull("gid") && body.get("gid").asLong(0) != 0) {
+            throw ApiException.badRequest("告警模板分组 gid 不支持（DEMX 模板无分组；仅接受 0）");
+        }
+        String name = jsonText(body, "name");
+        if (name == null) {
+            throw ApiException.badRequest("name 必填");
+        }
+        String desc = jsonText(body, "desc");
+        Map<String, Boolean> enabledById = new LinkedHashMap<>();
+        if (id != null) {
+            Map<String, Object> old = alertPlatform.getTemplate(id);
+            for (TemplateRuleRequest r : templateRuleRequests(old)) {
+                if (r.id() != null) {
+                    enabledById.put(String.valueOf(r.id()), r.enabled());
+                }
+            }
+        }
+        List<TemplateRuleRequest> rules = officialTemplateRules(body.get("rules"), enabledById);
+        if (id == null) {
+            return alertGroupView(alertPlatform.createTemplate(new TemplateRequest(name, desc, null, rules)));
+        }
+        return alertGroupView(alertPlatform.updateTemplate(id, new TemplateRequest(name, desc, null, rules)));
+    }
+
+    private void updateTemplateRules(long id, Map<String, Object> t, List<TemplateRuleRequest> rules) {
+        alertPlatform.updateTemplate(id, new TemplateRequest(strObj(t.get("name")), strObj(t.get("description")), null,
+            rules));
+    }
+
+    private List<TemplateRuleRequest> templateRuleRequests(Map<String, Object> t) {
+        List<TemplateRuleRequest> out = new ArrayList<>();
+        if (t.get("rules") instanceof List<?> rl) {
+            for (Object o : rl) {
+                if (!(o instanceof Map<?, ?> rm)) {
+                    continue;
+                }
+                out.add(new TemplateRuleRequest(
+                    rm.get("id") instanceof Number n ? n.longValue() : null,
+                    strObj(rm.get("metric")), strObj(rm.get("compareOp")),
+                    rm.get("thresholdValue") instanceof Number n ? n.doubleValue() : null,
+                    rm.get("windowSec") instanceof Number n ? n.intValue() : 0,
+                    strObj(rm.get("aggFunc")),
+                    rm.get("consecutiveTimes") instanceof Number n ? n.intValue() : 1,
+                    rm.get("durationSec") instanceof Number n ? n.intValue() : 0,
+                    strObj(rm.get("severity")),
+                    rm.get("enabled") instanceof Boolean b ? b : Boolean.TRUE,
+                    strObj(rm.get("description"))));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 官方 Rule[] → DEMX TemplateRuleRequest。DEMX 只支持单阈值、单样本最后值（window=0/agg=last/
+     * consecutive=1/duration=0）；value2/strFilters/monItemId 等不自称支持，明确 400。
+     * 既有规则按 id 保留原 enabled（官方规则无 enabled 字段）。
+     */
+    private List<TemplateRuleRequest> officialTemplateRules(JsonNode rules, Map<String, Boolean> enabledById) {
+        if (rules == null || !rules.isArray() || rules.isEmpty()) {
+            throw ApiException.badRequest("rules 必须是非空数组");
+        }
+        if (rules.size() > 100) {
+            throw ApiException.badRequest("rules 最多 100 条");
+        }
+        List<TemplateRuleRequest> out = new ArrayList<>();
+        int i = 0;
+        for (JsonNode r : rules) {
+            if (r == null || !r.isObject()) {
+                throw ApiException.badRequest("rules[" + i + "] 必须为对象");
+            }
+            JsonNode item = r.get("itemId");
+            if (item == null || item.isNull() || item.asText("").isBlank()) {
+                throw ApiException.badRequest("rules[" + i + "].itemId 必填");
+            }
+            if (item.isNumber()) {
+                throw ApiException.badRequest("rules[" + i + "].itemId 必须使用 getAlertRuleItems 返回的指标 key（DEMX id 为字符串 key）");
+            }
+            String metric = item.asText("").trim();
+            JsonNode v2 = r.get("value2");
+            if (v2 != null && !v2.isNull() && !v2.asText("").isBlank()) {
+                throw ApiException.badRequest("rules[" + i + "].value2（双目阈值）不支持");
+            }
+            JsonNode sf = r.get("strFilters");
+            if (sf != null && sf.isArray() && !sf.isEmpty()) {
+                throw ApiException.badRequest("rules[" + i + "].strFilters 不支持");
+            }
+            JsonNode mon = r.get("monItemId");
+            if (mon != null && !mon.isNull()) {
+                long mv = 0;
+                try {
+                    mv = Long.parseLong(mon.asText("0"));
+                } catch (NumberFormatException ignored) {
+                }
+                if (mv != 0) {
+                    throw ApiException.badRequest("rules[" + i + "].monItemId（自定义监控告警项）不支持");
+                }
+            }
+            JsonNode v1 = r.get("value1");
+            if (v1 == null || v1.isNull() || v1.asText("").isBlank()) {
+                throw ApiException.badRequest("rules[" + i + "].value1 必填");
+            }
+            double threshold;
+            try {
+                threshold = Double.parseDouble(v1.asText().trim());
+            } catch (NumberFormatException e) {
+                throw ApiException.badRequest("rules[" + i + "].value1 必须为数值（单位后缀阈值不支持）");
+            }
+            if (!Double.isFinite(threshold)) {
+                throw ApiException.badRequest("rules[" + i + "].value1 非有限数值");
+            }
+            String level = jsonText(r, "level");
+            String severity = officialLevel(level, i);
+            Long rid = null;
+            if (r.hasNonNull("id")) {
+                try {
+                    rid = r.get("id").asLong();
+                } catch (RuntimeException e) {
+                    throw ApiException.badRequest("rules[" + i + "].id 必须为整数");
+                }
+            }
+            Boolean enabled = rid != null && enabledById != null ? enabledById.get(String.valueOf(rid)) : null;
+            out.add(new TemplateRuleRequest(rid, metric, jsonText(r, "operation"), threshold, 0, "last", 1, 0,
+                severity, enabled == null ? Boolean.TRUE : enabled, jsonText(r, "customMessage")));
+            i++;
+        }
+        return out;
+    }
+
+    private static String officialLevel(String level, int i) {
+        if (level == null) {
+            return null;
+        }
+        return switch (level.trim().toLowerCase(Locale.ROOT)) {
+            case "critical" -> "CRITICAL";
+            case "warn", "warning" -> "WARN";
+            case "info" -> "INFO";
+            case "trivial" -> "INFO";
+            default -> throw ApiException.badRequest("rules[" + i + "].level 仅支持 critical/info/trivial（DEMX 另接受 warn）");
+        };
+    }
+
+    private Map<Long, String> channelTypes() {
+        Map<Long, String> out = new LinkedHashMap<>();
+        for (Map<String, Object> c : notifications.listChannels()) {
+            if (c.get("id") instanceof Number n) {
+                out.put(n.longValue(), strObj(c.get("type")));
+            }
+        }
+        return out;
+    }
+
+    /** DEMX 告警配置（模板×单资源×渠道）→ 官方 AlertConfig 形状。 */
+    private Map<String, Object> alertConfigView(Map<String, Object> c, Map<Long, String> channelTypes) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", c.get("id"));
+        m.put("name", c.get("name"));
+        m.put("gid", 0);
+        m.put("gname", null);
+        m.put("creatorId", c.get("createdBy"));
+        m.put("creatorName", null);
+        m.put("gmtCreate", c.get("createdAt"));
+        m.put("description", c.get("description"));
+        boolean mail = false;
+        boolean custom = false;
+        if (c.get("channelIds") instanceof List<?> ids) {
+            for (Object id : ids) {
+                if (id instanceof Number n) {
+                    String t = channelTypes.get(n.longValue());
+                    mail |= "SMTP".equals(t);
+                    custom |= "WEBHOOK".equals(t);
+                }
+            }
+        }
+        m.put("mailNotification", mail);
+        m.put("customNotification", custom);
+        m.put("enable", c.get("enabled"));
+        m.put("rules", List.of());
+        List<Map<String, Object>> groups = new ArrayList<>();
+        if (c.get("templateId") instanceof Number n) {
+            try {
+                groups.add(alertGroupView(alertPlatform.getTemplate(n.longValue())));
+            } catch (ApiException ignored) {
+                // 模板已删除：不伪造模板对象
+            }
+        }
+        m.put("ruleGroups", groups);
+        List<Map<String, Object>> resources = new ArrayList<>();
+        Map<String, Object> res = new LinkedHashMap<>();
+        String rt = strObj(c.get("targetType"));
+        res.put("type", "HOST".equals(rt) ? "MF" : rt);
+        res.put("id", c.get("targetId"));
+        res.put("name", c.get("targetName"));
+        resources.add(res);
+        m.put("resources", resources);
+        m.put("users", List.of());
+        return m;
+    }
+
+    private AlertConfigRequest configRequest(Map<String, Object> existing, Boolean enable) {
+        List<Long> channelIds = new ArrayList<>();
+        if (existing.get("channelIds") instanceof List<?> ids) {
+            for (Object id : ids) {
+                if (id instanceof Number n) {
+                    channelIds.add(n.longValue());
+                }
+            }
+        }
+        return new AlertConfigRequest(strObj(existing.get("name")), strObj(existing.get("description")),
+            existing.get("templateId") instanceof Number n ? n.longValue() : null,
+            strObj(existing.get("targetType")),
+            existing.get("targetId") instanceof Number n ? n.longValue() : null,
+            enable, channelIds);
+    }
+
+    private static String notifyStatusLabel(Object st) {
+        String s = st == null ? "" : String.valueOf(st).trim().toUpperCase(Locale.ROOT);
+        return switch (s) {
+            case "SENT" -> "SUCCESS";
+            case "PENDING", "SENDING" -> "PENDING";
+            case "" -> "NO";
+            default -> s;
         };
     }
 
@@ -746,10 +1405,9 @@ public class DemV2Controller {
     private Object audit(String action, Map<String, Object> p) {
         permissions.require(PermissionCatalog.AUDIT_VIEW);
         if ("getAuditRecord".equals(action)) {
+            // W4.5：按 ID 精确查询（AuditService.get 只读、不返回其他记录）；不存在给 404，不伪造成功。
             long id = requiredLong(p, "id");
-            Map<String, Object> q = audit.query(null, null, null, null, null, null, null, 1, 200);
-            // no direct get by id API found; scan first page would be wrong → return 501-like notFound
-            throw notFound("getAuditRecord 需要按 ID 精确查询；W3 仅实现列表分页");
+            return auditRecordMap(audit.get(id));
         }
         int page = intParam(p, "pageNum", 1);
         int size = Math.min(intParam(p, "pageSize", 10), 200);
@@ -761,26 +1419,66 @@ public class DemV2Controller {
         List<Map<String, Object>> out = new ArrayList<>();
         if (items != null) {
             for (Map<String, Object> a : items) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", a.get("id"));
-                m.put("timestamp", epochMs(a.get("eventTime")));
-                m.put("module", a.get("resourceType"));
-                m.put("operation", a.get("action"));
-                m.put("interfaceName", null);
-                m.put("status", "SUCCESS".equals(String.valueOf(a.get("result"))) ? 0 : 1);
-                m.put("errorMsg", null);
-                m.put("loginUserId", a.get("actorUserId"));
-                m.put("loginUserName", a.get("actorName"));
-                m.put("loginIp", a.get("clientIp"));
-                m.put("description", a.get("detail"));
-                out.add(m);
+                out.add(auditRecordMap(a));
             }
         }
         return pagedFromTotal(out, page, size, q.get("total") instanceof Number n ? n.longValue() : out.size());
     }
 
+    /** 官方 AuditRecord 形状（列表与按 ID 查询共用，避免两处字段漂移）。 */
+    private Map<String, Object> auditRecordMap(Map<String, Object> a) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", a.get("id"));
+        m.put("timestamp", epochMs(a.get("eventTime")));
+        m.put("module", a.get("resourceType"));
+        m.put("operation", a.get("action"));
+        m.put("interfaceName", null);
+        m.put("status", "SUCCESS".equals(String.valueOf(a.get("result"))) ? 0 : 1);
+        m.put("errorMsg", null);
+        m.put("loginUserId", a.get("actorUserId"));
+        m.put("loginUserName", a.get("actorName"));
+        m.put("loginIp", a.get("clientIp"));
+        m.put("description", a.get("detail"));
+        return m;
+    }
+
     private Object user(String action, Map<String, Object> p) {
         permissions.require(PermissionCatalog.USER_MANAGE);
+        if ("createUser".equals(action)) {
+            String loginName = text(p, "loginName");
+            String realName = text(p, "realName");
+            String pwd = text(p, "pwd");
+            Long roleId = optionalLong(p, "roleId");
+            rejectUnsupportedUserFields(p);
+            if (loginName == null || realName == null || pwd == null || roleId == null) {
+                throw ApiException.badRequest("loginName/realName/pwd/roleId 必填");
+            }
+            Boolean enable = boolParam(p, "enable");
+            UserView created = identity.createUser(new UserCreateRequest(loginName, realName,
+                decodeDbPassword(pwd), List.of(roleId)));
+            if (Boolean.FALSE.equals(enable)) {
+                created = identity.updateUser(created.id(), new UserUpdateRequest(null, null, "DISABLED"));
+            }
+            return userMap(created);
+        }
+        if ("modifyUser".equals(action)) {
+            long id = requiredLong(p, "id");
+            String realName = text(p, "realName");
+            Long roleId = optionalLong(p, "roleId");
+            Boolean enable = boolParam(p, "enable");
+            String pwd = text(p, "pwd");
+            rejectUnsupportedUserFields(p);
+            if (realName == null && roleId == null && enable == null && pwd == null) {
+                throw ApiException.badRequest("至少提供一个可修改字段（realName/enable/roleId/pwd）");
+            }
+            UserView updated = identity.updateUser(id, new UserUpdateRequest(realName,
+                roleId == null ? null : List.of(roleId), enable == null ? null : (enable ? "ACTIVE" : "DISABLED")));
+            if (pwd != null) {
+                identity.resetPassword(id, new ResetPasswordRequest(decodeDbPassword(pwd)));
+                updated = identity.getUser(id);
+            }
+            return userMap(updated);
+        }
         if ("getUser".equals(action)) {
             long id = requiredLong(p, "id");
             Object u = identity.getUser(id);
@@ -802,6 +1500,16 @@ public class DemV2Controller {
         return data;
     }
 
+    /** DEMX USER 表无 email/phone/description 列：官方请求带这些字段时明确 400，不静默丢弃。 */
+    private static void rejectUnsupportedUserFields(Map<String, Object> p) {
+        for (String k : List.of("email", "phone", "description")) {
+            if (text(p, k) != null) {
+                throw ApiException.badRequest("UNSUPPORTED_PARAMETER",
+                    "字段 " + k + " 在 DEMX USER 模型无对应列，不能假成功（未落库）");
+            }
+        }
+    }
+
     private Map<String, Object> userMap(UserView u) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", u.id());
@@ -810,6 +1518,8 @@ public class DemV2Controller {
         m.put("enable", "ACTIVE".equals(u.status()));
         m.put("roleId", u.roleIds() == null || u.roleIds().isEmpty() ? null : u.roleIds().get(0));
         m.put("type", 2);
+        m.put("email", null);
+        m.put("phone", null);
         m.put("gmtCreate", u.createdAt());
         m.put("description", null);
         return m;
@@ -841,9 +1551,17 @@ public class DemV2Controller {
 
     private Object resourcePkg(String action, Map<String, Object> p) {
         if ("deleteResourcePkgs".equals(action)) {
-            long id = requiredLong(p, "id");
-            packages.delete(id);
-            return Map.of("deleted", id);
+            // 官方签名为 ids（逗号分隔）；W3 误用单 id。兼容旧调用：无 ids 时退回 id。
+            List<Long> ids;
+            if (p.get("ids") == null && p.get("__body_ids") == null && p.get("id") != null) {
+                ids = List.of(requiredLong(p, "id"));
+            } else {
+                ids = requiredIds(p, "ids", 100);
+            }
+            for (Long id : ids) {
+                packages.delete(id);
+            }
+            return Map.of("deleted", ids.size(), "ids", ids);
         }
         permissions.require(PermissionCatalog.PACKAGE_VIEW);
         if ("getResourcePkg".equals(action)) {
@@ -881,6 +1599,23 @@ public class DemV2Controller {
     }
 
     private Object ud(String action, Map<String, Object> p, String type) {
+        if ("deleteUdSqls".equals(action) || "deleteUdScripts".equals(action)) {
+            String wantType = "deleteUdSqls".equals(action) ? "SQL" : "SCRIPT";
+            if (!wantType.equals(type)) {
+                throw ApiException.badRequest("该删除动作只能从 " + ("SQL".equals(wantType) ? "ud_sql" : "ud_script") + " domain 调用");
+            }
+            List<Long> ids = requiredIds(p, "ids", 50);
+            int n = 0;
+            for (Long id : ids) {
+                Map<String, Object> m = customMonitors.get(id);
+                if (!wantType.equals(String.valueOf(m.get("monitorType")))) {
+                    throw notFound("该自定义监控不是 " + wantType + " 类型: " + id);
+                }
+                customMonitors.delete(id);
+                n++;
+            }
+            return Map.of("deleted", n);
+        }
         permissions.require(PermissionCatalog.CUSTOM_VIEW);
         // W3 审计整改 P0-5：type 是 "SQL"/"SCRIPT"（monitorType），此前与 "ud_sql"/"ud_script" 比较恒 false →
         // getUdSql/getUdScript 误走分页列表并忽略 id。此处按 monitorType 判断。
@@ -916,6 +1651,142 @@ public class DemV2Controller {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private static String text(Map<String, Object> p, String key) {
+        Object o = p.get(key);
+        if (o == null) {
+            return null;
+        }
+        String t = String.valueOf(o).trim();
+        return t.isEmpty() ? null : t;
+    }
+
+    private static String strObj(Object o) {
+        return o == null ? null : String.valueOf(o);
+    }
+
+    private static Long longObj(Object o) {
+        if (o == null) {
+            return null;
+        }
+        if (o instanceof Number n) {
+            return n.longValue();
+        }
+        try {
+            String t = String.valueOf(o).trim();
+            return t.isEmpty() ? null : Long.parseLong(t);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String jsonText(JsonNode node, String field) {
+        if (node == null || !node.hasNonNull(field)) {
+            return null;
+        }
+        String t = node.get(field).asText("").trim();
+        return t.isEmpty() ? null : t;
+    }
+
+    private static Boolean boolParam(Map<String, Object> p, String key) {
+        Object o = p.get(key);
+        if (o == null || String.valueOf(o).isBlank()) {
+            return null;
+        }
+        if (o instanceof Boolean b) {
+            return b;
+        }
+        String t = String.valueOf(o).trim().toLowerCase(Locale.ROOT);
+        if ("true".equals(t) || "1".equals(t)) {
+            return true;
+        }
+        if ("false".equals(t) || "0".equals(t)) {
+            return false;
+        }
+        throw ApiException.badRequest(key + " 必须为 true/false");
+    }
+
+    private static Long optionalLong(Map<String, Object> p, String key) {
+        return parseLongOrNull(p.get(key), key);
+    }
+
+    private static Integer optionalIntParam(Map<String, Object> p, String key, int def, int max) {
+        Long v = parseLongOrNull(p.get(key), key);
+        if (v == null) {
+            return def;
+        }
+        if (v < 0 || v > max) {
+            throw ApiException.badRequest(key + " 超出范围 0-" + max);
+        }
+        return v.intValue();
+    }
+
+    /** 官方 ids/ruleIds/objectIds 用逗号分隔字符串；同时兼容 JSON 数组（body 数组进入 __body_<key>）。 */
+    private static List<Long> requiredIds(Map<String, Object> p, String key, int max) {
+        java.util.LinkedHashSet<Long> out = new java.util.LinkedHashSet<>();
+        Object raw = p.get(key);
+        if (raw != null) {
+            String s = String.valueOf(raw).trim();
+            if (!s.isEmpty()) {
+                for (String x : s.split(",")) {
+                    String t = x.trim();
+                    if (t.isEmpty()) {
+                        continue;
+                    }
+                    try {
+                        out.add(Long.parseLong(t));
+                    } catch (NumberFormatException e) {
+                        throw ApiException.badRequest(key + " 必须是逗号分隔的整数列表");
+                    }
+                }
+            }
+        }
+        Object arr = p.get("__body_" + key);
+        if (arr instanceof JsonNode n && n.isArray()) {
+            for (JsonNode x : n) {
+                if (x.isNumber()) {
+                    out.add(x.asLong());
+                } else if (x.isTextual()) {
+                    try {
+                        out.add(Long.parseLong(x.asText().trim()));
+                    } catch (NumberFormatException e) {
+                        throw ApiException.badRequest(key + " 必须是整数数组");
+                    }
+                } else {
+                    throw ApiException.badRequest(key + " 必须是整数数组");
+                }
+            }
+        }
+        if (out.isEmpty()) {
+            throw ApiException.badRequest(key + " 必填");
+        }
+        if (out.size() > max) {
+            throw ApiException.badRequest(key + " 一次最多 " + max + " 项");
+        }
+        return new ArrayList<>(out);
+    }
+
+    /** 官方分页语义：pageSize 默认 10，0=不分页，最大 2000（与既有 paged() 的 200 上限区分）。 */
+    private Map<String, Object> pagedOfficial(List<Map<String, Object>> all, Map<String, Object> p) {
+        int page = intParam(p, "pageNum", 1);
+        int size = optionalIntParam(p, "pageSize", 10, 2000);
+        if (size == 0) {
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("elements", new ArrayList<>(all));
+            Map<String, Object> pg = new LinkedHashMap<>();
+            pg.put("totalCount", (long) all.size());
+            pg.put("totalPage", all.isEmpty() ? 0L : 1L);
+            pg.put("number", page);
+            pg.put("size", 0);
+            data.put("page", pg);
+            return data;
+        }
+        long total = all.size();
+        long offset = (long) (page - 1) * size;
+        int from = (int) Math.min(offset, total);
+        int to = (int) Math.min(offset + size, total);
+        return pagedFromTotal(new ArrayList<>(all.subList(from, to)), page, size, total);
+    }
 
     /** ISO-8601 带偏移时间 → epoch 毫秒（官方 AuditRecord.timestamp 为 Long）。 */
     private static Long epochMs(Object iso) {
