@@ -1,7 +1,7 @@
 # W4-Windows 实测记录（W4.4）
 
 - 日期：2026-12-20（13:41–14:10 +08:00）
-- 工作树：`D:\BaiduSyncdisk\工作\3-技术\7-南网DEM\w4-worktrees\win`（分支 `w4/win`）
+- 工作树：`D:\BaiduSyncdisk\工作\3-技术\7-南网DEM\w4-worktrees\win`（分支 `w4/win`，基线 `f421875`，实现提交 `09fbcfa933f5a8c9ca5460de6124e9060dace6b3d6711f1cbbf3047a416234d4`）
 - 实现：W4.4 Linux/Windows 跨平台 Agent 适配（task-4，owner win）
 - 关联：`docs/adr/ADR-008-windows-os-adapter.md`、`docs/metrics/metric-dictionary.md` §10、`THIRD_PARTY_NOTICES.txt` W4.4 additions、`deploy/agent-windows/README-Windows.md`
 
@@ -227,7 +227,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <extract>\install.ps1 `
 ## 7. 远端 Linux（Kylin）回归
 
 命令：`w4_worker.ps1 -Action sync -Name win -LocalDir <工作树>`，然后 `-Action agent-test -Name win`。
-说明：sync 初次遇到 lab SSH 隧道 `kex_exchange_identification: read: Connection reset`（重试多次）；改用 ssh stdin 流式 tar 上传并在第 4 次重试成功同步到 `/home/demxdev/w4-win`。随后 `-Action agent-test -Name win` 一次成功（2026-12-20 14:18）。
+说明：sync 初次遇到 lab SSH 隧道 `kex_exchange_identification: read: Connection reset`（重试多次）；改用 ssh stdin 流式 tar 上传并在第 4 次重试成功同步到 `/home/demxdev/w4-win`。随后 `-Action agent-test -Name win` 一次成功（2026-12-20 14:18）。提交后在最终提交 `09fbcfa` 上再次同步并重跑，结果相同（43 run / 0 failures / 0 errors / 6 skipped / BUILD SUCCESS）。
 结果（远端 Kylin，JDK 17 / Maven 3.9.16 环境）：
 
 ```text
