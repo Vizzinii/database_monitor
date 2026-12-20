@@ -132,6 +132,43 @@ public final class PlatformClient {
         return jsonPost("/agent/commands/" + encoded + "/result", agentId, agentKey, body, 10000);
     }
 
+    // ---------------------------------------------------------------- W4.3 Agent 升级（主动出站）
+    /** GET /agent/upgrades/pending：本 Agent 的 PENDING 升级任务列表。 */
+    public Resp pendingUpgrades(String agentId, String agentKey) {
+        HttpRequest req = request("/agent/upgrades/pending", 10000).header("X-Agent-Id", agentId)
+            .header("X-Agent-Key", agentKey).GET().build();
+        return send(req);
+    }
+
+    /** POST /agent/upgrades/{id}/claim：原子领取（PENDING→CLAIMED）。 */
+    public Resp claimUpgrade(String agentId, String agentKey, String upgradeId) {
+        return jsonPost("/agent/upgrades/" + encodePathSegment(upgradeId) + "/claim", agentId, agentKey, Map.of(), 15000);
+    }
+
+    /** POST /agent/upgrades/{id}/result：回传 SUCCEEDED/FAILED/ROLLED_BACK（重复回执幂等）。 */
+    public Resp upgradeResult(String agentId, String agentKey, String upgradeId, Map<String, Object> body) {
+        return jsonPost("/agent/upgrades/" + encodePathSegment(upgradeId) + "/result", agentId, agentKey, body, 15000);
+    }
+
+    /** GET 流式下载升级包到 dest；返回 HTTP 状态（2xx 成功）。调用方负责校验 sha256 后才使用。 */
+    public int downloadUpgrade(String agentId, String agentKey, String upgradeId, java.nio.file.Path dest) {
+        HttpRequest req = request("/agent/upgrades/" + encodePathSegment(upgradeId) + "/download", 300000)
+            .header("X-Agent-Id", agentId).header("X-Agent-Key", agentKey).GET().build();
+        try {
+            HttpResponse<java.nio.file.Path> resp = http.send(req, HttpResponse.BodyHandlers.ofFile(dest));
+            return resp.statusCode();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new UnavailableException("下载被中断", e);
+        } catch (Exception e) {
+            throw new UnavailableException("升级包下载失败: " + e.getClass().getSimpleName(), e);
+        }
+    }
+
+    private static String encodePathSegment(String s) {
+        return URLEncoder.encode(s == null ? "" : s, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
     private Resp jsonPost(String path, String agentId, String agentKey, Map<String, Object> body, int timeoutMs) {
         HttpRequest req = request(path, timeoutMs)
             .header("X-Agent-Id", agentId)

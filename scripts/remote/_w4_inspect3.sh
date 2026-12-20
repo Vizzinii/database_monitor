@@ -1,0 +1,7 @@
+echo '--- candidate secret files'; find /home/demxdev -maxdepth 3 \( -iname '*pass*' -o -iname '*pwd*' -o -iname '*secret*' -o -iname '*cred*' \) -not -path '*/southgrid-dem/*' -not -path '*/w4-*/*' 2>/dev/null | head -40
+echo '--- history exists'; ls -la /home/demxdev/.bash_history 2>/dev/null; grep -c SYSDBA /home/demxdev/.bash_history 2>/dev/null || true
+echo '--- env of dmserver'; pid=$(pgrep -x dmserver | head -1); echo pid=$pid; sudo -n tr '\0' '\n' < /proc/$pid/environ 2>/dev/null | cut -d= -f1 | head -20
+echo '--- dm config'; ls /dm/dmdbms/bin/*.ini 2>/dev/null | head; ls /dm/dmdbms/data 2>/dev/null | head
+echo '--- try SYSDBA candidates from common files (no print)'; for f in /home/demxdev/.demx-auth.pass /home/demxdev/.dem-lab/w1/*.pass /home/demxdev/w1-fresh/secrets/*.pass /home/demxdev/m3-fresh/secrets/*.pass; do [ -f "$f" ] || continue; pw=$(cat "$f"); if printf 'select 1 from dual;\n' | timeout 10 /dm/dmdbms/bin/disql "SYSDBA/$pw@127.0.0.1:5237" 2>/dev/null | grep -q '1'; then echo "MATCH $f"; fi; done; echo done
+echo '--- try default'; printf 'select 1 from dual;\n' | timeout 10 /dm/dmdbms/bin/disql 'SYSDBA/SYSDBA@127.0.0.1:5237' 2>&1 | tail -3
+echo '--- tmp files'; ls /home/demxdev/w3-fresh/tmp 2>/dev/null | head

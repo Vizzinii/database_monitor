@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 停止 DEMX 平台（优雅关闭；pid 文件在 /opt/demx/run/server.pid）。
 set -euo pipefail
-APP_HOME="${DEMX_HOME:-/opt/demx}"
+APP_HOME="${DEMX_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 PID_FILE="$APP_HOME/run/server.pid"
 if [ ! -f "$PID_FILE" ]; then
   echo "DEMX platform not running (no pid file)"

@@ -59,6 +59,7 @@ public final class AgentMain {
 
     private volatile CollectionScheduler scheduler;
     private volatile AgentCommandHandler commandHandler;
+    private volatile AgentUpgradeManager upgradeManager;
     private volatile Thread mainThread;
     private volatile Map<Long, JsonNode> customMonitors = new LinkedHashMap<>();
     private final java.util.concurrent.ConcurrentHashMap<Long, Long> customNextRunAt = new java.util.concurrent.ConcurrentHashMap<>();
@@ -162,6 +163,7 @@ public final class AgentMain {
         this.scheduler.start();
         this.commandHandler = new AgentCommandHandler(client, () -> agentId, () -> config.agentKey,
             new CommandActions(), () -> config.allowScripts);
+        this.upgradeManager = new AgentUpgradeManager(client, () -> agentId, () -> config.agentKey, config.home, config.version);
 
         final long[] lastHeartbeatAt = {0};
         final long[] lastProbePollAt = {0};
@@ -204,6 +206,13 @@ public final class AgentMain {
         }));
         // W3.3 自定义监控本地调度（按定义 interval 到期执行，结果走 /agent/custom-results 专用端点）
         addLoop(AgentLoops.start("demx-custom", 500, this::pollCustomMonitors));
+        // W4.3 Agent 升级：独立线程轮询平台下发的升级任务（下载→校验→helper 替换→健康检查/回滚→回传）。
+        addLoop(AgentLoops.start("demx-upgrade", 1000, () -> {
+            AgentUpgradeManager m = upgradeManager;
+            if (m != null) {
+                m.tick();
+            }
+        }));
         // W2.7 深度快照独立线程：与指标采集/心跳隔离，慢 JDBC 不阻塞心跳；每次按 DB 逐个采集。
         addLoop(AgentLoops.start("demx-deep", 1000, () -> {
             long now = System.currentTimeMillis();
@@ -254,6 +263,7 @@ public final class AgentMain {
             List<String> caps = new ArrayList<>(AgentProtocol.CAPABILITIES);
             caps.add("process.v1");
             caps.add("deep.v1");
+            caps.add("upgrade.v1");
             body.put("capabilities", caps);
             if (state.installTime != null) {
                 body.put("installTime", state.installTime);

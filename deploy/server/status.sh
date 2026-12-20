@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 查看 DEMX 平台状态。
 set -uo pipefail
-APP_HOME="${DEMX_HOME:-/opt/demx}"
+APP_HOME="${DEMX_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 ENV_FILE="$APP_HOME/config/server.env"
 if [ -f "$ENV_FILE" ]; then
   # 读取 server.env 中的 DEMX_PORT 等（不打印）；不改变已确定的安装根目录。

@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# W4.3 DEMX Agent 升级助手（由旧 Agent 在完成下载/校验/暂存后启动；也可用于人工回滚同一逻辑）。
+# 用法: upgrade-helper.sh <agent-home> <upgradeId> <targetVersion> <stageDir> <fromVersion>
+# 流程: 备份当前 → 停旧 Agent → 原子替换 jar/lib/bin → 改 conf agent.version → 启动 → 等新版本健康标记；
+#       失败: 停新 → 还原备份 → 重启旧版 → 等旧版启动日志 → 上报 ROLLED_BACK。
+# 约束: 只操作 Agent 自己的 home；不删除 data/spool、data/state.properties、conf/agent.key；不打印密钥。
+set -uo pipefail
+umask 077
+HOME_DIR=${1:?agent home}; UID_=${2:?upgradeId}; TARGET=${3:?targetVersion}; STAGE=${4:?stageDir}; FROM=${5:?fromVersion}
+HOME_DIR=$(readlink -m "$HOME_DIR")
+UPG="$HOME_DIR/data/upgrade"
+WORK="$UPG/$UID_"
+BACKUP="$UPG/backup-$UID_"
+LOG="$WORK/helper.log"
+mkdir -p "$WORK"; chmod 700 "$UPG" "$WORK" 2>/dev/null || true
+exec >> "$LOG" 2>&1
+echo "[helper] start $(date '+%F %T') home=$HOME_DIR upgradeId=$UID_ from=$FROM to=$TARGET"
+[[ "$UID_" =~ ^[A-Za-z0-9_.:-]{1,64}$ ]] || { echo 'bad upgradeId'; exit 2; }
+[[ "$TARGET" =~ ^[A-Za-z0-9_.+-]{1,64}$ ]] || { echo 'bad targetVersion'; exit 2; }
+[[ "$FROM" =~ ^[A-Za-z0-9_.+-]{1,64}$ ]] || { echo 'bad fromVersion'; exit 2; }
+[ -d "$HOME_DIR" ] && [ -f "$HOME_DIR/conf/agent.properties" ] && [ -f "$HOME_DIR/demx-agent.jar" ] || { echo 'agent home invalid'; exit 2; }
+exec 9>"$UPG/helper.lock"
+flock -n 9 || { echo 'another upgrade helper is running'; exit 0; }
+
+finish_result() {
+  # $1=status $2=message
+  local st=$1 msg=$2 tmp
+  tmp="$UPG/.result-$UID_.tmp"
+  printf 'status=%s\nfromVersion=%s\ntoVersion=%s\nfinishedAt=%s\n' "$st" "$FROM" "$TARGET" "$(date '+%F %T')" > "$tmp"
+  mv -f "$tmp" "$UPG/result-$UID_.properties"
+  printf '%s\n' "$msg" > "$UPG/message-$UID_.txt"
+  echo "[helper] result written: status=$st msg=$msg"
+  # 给当前 Agent 30s 自行回传（幂等）；若没有任何 Agent 在运行（回滚失败等），用 curl 直接上报一次。
+  for _i in $(seq 1 30); do [ -f "$UPG/result-$UID_.properties" ] || break; sleep 1; done
+  if [ -f "$UPG/result-$UID_.properties" ]; then direct_report "$st" "$msg" || true; fi
+}
+
+direct_report() {
+  # fallback: 直接在 helper 中用 curl 以 Agent 身份回传结果（幂等；不打印 key）。
+  local st=$1 msg=$2 url agentId agentKey body
+  [ -f "$HOME_DIR/data/state.properties" ] || return 1
+  agentId=$(awk -F= '/^agent\.id=/{print $2; exit}' "$HOME_DIR/data/state.properties" | tr -d '\r')
+  [ -n "$agentId" ] || return 1
+  agentKey=$(awk -F= '/^agent\.key=/{print substr($0,index($0,"=")+1); exit}' "$HOME_DIR/conf/agent.properties" | tr -d '\r')
+  [ -n "$agentKey" ] || return 1
+  url=$(awk -F= '/^server\.url=/{print substr($0,index($0,"=")+1); exit}' "$HOME_DIR/conf/agent.properties" | tr -d '\r')
+  [ -n "$url" ] || return 1
+  url=${url%/}
+  python3 - "$st" "$msg" "$FROM" "$TARGET" > "$WORK/.report.json" <<'PY'
+import json,sys
+st,msg,frm,to=sys.argv[1:5]
+print(json.dumps({"status":st,"message":msg,"result":{"fromVersion":frm,"toVersion":to,"currentVersion":to if st=='SUCCEEDED' else frm,"helper":True}}))
+PY
+  local code
+  code=$(curl -sS -k -o "$WORK/.report.out" -w '%{http_code}' --max-time 15 -X POST \
+    -H "X-Agent-Id: $agentId" -H "X-Agent-Key: $agentKey" -H 'Content-Type: application/json' \
+    --data-binary @"$WORK/.report.json" "$url/agent/upgrades/$UID_/result" 2>/dev/null || echo 000)
+  echo "[helper] direct report HTTP $code"
+  if [ "$code" = 200 ] || [ "$code" = 201 ]; then rm -f "$UPG/result-$UID_.properties" "$UPG/message-$UID_.txt"; return 0; fi
+  return 1
+}
+
+set_conf_version() {
+  local ver=$1 conf="$HOME_DIR/conf/agent.properties" tmp
+  tmp="$HOME_DIR/conf/.agent.properties.tmp"
+  awk -v v="$ver" 'BEGIN{done=0} /^agent\.version=/{print "agent.version=" v; done=1; next} {print} END{if(!done) print "agent.version=" v}' "$conf" > "$tmp"
+  chmod 600 "$tmp"; mv -f "$tmp" "$conf"; chmod 600 "$conf"
+}
+
+stop_agent() {
+  if [ -x "$HOME_DIR/bin/stop.sh" ]; then HOME="$HOME_DIR" bash "$HOME_DIR/bin/stop.sh" >/dev/null 2>&1 || true; fi
+  local pidf="$HOME_DIR/run/agent.pid"
+  if [ -f "$pidf" ]; then
+    local pid; pid=$(cat "$pidf" 2>/dev/null || true)
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      kill -TERM "$pid" 2>/dev/null || true
+      for _i in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+      if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid" 2>/dev/null || true; sleep 1; fi
+    fi
+  fi
+  sleep 1
+}
+
+# 0. 参数/安装包完整性（helper 取回自身原始 stage 路径：stage 传参）
+if [ ! -f "$STAGE/demx-agent.jar" ]; then echo 'stage missing jar'; finish_result FAILED 'PREPARE_FAILED: stage 缺少 demx-agent.jar'; exit 1; fi
+echo "[helper] backup current files"
+mkdir -p "$BACKUP"; chmod 700 "$BACKUP"
+cp -p "$HOME_DIR/demx-agent.jar" "$BACKUP/demx-agent.jar"
+rm -rf "$BACKUP/bin" "$BACKUP/conf" "$BACKUP/lib"
+cp -a "$HOME_DIR/bin" "$BACKUP/bin"; [ -d "$HOME_DIR/lib" ] && cp -a "$HOME_DIR/lib" "$BACKUP/lib" || true
+cp -a "$HOME_DIR/conf" "$BACKUP/conf"
+for f in THIRD_PARTY_NOTICES.txt; do [ -f "$HOME_DIR/$f" ] && cp -p "$HOME_DIR/$f" "$BACKUP/$f" || true; done
+echo "$FROM" > "$BACKUP/version-from.txt"
+echo "[helper] stop old agent (version $FROM)"
+stop_agent
+
+install_new() {
+  local tmpjar="$HOME_DIR/.demx-agent.jar.new"
+  cp -f "$STAGE/demx-agent.jar" "$tmpjar" && chmod 644 "$tmpjar" && mv -f "$tmpjar" "$HOME_DIR/demx-agent.jar" || return 1
+  mkdir -p "$HOME_DIR/lib"
+  if [ -d "$STAGE/lib" ]; then for f in "$STAGE"/lib/*.jar; do [ -f "$f" ] && cp -f "$f" "$HOME_DIR/lib/" || true; done; fi
+  if [ -d "$STAGE/bin" ]; then for f in "$STAGE"/bin/*; do [ -f "$f" ] || continue; b=$(basename "$f"); [ "$b" = 'upgrade-helper.sh' ] && continue; install -m 755 "$f" "$HOME_DIR/bin/$b" || return 1; done; fi
+  if [ -f "$STAGE/conf/agent.properties.template" ]; then cp -f "$STAGE/conf/agent.properties.template" "$HOME_DIR/conf/agent.properties.template"; chmod 644 "$HOME_DIR/conf/agent.properties.template"; fi
+  [ -f "$STAGE/THIRD_PARTY_NOTICES.txt" ] && cp -f "$STAGE/THIRD_PARTY_NOTICES.txt" "$HOME_DIR/THIRD_PARTY_NOTICES.txt" || true
+  set_conf_version "$TARGET" || return 1
+  return 0
+}
+
+wait_health() {
+  # $1=expectedVersion  $2=timeoutSec  $3=markerFile(optional)  $4=log marker
+  local ver=$1 secs=$2 marker=${3:-} i pidf="$HOME_DIR/run/agent.pid" pid
+  for _i in $(seq 1 "$secs"); do
+    if [ -n "$marker" ] && [ -f "$marker" ]; then
+      pid=$(cat "$pidf" 2>/dev/null || true)
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then return 0; fi
+    fi
+    if [ -z "$marker" ] && [ -f "$pidf" ]; then
+      pid=$(cat "$pidf" 2>/dev/null || true)
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && grep -q "DEMX agent starting: version=$ver " "$HOME_DIR/logs/agent.log" 2>/dev/null; then return 0; fi
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+start_agent() {
+  [ -x "$HOME_DIR/bin/start.sh" ] || return 1
+  HOME="$HOME_DIR" bash "$HOME_DIR/bin/start.sh" > "$WORK/start.out" 2>&1 || return 1
+  return 0
+}
+
+echo "[helper] install new version $TARGET"
+if install_new; then
+  if start_agent; then
+    if wait_health "$TARGET" 75 "$UPG/health-$UID_.ok"; then
+      echo "[helper] health ok: new version $TARGET"
+      rm -rf "$STAGE" 2>/dev/null || true
+      finish_result SUCCEEDED "upgraded $FROM -> $TARGET; health check ok"
+      exit 0
+    fi
+    echo '[helper] health timeout after installing new version'
+  else echo '[helper] new agent start.sh failed'; fi
+else echo '[helper] install_new failed'; fi
+
+echo '[helper] ROLLBACK start'
+stop_agent
+cp -p "$BACKUP/demx-agent.jar" "$HOME_DIR/demx-agent.jar" || true
+rm -rf "$HOME_DIR/bin.new" 2>/dev/null || true
+if [ -d "$BACKUP/bin" ]; then rm -rf "$HOME_DIR/bin.failed"; cp -a "$HOME_DIR/bin" "$HOME_DIR/bin.failed" 2>/dev/null || true; cp -a "$BACKUP/bin/." "$HOME_DIR/bin/" || true; chmod 755 "$HOME_DIR/bin/"*.sh 2>/dev/null || true; fi
+if [ -d "$BACKUP/lib" ]; then cp -a "$BACKUP/lib/." "$HOME_DIR/lib/" || true; fi
+if [ -d "$BACKUP/conf" ]; then cp -a "$BACKUP/conf/." "$HOME_DIR/conf/" || true; chmod 600 "$HOME_DIR/conf/agent.properties"; fi
+if start_agent; then
+  if wait_health "$FROM" 60; then
+    echo "[helper] rollback health ok: restored $FROM"
+    finish_result ROLLED_BACK "upgrade to $TARGET failed health check; rolled back to $FROM and health ok"
+    exit 3
+  fi
+  echo '[helper] rollback start health timeout'
+else echo '[helper] rollback start.sh failed'; fi
+finish_result FAILED "upgrade to $TARGET failed and rollback to $FROM did not become healthy; manual recovery: backup at $BACKUP"
+exit 4

@@ -20,11 +20,13 @@ public class AgentCommandScheduler {
     private static final long TICK_MS = 5000;
 
     private final AgentCommandService commands;
+    private final AgentUpgradeService upgrades;
     private final TimeService times;
     private final ReentrantLock lock = new ReentrantLock();
 
-    public AgentCommandScheduler(AgentCommandService commands, TimeService times) {
+    public AgentCommandScheduler(AgentCommandService commands, AgentUpgradeService upgrades, TimeService times) {
         this.commands = commands;
+        this.upgrades = upgrades;
         this.times = times;
     }
 
@@ -38,6 +40,10 @@ public class AgentCommandScheduler {
             int changed = commands.sweep(now);
             if (changed > 0) {
                 log.info("Agent command sweep marked {} command(s) EXPIRED/TIMEOUT at {}", changed, times.iso(now));
+            }
+            int upg = upgrades.sweep(now);
+            if (upg > 0) {
+                log.info("Agent upgrade sweep marked {} upgrade(s) EXPIRED/FAILED at {}", upg, times.iso(now));
             }
         } catch (RuntimeException e) {
             log.error("Agent command sweep tick failed: {}", e.getMessage(), e);
