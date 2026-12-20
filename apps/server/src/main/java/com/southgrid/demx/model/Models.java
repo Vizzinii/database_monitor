@@ -40,16 +40,46 @@ public final class Models {
                                    int configValue, boolean enabled, long configVersion, LocalDateTime updatedAt) {
     }
 
+    /**
+     * INGEST_BATCH。W4.1 追加 lateFlag/ingestDelayMs/ingestMode/alertSkipped（V017；旧行默认 0/null/REALTIME/0）。
+     * lateFlag=1 表示按迟到接收（已入库，collectedAt 早于平台时间 maxClockSkewSec 以上、仍在补传时限内）。
+     */
     public record IngestBatch(long id, String agentId, String batchId, LocalDateTime collectedAt,
                               LocalDateTime receivedAt, String status, Long configVersion, int sampleCount,
                               int errorCount, int noDataCount, int duplicateCount, LocalDateTime lastDuplicateAt,
-                              String errorText, Long processMs) {
+                              String errorText, Long processMs, int lateFlag, Long ingestDelayMs,
+                              String ingestMode, int alertSkipped) {
+        /** 兼容 W4.0 及之前构造：迟到字段取安全默认（0/null/REALTIME/0）。 */
+        public IngestBatch(long id, String agentId, String batchId, LocalDateTime collectedAt,
+                           LocalDateTime receivedAt, String status, Long configVersion, int sampleCount,
+                           int errorCount, int noDataCount, int duplicateCount, LocalDateTime lastDuplicateAt,
+                           String errorText, Long processMs) {
+            this(id, agentId, batchId, collectedAt, receivedAt, status, configVersion, sampleCount, errorCount,
+                noDataCount, duplicateCount, lastDuplicateAt, errorText, processMs, 0, null, "REALTIME", 0);
+        }
+
+        public boolean late() {
+            return lateFlag == 1;
+        }
     }
 
+    /** METRIC_SAMPLE。W4.1 追加 lateFlag（V017，默认 0；随迟到批次入库的样本为 1）。 */
     public record MetricSample(long id, String agentId, String batchId, long batchRowId, String resourceType,
                                long resourceId, String metricFamily, String metric, Double value, String valueText,
                                String unit, String status, String errorText, LocalDateTime collectedAt,
-                               LocalDateTime receivedAt) {
+                               LocalDateTime receivedAt, int lateFlag) {
+        /** 兼容 W4.0 及之前构造。 */
+        public MetricSample(long id, String agentId, String batchId, long batchRowId, String resourceType,
+                            long resourceId, String metricFamily, String metric, Double value, String valueText,
+                            String unit, String status, String errorText, LocalDateTime collectedAt,
+                            LocalDateTime receivedAt) {
+            this(id, agentId, batchId, batchRowId, resourceType, resourceId, metricFamily, metric, value, valueText,
+                unit, status, errorText, collectedAt, receivedAt, 0);
+        }
+
+        public boolean late() {
+            return lateFlag == 1;
+        }
     }
 
     public record CollectHealth(long id, String agentId, String resourceType, long resourceId,
@@ -143,14 +173,32 @@ public final class Models {
                                   String version, List<String> capabilities, String installTime) {
     }
 
-    public record HeartbeatRequest(String status, String version) {
+    /**
+     * 心跳请求。W4.1 追加 Agent 本地 spool 诊断（可选；旧 Agent 不发时均为 null，不影响心跳语义）。
+     * 仅计数与截断后的最近错误文本，不含任何样本 payload。
+     */
+    public record HeartbeatRequest(String status, String version, Integer spooled, Long dropped,
+                                   Long quarantined, Long corrupt, Long spoolBytes, String lastError) {
+        /** 兼容旧调用方。 */
+        public HeartbeatRequest(String status, String version) {
+            this(status, version, null, null, null, null, null, null);
+        }
     }
 
     public record SampleInput(String family, String resourceType, Long resourceId, String metric, Double value,
                               String valueText, String unit, String status, String error) {
     }
 
-    public record ReportRequest(String batchId, String collectedAt, Long configVersion, List<SampleInput> samples) {
+    /**
+     * 上报请求。W4.1 可选字段 replay=true 表示 spool 重放（同 batchId 重发），originalCollectedAt 为原始采集时间；
+     * 服务端忽略未知字段并据延迟判定迟到：LATE_FLAG/INGEST_DELAY_MS/INGEST_MODE（REPLAY 或 LATE）。
+     */
+    public record ReportRequest(String batchId, String collectedAt, Long configVersion, List<SampleInput> samples,
+                                Boolean replay, String originalCollectedAt) {
+        /** 兼容旧调用方（非重放）。 */
+        public ReportRequest(String batchId, String collectedAt, Long configVersion, List<SampleInput> samples) {
+            this(batchId, collectedAt, configVersion, samples, null, null);
+        }
     }
 
     public record ProbeResultRequest(String probeId, Boolean success, String message, Long latencyMs,

@@ -49,8 +49,11 @@ public final class AgentMain {
     private volatile Map<Long, DbCollector.DbTarget> databases = new LinkedHashMap<>();
     private volatile Set<Long> enabledDbIds = Set.of();
 
-    /** 待上报批次；所有访问都在 synchronized(pending) 内完成，网络发送不持锁。 */
-    private final Map<String, PendingReport> pending = new LinkedHashMap<>();
+    /**
+     * W4.1：持久化 spool（每个待上报批次一个 JSON 文件；重启扫描恢复；payload 按需从磁盘读，不在内存常驻）。
+     * 上报线程独立于心跳/配置/命令线程；重放按条数+时间预算限流。
+     */
+    private final SpoolStore spool;
     private final Object reportLock = new Object();
     private final AtomicBoolean configFetchNeeded = new AtomicBoolean(true);
     private final AtomicBoolean forceConfigFetch = new AtomicBoolean(false);
@@ -73,24 +76,18 @@ public final class AgentMain {
         }, new java.util.concurrent.ThreadPoolExecutor.AbortPolicy()); // 必须抛 RejectedExecutionException，由 submit 处 catch 释放 customInFlight
     private final Set<Long> customInFlight = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    private static final class PendingReport {
-        final String batchId;
-        final Map<String, Object> body;
-        int attempts;
-        long nextAttemptAt;
-
-        PendingReport(String batchId, Map<String, Object> body) {
-            this.batchId = batchId;
-            this.body = body;
-        }
-    }
-
     private AgentMain(AgentConfig config) {
         this.config = config;
         this.client = new PlatformClient(config.serverUrl, config.tlsTrustStore, config.tlsTrustStorePassword,
             config.tlsTrustStoreType);
         this.hostCollector = new HostCollector(Paths.get("/proc"), Paths.get("/"), config.hostSampleWindowMs);
         this.state = AgentState.load(config.stateFile);
+        this.spool = SpoolStore.open(config.spoolDir, config.spoolMaxBytes, config.spoolMaxBatches,
+            config.spoolRetryBaseMs, config.spoolRetryMaxMs, config.spoolQuarantineMaxFiles);
+        SpoolStore.Diagnostics sd = spool.diagnostics();
+        Log.info("Spool ready: dir=" + config.spoolDir + " spooled=" + sd.spooled() + " dropped=" + sd.dropped()
+            + " quarantined=" + sd.quarantined() + " corrupt=" + sd.corrupt() + " bytes=" + sd.bytes()
+            + " maxBytes=" + config.spoolMaxBytes + " maxBatches=" + config.spoolMaxBatches);
         this.heartbeatIntervalMs = config.heartbeatIntervalMs;
         this.reportIntervalMs = config.reportIntervalMs;
         if (state.agentId != null) {
@@ -499,6 +496,14 @@ public final class AgentMain {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("status", "ONLINE");
             body.put("version", config.version);
+            // W4.1：本地 spool 诊断（只计数/最近错误文本，绝不发样本 payload）。
+            SpoolStore.Diagnostics d = spool.diagnostics();
+            body.put("spooled", d.spooled());
+            body.put("dropped", d.dropped());
+            body.put("quarantined", d.quarantined());
+            body.put("corrupt", d.corrupt());
+            body.put("spoolBytes", d.bytes());
+            body.put("lastError", d.lastError());
             PlatformClient.Resp r = client.heartbeat(agentId, config.agentKey, body);
             if (r.ok()) {
                 updateIntervals(r.body());
@@ -592,61 +597,78 @@ public final class AgentMain {
             list.add(s.toMap());
         }
         body.put("samples", list);
-        PendingReport pr = new PendingReport(batchId, body);
-        synchronized (pending) {
-            pending.put(batchId, pr);
-            while (pending.size() > 100) {
-                java.util.Iterator<String> drop = pending.keySet().iterator();
-                String id = drop.next();
-                drop.remove();
-                Log.warn("Pending report queue exceeded 100; dropped oldest batchId=" + id);
-            }
+        // W4.1：先落盘（临时文件→fsync→原子 rename）再返回；容量满时 spool 内部按 FIFO 淘汰最旧并计数。
+        SpoolStore.Entry queued = spool.enqueue(body);
+        if (queued == null) {
+            Log.error("Report NOT queued (spool write failed): batchId=" + batchId + " samples=" + samples.size()
+                + " lastError=" + spool.diagnostics().lastError());
+            return;
         }
-        Log.info("Report prepared: batchId=" + batchId + " samples=" + samples.size() + " errorSamples="
-            + errorSamples + " configVersion=" + localConfigVersion);
-        // 独立上报线程每 250ms 检查待上报队列并发送；网络发送不持 pending 锁，不阻塞采集线程。
+        SpoolStore.Diagnostics d = spool.diagnostics();
+        Log.info("Report queued: batchId=" + batchId + " samples=" + samples.size() + " errorSamples="
+            + errorSamples + " configVersion=" + localConfigVersion + " spooled=" + d.spooled()
+            + " spoolBytes=" + d.bytes() + " dropped=" + d.dropped() + " quarantined=" + d.quarantined());
+        // 独立上报线程每 250ms 检查到期批次并发送；网络发送不持 spool 锁，不阻塞采集线程。
     }
 
+    /** 可重试的 HTTP 状态：网络/超时（异常）、408/429/5xx；其余 4xx（校验/版本/权限等）隔离不重试。 */
+    static boolean retryableStatus(int status) {
+        return status == 408 || status == 429 || status >= 500;
+    }
+
+    /**
+     * W4.1：从持久化 spool 按 seq 顺序发送到期批次。仅 2xx ACK 后删除本地文件；可重试失败 → 指数退避后重试
+     * （同 batchId/同 payload）；其他 4xx → quarantine（不重试、计数）；网络异常 → 退避并结束本轮（平台不可达）。
+     * 每 tick 最多 spoolReplayMaxBatchesPerTick 条 + 时间预算 spoolReplayMaxMsPerTick，避免补传占满上报线程。
+     */
     private void flushPending(long now) {
         synchronized (reportLock) {
-            List<PendingReport> snapshot;
-            synchronized (pending) {
-                snapshot = new ArrayList<>(pending.values());
-            }
-            for (PendingReport p : snapshot) {
-                if (p.nextAttemptAt > now) {
+            long deadline = System.currentTimeMillis() + config.spoolReplayMaxMsPerTick;
+            int attempted = 0;
+            for (SpoolStore.Entry entry : spool.due(now)) {
+                if (attempted >= config.spoolReplayMaxBatchesPerTick) {
                     break;
                 }
+                if (System.currentTimeMillis() >= deadline) {
+                    break;
+                }
+                Map<String, Object> body = spool.payload(entry);
+                if (body == null) {
+                    continue; // 运行期损坏：payload() 已隔离并计数
+                }
+                attempted++;
+                if (entry.attempts > 0 || entry.recovered) {
+                    // 重放标识：同 batchId 重发（幂等），带原始采集时间供服务端识别迟到/重放。
+                    body.put("replay", Boolean.TRUE);
+                    body.put("originalCollectedAt", entry.collectedAt);
+                }
                 try {
-                    PlatformClient.Resp r = client.report(agentId, config.agentKey, p.body);
+                    PlatformClient.Resp r = client.report(agentId, config.agentKey, body);
                     if (r.ok()) {
-                        synchronized (pending) {
-                            pending.remove(p.batchId);
-                        }
+                        spool.ack(entry);
                         JsonNode b = r.body();
                         updateIntervals(b);
                         maybeConfigNeeded(b);
-                        Log.info("Report accepted: batchId=" + p.batchId + " status=" + b.path("status").asText("?")
+                        Log.info("Report accepted: batchId=" + entry.batchId + " status=" + b.path("status").asText("?")
                             + " samples=" + b.path("sampleCount").asInt() + " errorCount=" + b.path("errorCount").asInt()
                             + " noDataCount=" + b.path("noDataCount").asInt() + " duplicate=" + b.path("duplicate").asBoolean(false)
-                            + " configVersion=" + b.path("configVersion").asLong(-1));
-                    } else if (r.status() >= 500 || r.status() == 429 || r.status() == 408) {
-                        p.attempts++;
-                        p.nextAttemptAt = now + 5000;
-                        Log.warn("Report failed (will retry in 5s): batchId=" + p.batchId + " HTTP=" + r.status()
-                            + " code=" + r.body().path("code").asText("?"));
+                            + " late=" + b.path("late").asBoolean(false) + " ingestDelayMs=" + b.path("ingestDelayMs").asLong(-1)
+                            + " attempts=" + entry.attempts + " configVersion=" + b.path("configVersion").asLong(-1));
+                    } else if (retryableStatus(r.status())) {
+                        String reason = "HTTP " + r.status() + " code=" + r.body().path("code").asText("?");
+                        spool.retryLater(entry, now, reason);
+                        Log.warn("Report failed (will retry with backoff): batchId=" + entry.batchId + " " + reason);
                         break;
                     } else {
-                        synchronized (pending) {
-                            pending.remove(p.batchId);
-                        }
-                        Log.error("Report rejected (dropped): batchId=" + p.batchId + " HTTP=" + r.status()
-                            + " code=" + r.body().path("code").asText("?") + " message=" + r.body().path("message").asText(""));
+                        String reason = "HTTP " + r.status() + " code=" + r.body().path("code").asText("?")
+                            + " message=" + r.body().path("message").asText("");
+                        spool.quarantine(entry, reason);
+                        Log.error("Report rejected (quarantined, not retried): batchId=" + entry.batchId + " " + reason);
                     }
                 } catch (Exception e) {
-                    p.attempts++;
-                    p.nextAttemptAt = now + 5000;
-                    Log.warn("Report failed (platform unreachable, retry in 5s): batchId=" + p.batchId + " :: " + e.getMessage());
+                    spool.retryLater(entry, now, "network: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+                    Log.warn("Report failed (platform unreachable, retry with backoff): batchId=" + entry.batchId
+                        + " :: " + e.getMessage());
                     break;
                 }
             }

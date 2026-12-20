@@ -7,7 +7,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -15,10 +18,11 @@ import org.springframework.stereotype.Repository;
 public class IngestStore {
     private static final String BATCH_COLS =
         "ID, AGENT_ID, BATCH_ID, COLLECTED_AT, RECEIVED_AT, STATUS, CONFIG_VERSION, SAMPLE_COUNT, ERROR_COUNT, "
-            + "NO_DATA_COUNT, DUPLICATE_COUNT, LAST_DUPLICATE_AT, ERROR_TEXT, PROCESS_MS";
+            + "NO_DATA_COUNT, DUPLICATE_COUNT, LAST_DUPLICATE_AT, ERROR_TEXT, PROCESS_MS, "
+            + "LATE_FLAG, INGEST_DELAY_MS, INGEST_MODE, ALERT_SKIPPED";
     private static final String SAMPLE_COLS =
         "ID, AGENT_ID, BATCH_ID, BATCH_ROW_ID, RESOURCE_TYPE, RESOURCE_ID, METRIC_FAMILY, METRIC, VALUE, VALUE_TEXT, "
-            + "UNIT, STATUS, ERROR_TEXT, COLLECTED_AT, RECEIVED_AT";
+            + "UNIT, STATUS, ERROR_TEXT, COLLECTED_AT, RECEIVED_AT, LATE_FLAG";
     private static final String HEALTH_COLS =
         "ID, AGENT_ID, RESOURCE_TYPE, RESOURCE_ID, METRIC_FAMILY, LAST_SUCCESS_AT, LAST_ATTEMPT_AT, LAST_ERROR, "
             + "CONSECUTIVE_FAILURES, DELAY_MS, UPDATED_AT";
@@ -35,7 +39,9 @@ public class IngestStore {
             Rows.ldt(rs, "RECEIVED_AT"), rs.getString("STATUS"), Rows.longObj(rs, "CONFIG_VERSION"),
             rs.getInt("SAMPLE_COUNT"), rs.getInt("ERROR_COUNT"), rs.getInt("NO_DATA_COUNT"),
             rs.getInt("DUPLICATE_COUNT"), Rows.ldt(rs, "LAST_DUPLICATE_AT"), rs.getString("ERROR_TEXT"),
-            Rows.longObj(rs, "PROCESS_MS"));
+            Rows.longObj(rs, "PROCESS_MS"), rs.getInt("LATE_FLAG"), Rows.longObj(rs, "INGEST_DELAY_MS"),
+            rs.getString("INGEST_MODE") == null ? "REALTIME" : rs.getString("INGEST_MODE"),
+            rs.getInt("ALERT_SKIPPED"));
     }
 
     public static MetricSample mapSample(ResultSet rs, int rowNum) throws SQLException {
@@ -44,7 +50,7 @@ public class IngestStore {
             rs.getString("RESOURCE_TYPE"), rs.getLong("RESOURCE_ID"), rs.getString("METRIC_FAMILY"),
             rs.getString("METRIC"), Rows.doubleObj(rs, "VALUE"), rs.getString("VALUE_TEXT"), rs.getString("UNIT"),
             rs.getString("STATUS"), rs.getString("ERROR_TEXT"), Rows.ldt(rs, "COLLECTED_AT"),
-            Rows.ldt(rs, "RECEIVED_AT"));
+            Rows.ldt(rs, "RECEIVED_AT"), rs.getInt("LATE_FLAG"));
     }
 
     public static CollectHealth mapHealth(ResultSet rs, int rowNum) throws SQLException {
@@ -77,10 +83,12 @@ public class IngestStore {
     public void insertBatch(IngestBatch b) {
         jdbc.update("INSERT INTO INGEST_BATCH (ID, AGENT_ID, BATCH_ID, COLLECTED_AT, RECEIVED_AT, STATUS, "
                 + "CONFIG_VERSION, SAMPLE_COUNT, ERROR_COUNT, NO_DATA_COUNT, DUPLICATE_COUNT, LAST_DUPLICATE_AT, "
-                + "ERROR_TEXT, PROCESS_MS) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                + "ERROR_TEXT, PROCESS_MS, LATE_FLAG, INGEST_DELAY_MS, INGEST_MODE, ALERT_SKIPPED) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             b.id(), b.agentId(), b.batchId(), Rows.ts(b.collectedAt()), Rows.ts(b.receivedAt()), b.status(),
             b.configVersion(), b.sampleCount(), b.errorCount(), b.noDataCount(), b.duplicateCount(),
-            Rows.ts(b.lastDuplicateAt()), b.errorText(), b.processMs());
+            Rows.ts(b.lastDuplicateAt()), b.errorText(), b.processMs(), b.lateFlag(), b.ingestDelayMs(),
+            b.ingestMode(), b.alertSkipped());
     }
 
     public void updateBatchProcessMs(long id, long processMs, String status) {
@@ -94,11 +102,11 @@ public class IngestStore {
 
     public void insertSample(MetricSample s) {
         jdbc.update("INSERT INTO METRIC_SAMPLE (ID, AGENT_ID, BATCH_ID, BATCH_ROW_ID, RESOURCE_TYPE, RESOURCE_ID, "
-                + "METRIC_FAMILY, METRIC, VALUE, VALUE_TEXT, UNIT, STATUS, ERROR_TEXT, COLLECTED_AT, RECEIVED_AT) "
-                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                + "METRIC_FAMILY, METRIC, VALUE, VALUE_TEXT, UNIT, STATUS, ERROR_TEXT, COLLECTED_AT, RECEIVED_AT, "
+                + "LATE_FLAG) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             s.id(), s.agentId(), s.batchId(), s.batchRowId(), s.resourceType(), s.resourceId(), s.metricFamily(),
             s.metric(), s.value(), s.valueText(), s.unit(), s.status(), s.errorText(), Rows.ts(s.collectedAt()),
-            Rows.ts(s.receivedAt()));
+            Rows.ts(s.receivedAt()), s.lateFlag());
     }
 
     public List<MetricSample> listSamples(String resourceType, Long resourceId, String metric, String family,
@@ -173,5 +181,122 @@ public class IngestStore {
                 + "CONSECUTIVE_FAILURES=?, DELAY_MS=?, UPDATED_AT=? WHERE ID=?",
             Rows.ts(h.lastSuccessAt()), Rows.ts(h.lastAttemptAt()), h.lastError(), h.consecutiveFailures(),
             h.delayMs(), Rows.ts(h.updatedAt()), h.id());
+    }
+
+    // ------------------------------------------------------------------ W4.1 ingest stats (read-only)
+
+    private static void agentScope(StringBuilder sql, List<Object> args, Set<String> agentIds, String agentFilter) {
+        sql.append(" WHERE 1=1");
+        if (agentFilter != null && !agentFilter.isBlank()) {
+            sql.append(" AND AGENT_ID=?");
+            args.add(agentFilter.trim());
+        }
+        if (agentIds != null) {
+            if (agentIds.isEmpty()) {
+                sql.append(" AND 1=0");
+            } else {
+                sql.append(" AND AGENT_ID IN (");
+                int i = 0;
+                for (String id : agentIds) {
+                    sql.append(i++ == 0 ? "?" : ",?");
+                    args.add(id);
+                }
+                sql.append(")");
+            }
+        }
+    }
+
+    /**
+     * W4.1 只读隔离统计（/api/ingest/stats）：按 INGEST_BATCH 的状态/迟到标记计数。
+     * agentIds=null 表示不限；空集合 → 全 0。返回的键为 camelCase；SUM 空集按 0 处理。
+     */
+    public Map<String, Object> statsSummary(Set<String> agentIds, String agentFilter) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) AS TOTAL, "
+            + "SUM(CASE WHEN STATUS='ACCEPTED' THEN 1 ELSE 0 END) AS ACCEPTED, "
+            + "SUM(CASE WHEN STATUS='ACCEPTED' AND LATE_FLAG=1 THEN 1 ELSE 0 END) AS LATE, "
+            + "SUM(CASE WHEN STATUS='REJECTED_TIME' THEN 1 ELSE 0 END) AS REJECTED_FUTURE, "
+            + "SUM(CASE WHEN STATUS='REJECTED_TOO_OLD' THEN 1 ELSE 0 END) AS REJECTED_TOO_OLD, "
+            + "SUM(CASE WHEN STATUS='REJECTED_INVALID' THEN 1 ELSE 0 END) AS REJECTED_INVALID, "
+            + "SUM(CASE WHEN STATUS IN ('REJECTED_TIME','REJECTED_TOO_OLD','REJECTED_INVALID') THEN 1 ELSE 0 END) AS QUARANTINED, "
+            + "SUM(DUPLICATE_COUNT) AS DUPLICATE_TOTAL, "
+            + "SUM(CASE WHEN ALERT_SKIPPED=1 THEN 1 ELSE 0 END) AS ALERT_SKIPPED, "
+            + "MAX(INGEST_DELAY_MS) AS MAX_DELAY_MS "
+            + "FROM INGEST_BATCH");
+        List<Object> args = new ArrayList<>();
+        agentScope(sql, args, agentIds, agentFilter);
+        List<Map<String, Object>> rows = jdbc.query(sql.toString(), (rs, n) -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("total", rs.getLong("TOTAL"));
+            m.put("accepted", rs.getLong("ACCEPTED"));
+            m.put("late", rs.getLong("LATE"));
+            m.put("realtime", Math.max(0L, rs.getLong("ACCEPTED") - rs.getLong("LATE")));
+            m.put("rejectedFuture", rs.getLong("REJECTED_FUTURE"));
+            m.put("rejectedTooOld", rs.getLong("REJECTED_TOO_OLD"));
+            m.put("rejectedInvalid", rs.getLong("REJECTED_INVALID"));
+            m.put("quarantined", rs.getLong("QUARANTINED"));
+            m.put("duplicate", rs.getLong("DUPLICATE_TOTAL"));
+            m.put("alertSkipped", rs.getLong("ALERT_SKIPPED"));
+            m.put("maxDelayMs", rs.getLong("MAX_DELAY_MS"));
+            return m;
+        }, args.toArray());
+        if (!rows.isEmpty()) {
+            out.putAll(rows.get(0));
+        }
+        return out;
+    }
+
+    /** 最近被按迟到接收的批次（RECEIVED_AT 倒序，最多 limit 条）。 */
+    public List<IngestBatch> lateBatches(Set<String> agentIds, String agentFilter, int limit) {
+        int n = Math.max(1, Math.min(limit, 100));
+        StringBuilder sql = new StringBuilder("SELECT * FROM (SELECT " + BATCH_COLS
+            + " FROM INGEST_BATCH WHERE STATUS='ACCEPTED' AND LATE_FLAG=1");
+        List<Object> args = new ArrayList<>();
+        if (agentFilter != null && !agentFilter.isBlank()) {
+            sql.append(" AND AGENT_ID=?");
+            args.add(agentFilter.trim());
+        }
+        if (agentIds != null) {
+            if (agentIds.isEmpty()) {
+                sql.append(" AND 1=0");
+            } else {
+                sql.append(" AND AGENT_ID IN (");
+                int i = 0;
+                for (String id : agentIds) {
+                    sql.append(i++ == 0 ? "?" : ",?");
+                    args.add(id);
+                }
+                sql.append(")");
+            }
+        }
+        sql.append(" ORDER BY RECEIVED_AT DESC, ID DESC) T WHERE ROWNUM <= ").append(n);
+        return jdbc.query(sql.toString(), IngestStore::mapBatch, args.toArray());
+    }
+
+    /** 最近一条已接收批次的入库延迟（毫秒）；无已接收批次返回 null。 */
+    public Long latestAcceptedDelayMs(Set<String> agentIds, String agentFilter) {
+        StringBuilder sql = new StringBuilder("SELECT * FROM (SELECT INGEST_DELAY_MS FROM INGEST_BATCH "
+            + "WHERE STATUS='ACCEPTED'");
+        List<Object> args = new ArrayList<>();
+        if (agentFilter != null && !agentFilter.isBlank()) {
+            sql.append(" AND AGENT_ID=?");
+            args.add(agentFilter.trim());
+        }
+        if (agentIds != null) {
+            if (agentIds.isEmpty()) {
+                sql.append(" AND 1=0");
+            } else {
+                sql.append(" AND AGENT_ID IN (");
+                int i = 0;
+                for (String id : agentIds) {
+                    sql.append(i++ == 0 ? "?" : ",?");
+                    args.add(id);
+                }
+                sql.append(")");
+            }
+        }
+        sql.append(" ORDER BY RECEIVED_AT DESC, ID DESC) T WHERE ROWNUM <= 1");
+        List<Long> list = jdbc.query(sql.toString(), (rs, n) -> Rows.longObj(rs, "INGEST_DELAY_MS"), args.toArray());
+        return list.isEmpty() ? null : list.get(0);
     }
 }

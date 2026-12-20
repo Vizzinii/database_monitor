@@ -11,6 +11,7 @@ import com.southgrid.demx.model.Models.CollectConfigRow;
 import com.southgrid.demx.model.Models.CollectHealth;
 import com.southgrid.demx.model.Models.Credential;
 import com.southgrid.demx.model.Models.DbInstance;
+import com.southgrid.demx.model.Models.HeartbeatRequest;
 import com.southgrid.demx.model.Models.Host;
 import com.southgrid.demx.model.Models.IngestBatch;
 import com.southgrid.demx.model.Models.MetricSample;
@@ -19,6 +20,7 @@ import com.southgrid.demx.model.Models.ProbeTask;
 import com.southgrid.demx.model.Models.RegisterRequest;
 import com.southgrid.demx.model.Models.ReportRequest;
 import com.southgrid.demx.model.Models.SampleInput;
+import com.southgrid.demx.store.AgentSpoolStatusStore;
 import com.southgrid.demx.store.AgentStore;
 import com.southgrid.demx.store.ConfigStore;
 import com.southgrid.demx.store.IngestStore;
@@ -59,6 +61,20 @@ public class AgentService {
     private final TransactionTemplate tx;
     private ProcessStore processStore;
     private CustomMonitorService customMonitorService;
+    /** W4.1：迟到入库后置脏汇总（可选注入，缺失时不影响入库）。 */
+    private RollupService rollupService;
+    /** W4.1：心跳上送的 Agent 本地 spool 诊断（可选）。 */
+    private AgentSpoolStatusStore spoolStatusStore;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setRollupService(RollupService rollupService) {
+        this.rollupService = rollupService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSpoolStatusStore(AgentSpoolStatusStore spoolStatusStore) {
+        this.spoolStatusStore = spoolStatusStore;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setProcessStore(ProcessStore processStore) {
@@ -227,8 +243,28 @@ public class AgentService {
     // ------------------------------------------------------------------ heartbeat / config
 
     public Map<String, Object> heartbeat(AgentNode agent, String status, String version) {
+        return heartbeat(agent, new HeartbeatRequest(status, version));
+    }
+
+    /**
+     * W4.1：心跳可携带 Agent 本地 spool 诊断（spooled/dropped/quarantined/corrupt/spoolBytes/lastError）。
+     * 心跳主语义（touchHeartbeat/configVersion 等）不变；诊断只 upsert 到 AGENT_SPOOL_STATUS（不含 payload）。
+     */
+    public Map<String, Object> heartbeat(AgentNode agent, HeartbeatRequest req) {
         LocalDateTime now = times.now();
         agents.touchHeartbeat(agent.agentId(), now);
+        if (req != null && spoolStatusStore != null
+            && (req.spooled() != null || req.dropped() != null || req.quarantined() != null
+                || req.corrupt() != null || req.spoolBytes() != null || req.lastError() != null)) {
+            try {
+                spoolStatusStore.upsert(new AgentSpoolStatusStore.AgentSpoolStatus(agent.agentId(),
+                    Math.max(0, req.spooled() == null ? 0 : req.spooled()), Math.max(0L, orZero(req.dropped())),
+                    Math.max(0L, orZero(req.quarantined())), Math.max(0L, orZero(req.corrupt())),
+                    Math.max(0L, orZero(req.spoolBytes())), truncate(req.lastError(), MAX_TEXT), now));
+            } catch (RuntimeException ex) {
+                log.warn("Heartbeat spool diagnostics persist failed for agent={}: {}", agent.agentId(), ex.getMessage());
+            }
+        }
         Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("serverTime", times.iso(now));
         resp.put("heartbeatIntervalSec", props.getAgent().getHeartbeatIntervalSec());
@@ -348,26 +384,62 @@ public class AgentService {
         try {
             normalized = validateReport(agent, req.samples());
         } catch (ApiException e) {
-            recordRejected(agent, batchId, collectedAt, receivedAt, req, "REJECTED_INVALID", e.code(), e.getMessage());
+            recordRejected(agent, batchId, collectedAt, receivedAt, req, "REJECTED_INVALID", e.code(), e.getMessage(), null);
             throw e;
         }
 
-        Instant serverInstant = Instant.now();
-        if (!TimeWindow.within(collectedOffset, serverInstant, props.getAgent().getMaxClockSkewSec())) {
-            String msg = "采集时间与平台时间偏差 " + TimeWindow.skew(collectedOffset, serverInstant).toSeconds()
-                + "s，超过允许窗口 " + props.getAgent().getMaxClockSkewSec() + "s，批次被拒绝（未入库）";
-            recordRejected(agent, batchId, collectedAt, receivedAt, req, "REJECTED_TIME", "TIME_OUT_OF_WINDOW", msg);
+        // W4.1：用平台自己的时间（receivedAt）分类——未来时钟偏差仍严格拒绝；过去样本在补传时限内接收为迟到。
+        Instant serverInstant = receivedAt.atZone(times.zone()).toInstant();
+        long delayMs = Math.max(0L, Duration.between(collectedOffset.toInstant(), serverInstant).toMillis());
+        TimeWindow.Verdict verdict = TimeWindow.classify(collectedOffset, serverInstant,
+            props.getAgent().getMaxClockSkewSec(), props.getAgent().getMaxReplayAgeSec());
+        if (verdict == TimeWindow.Verdict.FUTURE) {
+            String msg = "采集时间超前平台时间 " + TimeWindow.skew(collectedOffset, serverInstant).toSeconds()
+                + "s，超过允许时钟偏差 " + props.getAgent().getMaxClockSkewSec() + "s，批次被拒绝（未入库）";
+            recordRejected(agent, batchId, collectedAt, receivedAt, req, "REJECTED_TIME", "TIME_OUT_OF_WINDOW", msg, delayMs);
             throw ApiException.badRequest("TIME_OUT_OF_WINDOW", msg);
         }
+        if (verdict == TimeWindow.Verdict.TOO_OLD) {
+            String msg = "采集时间早于平台时间 " + Duration.ofMillis(delayMs).toSeconds()
+                + "s，超过可补传时限 " + props.getAgent().getMaxReplayAgeSec() + "s，批次被拒绝（未入库）";
+            recordRejected(agent, batchId, collectedAt, receivedAt, req, "REJECTED_TOO_OLD", "TIME_TOO_OLD", msg, delayMs);
+            throw ApiException.badRequest("TIME_TOO_OLD", msg);
+        }
+        final boolean late = verdict == TimeWindow.Verdict.LATE;
+        final int lateFlag = late ? 1 : 0;
+        // replay=true 的 spool 重放即使未超 skew 也以 REPLAY 记录（容忍并记录重放标识）；否则按延迟 LATE/REALTIME。
+        final String ingestMode = Boolean.TRUE.equals(req.replay()) ? "REPLAY" : (late ? "LATE" : "REALTIME");
+        final long alertHorizonMs = Math.max(0L, props.getAgent().getLateAlertHorizonSec()) * 1000L;
+        // 迟到超过告警时限的批次不参与实时告警评估/通知（避免停机补传后误报/重发历史告警）；阈值内正常评估。
+        final boolean alertSkipped = delayMs > alertHorizonMs;
 
         try {
             final List<SampleInput> samples = normalized;
-            Map<String, Object> resp = tx.execute(status -> writeAccepted(agent, batchId, collectedAt, receivedAt, req, samples));
+            final long fDelayMs = delayMs;
+            Map<String, Object> resp = tx.execute(status -> writeAccepted(agent, batchId, collectedAt, receivedAt, req,
+                samples, lateFlag, fDelayMs, ingestMode, alertSkipped));
+            if (late) {
+                // 迟到样本按原 collectedAt 落入 5m/1h/12h 桶：置脏后由 W1.3 汇总任务重算（实时批次不置脏）。
+                RollupService rollup = rollupService;
+                if (rollup != null) {
+                    try {
+                        rollup.markDirty(collectedAt);
+                    } catch (RuntimeException ex) {
+                        log.warn("Rollup markDirty failed for late batch agent={} batchId={}: {}",
+                            agent.agentId(), batchId, ex.getMessage());
+                    }
+                }
+            }
             // 告警评估在入库事务提交之后执行：告警评估异常不影响样本入库（错误只进日志）
-            try {
-                alerts.evaluate(normalized, collectedAt);
-            } catch (RuntimeException ex) {
-                log.error("Alert evaluation failed for agent={} batchId={}: {}", agent.agentId(), batchId, ex.getMessage(), ex);
+            if (alertSkipped) {
+                log.info("Late batch alert evaluation skipped: agent={} batchId={} delayMs={} horizonSec={}",
+                    agent.agentId(), batchId, delayMs, props.getAgent().getLateAlertHorizonSec());
+            } else {
+                try {
+                    alerts.evaluate(normalized, collectedAt);
+                } catch (RuntimeException ex) {
+                    log.error("Alert evaluation failed for agent={} batchId={}: {}", agent.agentId(), batchId, ex.getMessage(), ex);
+                }
             }
             return resp;
         } catch (DuplicateKeyException e) {
@@ -481,7 +553,8 @@ public class AgentService {
 
     private Map<String, Object> writeAccepted(AgentNode agent, String batchId, LocalDateTime collectedAt,
                                               LocalDateTime receivedAt, ReportRequest req,
-                                              List<SampleInput> samples) {
+                                              List<SampleInput> samples, int lateFlag, long ingestDelayMs,
+                                              String ingestMode, boolean alertSkipped) {
         long batchRowId = agents.nextId();
         int errorCount = 0;
         int noDataCount = 0;
@@ -493,17 +566,18 @@ public class AgentService {
             }
         }
         IngestBatch batch = new IngestBatch(batchRowId, agent.agentId(), batchId, collectedAt, receivedAt,
-            "ACCEPTED", req.configVersion(), samples.size(), errorCount, noDataCount, 0, null, null, null);
+            "ACCEPTED", req.configVersion(), samples.size(), errorCount, noDataCount, 0, null, null, null,
+            lateFlag, ingestDelayMs, ingestMode, alertSkipped ? 1 : 0);
         ingest.insertBatch(batch);
         for (SampleInput s : samples) {
             MetricSample sample = new MetricSample(
                 agents.nextId(), agent.agentId(), batchId, batchRowId, s.resourceType(), s.resourceId(), s.family(),
                 s.metric(), s.value(), truncate(s.valueText(), MAX_TEXT), truncate(s.unit(), 32), s.status(),
-                truncate(s.error(), 1900), collectedAt, receivedAt);
+                truncate(s.error(), 1900), collectedAt, receivedAt, lateFlag);
             ingest.insertSample(sample);
         }
-        updateHealth(agent, collectedAt, receivedAt, samples);
-        updateResourceStates(agent, collectedAt, receivedAt, samples);
+        updateHealth(agent, collectedAt, receivedAt, samples, lateFlag == 1);
+        updateResourceStates(agent, collectedAt, receivedAt, samples, lateFlag == 1);
         agents.updateHostReport(agent.agentId(), receivedAt);
 
         long processMs = Math.max(0, Duration.between(receivedAt, times.now()).toMillis());
@@ -520,11 +594,21 @@ public class AgentService {
         resp.put("configVersion", configs.configVersion());
         resp.put("processMs", processMs);
         resp.put("serverTime", times.iso(receivedAt));
+        resp.put("late", lateFlag == 1);
+        resp.put("lateFlag", lateFlag);
+        resp.put("ingestDelayMs", ingestDelayMs);
+        resp.put("ingestMode", ingestMode);
+        resp.put("alertSkipped", alertSkipped);
         return resp;
     }
 
+    /**
+     * W4.1 健康度：时间只在新值更晚时推进（lastSuccess/lastAttempt 不回退）。
+     * 迟到且早于已反映的最近样本时间（lastAttemptAt）时，只允许单调推进 lastSuccess，
+     * 不再把历史 ERROR 计为新故障、也不让历史 OK 清当前错误（避免旧数据误报/误恢复）。
+     */
     private void updateHealth(AgentNode agent, LocalDateTime collectedAt, LocalDateTime receivedAt,
-                              List<SampleInput> samples) {
+                              List<SampleInput> samples, boolean late) {
         Map<String, List<SampleInput>> groups = new LinkedHashMap<>();
         for (SampleInput s : samples) {
             groups.computeIfAbsent(s.resourceType() + "|" + s.resourceId() + "|" + s.family(), k -> new ArrayList<>()).add(s);
@@ -550,30 +634,47 @@ public class AgentService {
             }
             CollectHealth old = ingest.findHealth(agent.agentId(), rt, rid, family);
             LocalDateTime lastSuccess = old == null ? null : old.lastSuccessAt();
+            LocalDateTime lastAttempt = old == null ? null : old.lastAttemptAt();
             String lastError = old == null ? null : old.lastError();
             int failures = old == null ? 0 : old.consecutiveFailures();
-            if (hasOk) {
-                lastSuccess = collectedAt;
+            boolean newerOrEqual = lastAttempt == null || !collectedAt.isBefore(lastAttempt);
+            if (late && !newerOrEqual) {
+                // 迟到且早于已反映的最近样本：仅单调推进 lastSuccess；不改错误/恢复/连续失败计数。
+                if (hasOk && (lastSuccess == null || collectedAt.isAfter(lastSuccess))) {
+                    lastSuccess = collectedAt;
+                }
+            } else if (hasOk) {
+                if (lastSuccess == null || collectedAt.isAfter(lastSuccess)) {
+                    lastSuccess = collectedAt;
+                }
                 lastError = null;
                 failures = 0;
             } else if (hasError) {
                 failures = failures + 1;
                 lastError = truncate(firstError, 1900);
             }
+            if (lastAttempt == null || collectedAt.isAfter(lastAttempt)) {
+                lastAttempt = collectedAt;
+            }
             Long delay = Math.max(0L, Duration.between(collectedAt, receivedAt).toMillis());
             LocalDateTime now = times.now();
             if (old == null) {
                 ingest.insertHealth(new CollectHealth(agents.nextId(), agent.agentId(), rt, rid, family, lastSuccess,
-                    collectedAt, lastError, failures, delay, now));
+                    lastAttempt, lastError, failures, delay, now));
             } else {
                 ingest.updateHealth(new CollectHealth(old.id(), old.agentId(), old.resourceType(), old.resourceId(),
-                    old.metricFamily(), lastSuccess, collectedAt, lastError, failures, delay, now));
+                    old.metricFamily(), lastSuccess, lastAttempt, lastError, failures, delay, now));
             }
         }
     }
 
+    /**
+     * W4.1：实时批次保持 W1 语义（OK→ONLINE，ERROR→ERROR），但 lastSuccessAt 只前进不回退。
+     * 迟到批次不改状态/lastError/version（历史 ERROR 不得成为当前新故障、历史 OK 不得当作恢复），
+     * 只单调推进 lastSuccessAt；LAST_REPORT_AT 用 receivedAt（平台当前时间）。
+     */
     private void updateResourceStates(AgentNode agent, LocalDateTime collectedAt, LocalDateTime receivedAt,
-                                      List<SampleInput> samples) {
+                                      List<SampleInput> samples, boolean late) {
         Map<Long, List<SampleInput>> byDb = new LinkedHashMap<>();
         for (SampleInput s : samples) {
             if ("DB".equals(s.resourceType())) {
@@ -605,9 +706,18 @@ public class AgentService {
             String state = db.status();
             LocalDateTime lastSuccess = db.lastSuccessAt();
             String lastError = db.lastError();
+            if (late) {
+                if (anyOk && (lastSuccess == null || collectedAt.isAfter(lastSuccess))) {
+                    lastSuccess = collectedAt;
+                }
+                configs.updateDbCollectionState(db.id(), state, lastSuccess, lastError, db.version(), receivedAt);
+                continue;
+            }
             if (anyOk) {
                 state = "ONLINE";
-                lastSuccess = collectedAt;
+                if (lastSuccess == null || collectedAt.isAfter(lastSuccess)) {
+                    lastSuccess = collectedAt;
+                }
                 lastError = null;
             } else if (anyError) {
                 state = "ERROR";
@@ -618,10 +728,12 @@ public class AgentService {
     }
 
     private void recordRejected(AgentNode agent, String batchId, LocalDateTime collectedAt, LocalDateTime receivedAt,
-                                ReportRequest req, String status, String errorCode, String errorText) {
+                                ReportRequest req, String status, String errorCode, String errorText,
+                                Long ingestDelayMs) {
         int count = req.samples() == null ? 0 : req.samples().size();
         IngestBatch b = new IngestBatch(agents.nextId(), agent.agentId(), batchId, collectedAt, receivedAt, status,
-            req.configVersion(), count, 0, 0, 0, null, truncate(errorCode + ": " + errorText, 1900), null);
+            req.configVersion(), count, 0, 0, 0, null, truncate(errorCode + ": " + errorText, 1900), null,
+            0, ingestDelayMs, "REJECTED", 0);
         try {
             ingest.insertBatch(b);
         } catch (DuplicateKeyException e) {
@@ -629,6 +741,10 @@ public class AgentService {
         }
     }
 
+    /**
+     * 重复 batchId 的幂等回执：已接收批次返回原 sampleCount 等并 duplicate=true（不重复写样本/不重复评估告警）；
+     * 原批次被拒时返回与原拒绝一致的错误码（含 W4.1 REJECTED_TOO_OLD → TIME_TOO_OLD）。
+     */
     private Map<String, Object> duplicateOrOriginal(AgentNode agent, IngestBatch prior, LocalDateTime now) {
         ingest.incrementDuplicate(agent.agentId(), prior.batchId(), now);
         Map<String, Object> resp = new LinkedHashMap<>();
@@ -641,6 +757,11 @@ public class AgentService {
             resp.put("sampleCount", prior.sampleCount());
             resp.put("errorCount", prior.errorCount());
             resp.put("noDataCount", prior.noDataCount());
+            resp.put("late", prior.lateFlag() == 1);
+            resp.put("lateFlag", prior.lateFlag());
+            resp.put("ingestDelayMs", prior.ingestDelayMs());
+            resp.put("ingestMode", prior.ingestMode());
+            resp.put("alertSkipped", prior.alertSkipped() == 1);
             log.info("Duplicate batch ignored: agent={} batchId={} duplicateCount={}", agent.agentId(),
                 prior.batchId(), prior.duplicateCount() + 1);
             return resp;
@@ -648,6 +769,9 @@ public class AgentService {
         String msg = prior.errorText() == null ? "原批次已被拒绝" : prior.errorText();
         if ("REJECTED_TIME".equals(prior.status())) {
             throw ApiException.badRequest("TIME_OUT_OF_WINDOW", msg);
+        }
+        if ("REJECTED_TOO_OLD".equals(prior.status())) {
+            throw ApiException.badRequest("TIME_TOO_OLD", msg);
         }
         throw ApiException.badRequest("INVALID_BATCH", msg);
     }
@@ -739,6 +863,10 @@ public class AgentService {
             return null;
         }
         return s.length() <= max ? s : s.substring(0, max);
+    }
+
+    private static long orZero(Long v) {
+        return v == null ? 0L : v;
     }
 
     private static String joinIpList(List<String> values) {

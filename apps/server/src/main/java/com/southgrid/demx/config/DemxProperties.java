@@ -51,6 +51,16 @@ public class DemxProperties {
         private int probeWaitMs = 12000;
         private int probeTimeoutMs = 5000;
         private int maxBatchSamples = 500;
+        /**
+         * W4.1：过去样本可补传时限（秒）。receivedAt - collectedAt 超过 maxClockSkewSec 但 <= 本值时按迟到接收
+         * （LATE_FLAG=1）；超过则 400 TIME_TOO_OLD 并记 REJECTED_TOO_OLD。默认 7 天，与 raw 保留期一致。
+         */
+        private int maxReplayAgeSec = 604800;
+        /**
+         * W4.1：迟到告警评估时限（秒）。receivedAt - collectedAt 超过该值的迟到批次不参与实时告警评估/通知，
+         * 仅记 INGEST_BATCH.ALERT_SKIPPED=1；阈值内按原 collectedAt 正常评估。
+         */
+        private int lateAlertHorizonSec = 300;
 
         public String getEnrollKey() {
             return enrollKey;
@@ -106,6 +116,22 @@ public class DemxProperties {
 
         public void setMaxBatchSamples(int maxBatchSamples) {
             this.maxBatchSamples = maxBatchSamples;
+        }
+
+        public int getMaxReplayAgeSec() {
+            return maxReplayAgeSec;
+        }
+
+        public void setMaxReplayAgeSec(int maxReplayAgeSec) {
+            this.maxReplayAgeSec = maxReplayAgeSec;
+        }
+
+        public int getLateAlertHorizonSec() {
+            return lateAlertHorizonSec;
+        }
+
+        public void setLateAlertHorizonSec(int lateAlertHorizonSec) {
+            this.lateAlertHorizonSec = lateAlertHorizonSec;
         }
     }
 

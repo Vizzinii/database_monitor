@@ -35,7 +35,8 @@ cipherText = Base64( nonce[12 bytes] || AES-256-GCM(key=deriveKey, plaintext=UTF
 ## 2. 时间口径
 
 - 平台时间阈值：`maxClockSkewSeconds = min(5 分钟, mf_invalid_time=180s)` → **180s**（`application.yml: demx.agent.max-clock-skew-seconds`）。
-- `POST /agent/report` 的 `collectedAt` 与平台接收时间（`received_at`）偏差 `abs(serverNow - collectedAt) > 180s` → 整批拒绝：HTTP 400，`code=TIME_OUT_OF_WINDOW`，并在 `INGEST_BATCH` 留 `REJECTED_TIME` 记录（隔离统计）。
+- **W0-B 原始语义（历史，部分由 W4.1 取代）**：`collectedAt` 与平台接收时间偏差 `abs(serverNow - collectedAt) > 180s` → 整批拒绝 `400 TIME_OUT_OF_WINDOW`，并在 `INGEST_BATCH` 留 `REJECTED_TIME` 记录。
+- **W4.1 更新（见 §12.1）**：`abs` 拆为窗口：`collectedAt` 超前平台时间超过 180s 仍严格拒绝 `TIME_OUT_OF_WINDOW`；过去样本延迟在 180s–`max-replay-age-sec`（默认 7 天）内按迟到接收（`LATE_FLAG=1`，按原 `collectedAt` 入库）；超过补传时限拒绝 `400 TIME_TOO_OLD` 并记 `REJECTED_TOO_OLD`。
 - 迟到但仍落在 180s 窗口内的批次按正常入库（`received_at - collected_at` 记入 `COLLECT_HEALTH.delay_ms`）。
 - 平台不信任 Agent 时钟做判断，窗口校验用平台自己的时间。
 
@@ -609,3 +610,45 @@ Agent 注册时 `capabilities` 在原有 `host,db,probe,commands.v1,agent.ping,a
 
 结果体：`SUCCEEDED`+resultCode=SCRIPT_OK 或 FAILED(`SCRIPT_FAILED`)/TIMEOUT(`SCRIPT_TIMEOUT`)。
 仍不开放任意交互式 shell 会话、文件写 API 或进程控制命令。
+
+## 12. 协议 W4.1 增量：Agent 离线 spool、补传与迟到数据
+
+> 2026-12-20 追加；v1.1/v1.2/v1.3 的注册、心跳、上报、探针、命令、深度快照、自定义监控协议保持兼容。
+> 详细规格：`docs/design/W4-离线补传与迟到数据规格.md`；迁移：`V017__w4_late_ingest.sql`。
+
+### 12.1 时间窗（服务端，按平台时间 `receivedAt`）
+
+- 配置（`demx.agent.*` / application.yml）：`max-clock-skew-sec`（既有，默认 180，未来偏差上限）；
+  `max-replay-age-sec`（新，默认 604800 = 7 天，过去可补传时限）；`late-alert-horizon-sec`（新，默认 300，迟到告警评估时限）。
+- 分类（`TimeWindow.classify`）：
+  - `collectedAt` 超前平台时间 ≤180s → REALTIME；>180s → **严格拒绝** `400 TIME_OUT_OF_WINDOW`，记 `INGEST_BATCH.STATUS='REJECTED_TIME'`、`INGEST_MODE='REJECTED'`（原有安全断言保留）。
+  - 过去延迟 0–180s → REALTIME；180s–`max-replay-age-sec` → **LATE，接收**（`LATE_FLAG=1`、`INGEST_MODE='LATE'`）；请求 `replay=true` 时 `INGEST_MODE='REPLAY'`（无论是否迟到）；> `max-replay-age-sec` → 拒绝 `400 TIME_TOO_OLD`，记 `REJECTED_TOO_OLD`（`INGEST_MODE='REJECTED'`）。
+- 迟到样本按**原 `collectedAt`** 入库；`receivedAt` 保留真实入库时间；提交后调用 `RollupService.markDirty(collectedAt)` 置脏 5m/1h/12h 桶（实时不置脏）。
+- 迟到告警语义：`receivedAt - collectedAt > late-alert-horizon-sec` 的批次不参与实时告警评估、不产生通知（`INGEST_BATCH.ALERT_SKIPPED=1`，日志计数）；阈值内按原 `collectedAt` 正常评估。同一 batchId 重复回执不重复评估。
+- 健康度单调：迟到批次不改 `COLLECT_HEALTH` 的 `lastError/consecutiveFailures`（不把历史 ERROR 当新故障/历史 OK 当恢复），只单调推进 `lastSuccessAt`；`DB_INSTANCE` 的 `STATUS/LAST_ERROR/VERSION` 也不被迟到批次改动。所有时间只在新值更晚时推进。
+- 新增表列（V017）：`INGEST_BATCH.LATE_FLAG/INGEST_DELAY_MS/INGEST_MODE/ALERT_SKIPPED`、`METRIC_SAMPLE.LATE_FLAG`；旧行默认 0/`REALTIME`。
+
+### 12.2 `POST /agent/report` 增量
+
+请求可选字段（旧 Agent 不发等价 false/null）：
+
+```json
+{"batchId":"...","collectedAt":"...","configVersion":7,"samples":[...],
+ "replay":true,"originalCollectedAt":"2026-12-20T10:00:00+08:00"}
+```
+
+- `replay=true`：Agent 本地 spool 重放（同 batchId 重试/重启恢复）；`originalCollectedAt` 为首采时间（仅标识，入库时间仍为 `collectedAt`）。
+- 成功响应在原字段（batchId/status/duplicate/sampleCount/acceptedCount/errorCount/noDataCount/configVersion/processMs/serverTime）外新增：
+  `late`（boolean）、`lateFlag`（0/1）、`ingestDelayMs`（毫秒）、`ingestMode`（REALTIME|LATE|REPLAY）、`alertSkipped`（boolean）。
+- 重复 `(agentId,batchId)`：`duplicate=true`、`status=DUPLICATE`，回原批次结果（含 late 字段），不重复写样本/不重复评估告警。原批次被拒则仍抛首次相同错误码（`TIME_OUT_OF_WINDOW`/`TIME_TOO_OLD`/`INVALID_BATCH`）。
+- 新错误码：`400 TIME_TOO_OLD`（过去样本超过可补传时限，未入库但留 `REJECTED_TOO_OLD` 隔离记录）。`400 TIME_OUT_OF_WINDOW` 仅用于未来偏差。
+- 4xx（校验/版本/资源归属/权限等，408/429 除外）仍不重试；Agent 收到后把批次移入本地 `quarantined/`（不无限重试）。网络错误/超时/408/429/5xx → Agent 保留并指数退避重试（同 batchId）。
+
+### 12.3 `POST /agent/heartbeat` 增量（可选诊断）
+
+```json
+{"status":"ONLINE","version":"0.4.0","spooled":3,"dropped":1,"quarantined":2,"corrupt":0,
+ "spoolBytes":1234,"lastError":"HTTP 500 code=..."}
+```
+
+- 仅计数/截断后的错误摘要，**绝不包含样本 payload**；旧 Agent 不发这些字段等价全部 null（心跳语义不变）。
