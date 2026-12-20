@@ -674,7 +674,21 @@ public class DemV2Controller {
             throw ApiException.badRequest("startTime 不能晚于 endTime");
         }
         long dbId = resolveDbId(p);
-        Integer analysis = optionalIntParam(p, "analysisType", 0, 3);
+        String analysisRaw = text(p, "analysisType");
+        int analysis = 0;
+        if (analysisRaw != null) {
+            if (!analysisRaw.matches("[0-9]+")) {
+                throw ApiException.badRequest("analysisType 必须为整数 0/1/3");
+            }
+            try {
+                analysis = Integer.parseInt(analysisRaw);
+            } catch (NumberFormatException e) {
+                throw ApiException.badRequest("analysisType 超出整数范围");
+            }
+            if (analysis != 0 && analysis != 1 && analysis != 3) {
+                throw ApiException.badRequest("analysisType 仅支持 0/1/3");
+            }
+        }
         if (analysis == 3) {
             throw ApiException.badRequest("analysisType=3（错误SQL）不支持：SQL_DETAIL 快照没有错误标记");
         }
@@ -849,7 +863,7 @@ public class DemV2Controller {
 
     private void rejectUnsupportedDatabaseFields(Map<String, Object> p) {
         for (String k : List.of("backupSeachPath", "startParam", "config")) {
-            if (text(p, k) != null) {
+            if (text(p, k) != null || p.get("__body_" + k) != null) {
                 throw ApiException.badRequest("UNSUPPORTED_PARAMETER", "参数 " + k + " 在 DEMX DB_INSTANCE 模型无对应字段，不能假成功");
             }
         }

@@ -151,7 +151,7 @@ x-dem-v2-not-implemented:
   - { domain: user, action: deleteSYSObjectGrants, status: 501, conclusion: "待用户确认（本轮 501）" }
 x-dem-v2-w45-notes:
   - "audit:getAuditRecord — query id（必填，Long）；返回官方 AuditRecord；不存在 404 NOT_FOUND；权限 audit.view。"
-  - "resource:getDatabaseSqls — query dbId 或 ip+port、startTime/endTime（必填，yyyy-MM-dd HH:mm:ss 或 ISO-8601 带偏移）、pageNum/pageSize（0=不分页，最大 2000）、analysisType 0|1（3 不支持→400）、keyword；数据为最近一次 SQL_DETAIL 深快照（最多 50 行，不虚构历史区间检索）；db.view。"
+  - "resource:getDatabaseSqls — query dbId 或 ip+port、startTime/endTime（必填，yyyy-MM-dd HH:mm:ss 或 ISO-8601 带偏移）、pageNum/pageSize（0=不分页，最大 2000）、analysisType（仅 0/1 支持；3 与其他值→400）、keyword；数据为最近一次 SQL_DETAIL 深快照（最多 50 行，不虚构历史区间检索）；db.view。"
   - "resource:getDmIni — query dbId（必填）、pageNum/pageSize；返回 colNames/elements/page；数据为最近一次 INI 快照（V$DM_INI）；db.view。"
   - "resource:deleteMainframe — query id；走 PlatformService.deleteHost（有 DB 实例→409 HOST_HAS_DB）；host.manage。"
   - "resource:createDatabase — JSON body: mfId 或 outerIp、port、userName、password、name、instName、connParams、serviceName、desc、type=DB；不支持 config/backupSeachPath/startParam/autoRestart=true（400 UNSUPPORTED_PARAMETER）；密码可用 encrypt 密文；db.manage。"

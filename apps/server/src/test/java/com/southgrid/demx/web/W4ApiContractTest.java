@@ -308,6 +308,9 @@ class W4ApiContractTest {
         Map<String, String> errType = new LinkedHashMap<>(q);
         errType.put("analysisType", "3");
         assertEquals(400, ok("resource", "getDatabaseSqls", errType).getStatusCode().value());
+        Map<String, String> notAllowed = new LinkedHashMap<>(q);
+        notAllowed.put("analysisType", "2");
+        assertEquals(400, ok("resource", "getDatabaseSqls", notAllowed).getStatusCode().value());
     }
 
     // ------------------------------------------------------------------ alert additions
