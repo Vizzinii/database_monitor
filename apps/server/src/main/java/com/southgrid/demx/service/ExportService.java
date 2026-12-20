@@ -31,7 +31,8 @@ public class ExportService {
     private static final int MAX_AUDIT_EXPORT = 10000;
     /** W3 审计整改 P1：安全相关系统开关不允许通过配置导入改写（防静默覆盖安全配置）。 */
     private static final java.util.Set<String> SECURITY_SENSITIVE_CONFIG_KEYS =
-        java.util.Set.of("agent_script_enabled", "api_token_max_ttl_sec", "api_token_default_ttl_sec");
+        java.util.Set.of("agent_script_enabled", "agent_process_enabled", "agent_process_services",
+            "api_token_max_ttl_sec", "api_token_default_ttl_sec");
     private static final int MAX_EVENT_EXPORT = 1000;
 
     private final PlatformService platform;

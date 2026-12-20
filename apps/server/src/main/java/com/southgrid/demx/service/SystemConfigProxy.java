@@ -15,4 +15,10 @@ public class SystemConfigProxy {
     public int getInt(String key, int fallback) {
         return configs.systemConfigInt(key, fallback);
     }
+
+    /** W4.2：读取字符串配置（agent_process_services 服务白名单）。 */
+    public String getString(String key, String fallback) {
+        String v = configs.systemConfig(key);
+        return v == null ? fallback : v;
+    }
 }

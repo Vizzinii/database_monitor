@@ -198,105 +198,24 @@ final class CustomMonitorExecutor {
         return count > 1;
     }
 
-    /** 脚本执行：/bin/sh -c <script>；最小环境变量；超时杀进程树；stdout/stderr 上限 3000 字符。 */
+    /** 脚本执行（自定义监控 SCRIPT）：委托 ScriptExecutor（argv 无 shell 拼接）；超时杀进程树；stdout 上限 3000 字符。 */
     static Execution executeScript(String script, int timeoutMs, long startedAt) {
         long t0 = System.currentTimeMillis();
-        Process proc = null;
-        try {
-            ProcessBuilder pb = new ProcessBuilder("/bin/sh", "-c", script);
-            pb.redirectErrorStream(false);
-            // W3 审计整改 P1：最小化环境变量，避免把 Agent 环境中的密钥/凭据透传给业务脚本。
-            pb.environment().clear();
-            pb.environment().put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
-            pb.environment().put("LANG", "C.UTF-8");
-            String home = System.getProperty("user.home");
-            if (home != null) {
-                pb.environment().put("HOME", home);
-            }
-            proc = pb.start();
-            proc.getOutputStream().close();
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            ByteArrayOutputStream err = new ByteArrayOutputStream();
-            Thread to = pump(proc.getInputStream(), out);
-            Thread te = pump(proc.getErrorStream(), err);
-            boolean finished = proc.waitFor(Math.max(100, timeoutMs), TimeUnit.MILLISECONDS);
-            if (!finished) {
-                // W3 审计整改 P1：杀整棵进程树（只 destroy /bin/sh 会留下被它启动的子进程）。
-                killTree(proc);
-                proc.waitFor(2, TimeUnit.SECONDS);
-                to.join(300);
-                te.join(300);
-                String partial;
-                synchronized (out) {
-                    partial = out.toString(StandardCharsets.UTF_8);
-                }
-                return new Execution("TIMEOUT", null, truncate(partial),
-                    "脚本执行超时（" + timeoutMs + "ms）", System.currentTimeMillis() - t0);
-            }
-            to.join(500);
-            te.join(500);
-            int exit = proc.exitValue();
-            String so;
-            String se;
-            synchronized (out) {
-                so = truncate(out.toString(StandardCharsets.UTF_8));
-            }
-            synchronized (err) {
-                se = truncate(err.toString(StandardCharsets.UTF_8));
-            }
-            if (exit == 0) {
-                String firstLine = so.isEmpty() ? null : so.split("\n", 2)[0].trim();
-                return new Execution("SUCCESS", parseNumber(firstLine), so, null, System.currentTimeMillis() - t0);
-            }
-            return new Execution("FAILED", null, so, "exit=" + exit + (se.isEmpty() ? "" : " " + se),
-                System.currentTimeMillis() - t0);
-        } catch (Exception e) {
-            if (proc != null) {
-                killTree(proc);
-            }
-            String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            return new Execution("FAILED", null, null, msg.length() > 500 ? msg.substring(0, 500) : msg,
-                System.currentTimeMillis() - t0);
+        ScriptExecutor.Result r = ScriptExecutor.runScript(script, java.util.List.of(), null, java.util.Map.of(),
+            timeoutMs, MAX_OUTPUT_CHARS);
+        long elapsed = System.currentTimeMillis() - t0;
+        if ("SUCCESS".equals(r.status())) {
+            String so = r.stdout() == null ? "" : r.stdout();
+            String firstLine = so.isEmpty() ? null : so.split("\n", 2)[0].trim();
+            return new Execution("SUCCESS", parseNumber(firstLine), so, null, elapsed);
         }
-    }
-
-    private static void killTree(Process proc) {
-        try {
-            proc.toHandle().descendants().forEach(ProcessHandle::destroyForcibly);
-        } catch (RuntimeException ignored) {
+        if ("TIMEOUT".equals(r.status())) {
+            return new Execution("TIMEOUT", null, r.stdout() == null ? "" : r.stdout(),
+                "脚本执行超时（" + timeoutMs + "ms）", elapsed);
         }
-        try {
-            proc.destroyForcibly();
-        } catch (RuntimeException ignored) {
-        }
-    }
-
-    private static Thread pump(InputStream in, ByteArrayOutputStream out) {
-        Thread t = new Thread(() -> {
-            byte[] buf = new byte[4096];
-            try (InputStream is = in) {
-                int n;
-                while ((n = is.read(buf)) > 0) {
-                    synchronized (out) {
-                        int room = MAX_RAW - out.size();
-                        if (room > 0) {
-                            out.write(buf, 0, Math.min(n, room));
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
-            }
-        });
-        t.setDaemon(true);
-        t.start();
-        return t;
-    }
-
-    private static String truncate(String s) {
-        if (s == null) {
-            return null;
-        }
-        return s.length() <= MAX_OUTPUT_CHARS ? s : s.substring(0, MAX_OUTPUT_CHARS);
+        String se = r.stderr() == null ? "" : r.stderr();
+        return new Execution("FAILED", null, r.stdout() == null ? "" : r.stdout(),
+            "exit=" + r.exitCode() + (se.isEmpty() ? "" : " " + se), elapsed);
     }
 
     static Double parseNumber(String s) {

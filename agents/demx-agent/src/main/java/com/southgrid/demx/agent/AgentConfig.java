@@ -5,6 +5,10 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.Properties;
 
 /** Agent 本地配置（conf/agent.properties）。密钥文件权限 600；日志绝不打印密钥。 */
@@ -23,6 +27,16 @@ public final class AgentConfig {
     public final long deepCollectIntervalMs;
     /** W3 审计整改：Agent 本地脚本执行开关（agent.exec.allowScripts，默认 false；与平台开关双重门禁）。 */
     public final boolean allowScripts;
+    /** W4.2：本地受管服务控制开关（agent.process.enabled，默认 false；与平台 agent_process_enabled 双重门禁）。 */
+    public final boolean allowProcessControl;
+    /** W4.2：Agent 本地允许控制的 systemd unit 白名单（agent.process.services，逗号分隔；空=不允许）。 */
+    public final Set<String> allowedProcessServices;
+    /** W4.2：script.run.cwd 允许的根目录白名单（agent.exec.cwd.roots，逗号分隔；空=禁止 cwd）。 */
+    public final List<Path> scriptCwdRoots;
+    /** W4.2：命令持久化台账目录（command.state.dir，默认 data/command-state）。 */
+    public final Path commandStateDir;
+    /** W4.2：命令台账保留条数上限（command.state.max.entries，默认 200）。 */
+    public final int commandStateMaxEntries;
     public final Path stateFile;
     /** W4.1 持久化 spool 目录（默认 data/spool，相对 Agent home）。 */
     public final Path spoolDir;
@@ -57,6 +71,13 @@ public final class AgentConfig {
         this.hostSampleWindowMs = seconds(p.getProperty("host.sample.window.ms", "1000"), 1000, 50, 10000);
         this.deepCollectIntervalMs = seconds(p.getProperty("deep.collect.interval.ms", "60000"), 60000, 10000, 3600000);
         this.allowScripts = Boolean.parseBoolean(p.getProperty("agent.exec.allowScripts", "false").trim());
+        this.allowProcessControl = Boolean.parseBoolean(p.getProperty("agent.process.enabled", "false").trim());
+        this.allowedProcessServices = serviceWhitelist(p.getProperty("agent.process.services", ""));
+        this.scriptCwdRoots = pathRoots(home, p.getProperty("agent.exec.cwd.roots", ""));
+        String commandState = p.getProperty("command.state.dir", "data/command-state").trim();
+        Path csd = Paths.get(commandState);
+        this.commandStateDir = csd.isAbsolute() ? csd.normalize() : home.resolve(csd).normalize();
+        this.commandStateMaxEntries = (int) seconds(p.getProperty("command.state.max.entries", "200"), 200, 10, 5000);
         this.tlsTrustStore = p.getProperty("tls.truststore", "").trim();
         this.tlsTrustStorePassword = p.getProperty("tls.truststore.password", "");
         this.tlsTrustStoreType = p.getProperty("tls.truststore.type", "PKCS12").trim();
@@ -123,5 +144,36 @@ public final class AgentConfig {
             s = s.substring(0, s.length() - 1);
         }
         return s;
+    }
+
+
+    private static Set<String> serviceWhitelist(String raw) {
+        Set<String> out = new LinkedHashSet<>();
+        if (raw == null) {
+            return out;
+        }
+        for (String part : raw.split(",")) {
+            String s = part.trim();
+            if (!s.isEmpty() && s.matches(AgentProtocol.SERVICE_NAME_REGEX)) {
+                out.add(s);
+            }
+        }
+        return java.util.Collections.unmodifiableSet(out);
+    }
+
+    private static List<Path> pathRoots(Path home, String raw) {
+        List<Path> out = new ArrayList<>();
+        if (raw == null) {
+            return List.of();
+        }
+        for (String part : raw.split(",")) {
+            String s = part.trim();
+            if (s.isEmpty()) {
+                continue;
+            }
+            Path p = Paths.get(s);
+            out.add((p.isAbsolute() ? p : home.resolve(p)).toAbsolutePath().normalize());
+        }
+        return java.util.Collections.unmodifiableList(out);
     }
 }

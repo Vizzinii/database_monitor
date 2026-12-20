@@ -169,6 +169,27 @@ public final class PlatformClient {
         return URLEncoder.encode(s == null ? "" : s, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
+    /** W4.2：租约续期（body.attempt 必须为当前尝试）。 */
+    public Resp commandLease(String agentId, String agentKey, String commandId, Map<String, Object> body) {
+        return jsonPost("/agent/commands/" + encodeCommandId(commandId) + "/lease", agentId, agentKey, body, 5000);
+    }
+
+    /** W4.2：查询本 Agent 已领取且尚未确认的 CANCELLED 命令（取消下发）。 */
+    public Resp cancelledCommands(String agentId, String agentKey) {
+        HttpRequest req = request("/agent/commands/cancelled", 5000).header("X-Agent-Id", agentId)
+            .header("X-Agent-Key", agentKey).GET().build();
+        return send(req);
+    }
+
+    private static String encodeCommandId(String commandId) {
+        try {
+            return URLEncoder.encode(commandId == null ? "" : commandId, StandardCharsets.UTF_8)
+                .replace("+", "%20");
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("invalid commandId", e);
+        }
+    }
+
     private Resp jsonPost(String path, String agentId, String agentKey, Map<String, Object> body, int timeoutMs) {
         HttpRequest req = request(path, timeoutMs)
             .header("X-Agent-Id", agentId)

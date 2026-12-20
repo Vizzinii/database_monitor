@@ -60,4 +60,16 @@ public interface AgentCommandStore {
 
     /** CLAIMED/RUNNING 且租约已过期且 attempts >= maxAttempts → TIMEOUT（重试耗尽）。 */
     int markLeaseExhausted(long id, LocalDateTime now, int maxAttempts, String resultCode, String resultMessage);
+
+    /**
+     * W4.2 租约续期：仅当前 attempt 且非终态（CLAIMED/RUNNING）、未过期时成功；
+     * 条件 UPDATE 同时递增续期计数（leaseRenewals>0 表示该 attempt 已被续期，sweep 不再按 startedAt 判超时）。
+     */
+    int renewLease(long id, int attempt, LocalDateTime leaseUntil, LocalDateTime now);
+
+    /** W4.2 取消下发：本 Agent 已领取过（attempts>0）、尚未被 Agent 确认的 CANCELLED 命令（新→旧，最多 limit 条）。 */
+    List<AgentCommandRow> findCancelledUnacked(String agentId, int limit);
+
+    /** W4.2 取消确认：Agent 用当前 attempt 回执（终态 duplicate）后标记已送达，避免重复下发。 */
+    int markCancelAck(long id, LocalDateTime now);
 }

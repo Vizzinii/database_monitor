@@ -23,7 +23,8 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
     private static final String COLS =
         "c.ID, c.COMMAND_ID, c.AGENT_ID, h.ID AS HOST_ID, c.TYPE, c.PARAMS_JSON, c.STATUS, c.IDEMPOTENCY_KEY, "
             + "c.CREATED_BY, c.CREATED_AT, c.EXPIRES_AT, c.CLAIMED_AT, c.LEASE_UNTIL, c.STARTED_AT, "
-            + "c.FINISHED_AT, c.TIMEOUT_SEC, c.ATTEMPTS, c.RESULT_CODE, c.RESULT_MESSAGE, c.RESULT_JSON";
+            + "c.FINISHED_AT, c.TIMEOUT_SEC, c.ATTEMPTS, c.RESULT_CODE, c.RESULT_MESSAGE, c.RESULT_JSON, "
+            + "c.LEASE_RENEWALS, c.CANCEL_ACK_AT";
     private static final String FROM = " FROM AGENT_COMMAND c LEFT JOIN HOST h ON h.AGENT_ID = c.AGENT_ID ";
 
     private final JdbcTemplate jdbc;
@@ -59,7 +60,9 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
             rs.getInt("ATTEMPTS"),
             rs.getString("RESULT_CODE"),
             rs.getString("RESULT_MESSAGE"),
-            rs.getString("RESULT_JSON"));
+            rs.getString("RESULT_JSON"),
+            rs.getInt("LEASE_RENEWALS"),
+            Rows.ldt(rs, "CANCEL_ACK_AT"));
     }
 
     private AgentCommandRow firstOrNull(List<AgentCommandRow> list) {
@@ -70,12 +73,14 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
     public void insert(AgentCommandRow row) {
         jdbc.update("INSERT INTO AGENT_COMMAND (ID, COMMAND_ID, AGENT_ID, TYPE, PARAMS_JSON, STATUS, "
                 + "IDEMPOTENCY_KEY, CREATED_BY, CREATED_AT, EXPIRES_AT, CLAIMED_AT, LEASE_UNTIL, STARTED_AT, "
-                + "FINISHED_AT, TIMEOUT_SEC, ATTEMPTS, RESULT_CODE, RESULT_MESSAGE, RESULT_JSON) "
-                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                + "FINISHED_AT, TIMEOUT_SEC, ATTEMPTS, RESULT_CODE, RESULT_MESSAGE, RESULT_JSON, LEASE_RENEWALS, "
+                + "CANCEL_ACK_AT) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             row.id(), row.commandId(), row.agentId(), row.type(), row.paramsJson(), row.status(),
             row.idempotencyKey(), row.createdBy(), Rows.ts(row.createdAt()), Rows.ts(row.expiresAt()),
             Rows.ts(row.claimedAt()), Rows.ts(row.leaseUntil()), Rows.ts(row.startedAt()), Rows.ts(row.finishedAt()),
-            row.timeoutSec(), row.attempts(), row.resultCode(), row.resultMessage(), row.resultJson());
+            row.timeoutSec(), row.attempts(), row.resultCode(), row.resultMessage(), row.resultJson(),
+            row.leaseRenewals(), Rows.ts(row.cancelAckAt()));
     }
 
     @Override
@@ -197,7 +202,8 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
     @Override
     public int reclaimExpired(long id, LocalDateTime now, LocalDateTime leaseUntil, int maxAttempts) {
         return jdbc.update("UPDATE AGENT_COMMAND SET STATUS='CLAIMED', CLAIMED_AT=?, LEASE_UNTIL=?, "
-                + "ATTEMPTS=ATTEMPTS+1, STARTED_AT=NULL WHERE ID=? AND STATUS IN ('CLAIMED','RUNNING') "
+                + "ATTEMPTS=ATTEMPTS+1, STARTED_AT=NULL, LEASE_RENEWALS=0, CANCEL_ACK_AT=NULL "
+                + "WHERE ID=? AND STATUS IN ('CLAIMED','RUNNING') "
                 + "AND FINISHED_AT IS NULL AND LEASE_UNTIL IS NOT NULL AND LEASE_UNTIL < ? AND ATTEMPTS < ? "
                 + "AND EXPIRES_AT > ?",
             Rows.ts(now), Rows.ts(leaseUntil), id, Rows.ts(now), maxAttempts, Rows.ts(now));
@@ -248,5 +254,29 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
                 + "WHERE ID=? AND STATUS IN ('CLAIMED','RUNNING') AND FINISHED_AT IS NULL AND LEASE_UNTIL IS NOT NULL "
                 + "AND LEASE_UNTIL < ? AND ATTEMPTS >= ?",
             Rows.ts(now), resultCode, resultMessage, id, Rows.ts(now), maxAttempts);
+    }
+
+    @Override
+    public int renewLease(long id, int attempt, LocalDateTime leaseUntil, LocalDateTime now) {
+        return jdbc.update("UPDATE AGENT_COMMAND SET LEASE_UNTIL=?, LEASE_RENEWALS=LEASE_RENEWALS+1 "
+                + "WHERE ID=? AND STATUS IN ('CLAIMED','RUNNING') AND ATTEMPTS=? AND FINISHED_AT IS NULL "
+                + "AND EXPIRES_AT > ?",
+            Rows.ts(leaseUntil), id, attempt, Rows.ts(now));
+    }
+
+    @Override
+    public List<AgentCommandRow> findCancelledUnacked(String agentId, int limit) {
+        int n = Math.max(1, Math.min(limit, 100));
+        String inner = "SELECT " + COLS + FROM
+            + " WHERE c.AGENT_ID = ? AND c.STATUS = 'CANCELLED' AND c.ATTEMPTS > 0 AND c.CANCEL_ACK_AT IS NULL"
+            + " ORDER BY c.FINISHED_AT DESC, c.ID DESC";
+        String sql = "SELECT * FROM (" + inner + ") T WHERE ROWNUM <= " + n;
+        return jdbc.query(sql, this::map, agentId);
+    }
+
+    @Override
+    public int markCancelAck(long id, LocalDateTime now) {
+        return jdbc.update("UPDATE AGENT_COMMAND SET CANCEL_ACK_AT=? WHERE ID=? AND STATUS='CANCELLED' "
+            + "AND CANCEL_ACK_AT IS NULL", Rows.ts(now), id);
     }
 }

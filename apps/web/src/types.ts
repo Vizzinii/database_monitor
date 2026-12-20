@@ -160,6 +160,8 @@ export interface DashboardData {
 export interface SystemConfigItem {
   configKey: string;
   configValue: string;
+  /** W4.2：BOOL / INT / STRING / SECRET（系统配置页按类型选择输入方式）。 */
+  type?: string | null;
   masked: boolean;
   defaultValue: string;
   description?: string | null;
@@ -368,6 +370,8 @@ export interface AgentCommand {
   expiresAt?: string | null;
   claimedAt?: string | null;
   leaseUntil?: string | null;
+  leaseRenewals?: number | null;
+  cancelAckAt?: string | null;
   startedAt?: string | null;
   finishedAt?: string | null;
   timeoutSec?: number | null;

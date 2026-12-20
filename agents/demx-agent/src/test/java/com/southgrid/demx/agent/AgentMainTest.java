@@ -176,13 +176,21 @@ class AgentMainTest {
         // 旧能力保留
         assertTrue(AgentProtocol.CAPABILITIES.containsAll(List.of("host", "db", "probe")));
         // W3 语义更新：script.run 作为受控脚本命令加入白名单（平台侧 agent_script_enabled 默认关，
-        // 参数必须带 script+sha256 并由平台/Agent 双重校验）；任意 shell/文件写/进程控制仍不在白名单。
-        assertEquals(Set.of("agent.ping", "agent.sync_config", "collect.now", "script.run"), AgentProtocol.COMMANDS);
-        assertEquals("1.2", AgentProtocol.PROTOCOL_VERSION);
+        // 参数必须带 script+sha256 并由平台/Agent 双重校验）。
+        // W4.2 语义更新（协议 v1.4）：process.start/stop/restart 进入白名单，但仅对本地白名单内的 systemd unit，
+        // 且需 Agent 本地 agent.process.enabled=true + agent.process.services 与平台 agent_process_enabled 双重门禁；
+        // 任意 shell/文件写仍不在白名单。
+        assertEquals(Set.of("agent.ping", "agent.sync_config", "collect.now", "script.run",
+            "process.start", "process.stop", "process.restart"), AgentProtocol.COMMANDS);
+        assertEquals("1.4", AgentProtocol.PROTOCOL_VERSION);
         assertFalse(AgentProtocol.COMMANDS.contains("shell.run"));
         assertFalse(AgentProtocol.COMMANDS.contains("file.write"));
-        assertFalse(AgentProtocol.COMMANDS.contains("process.start"));
+        assertTrue(AgentProtocol.COMMANDS.contains("process.start"));
+        assertTrue(AgentProtocol.COMMANDS.contains("process.stop"));
+        assertTrue(AgentProtocol.COMMANDS.contains("process.restart"));
         assertTrue(AgentProtocol.CAPABILITIES.contains("script.v1"));
+        assertTrue(AgentProtocol.CAPABILITIES.contains("exec.v2"));
+        assertTrue(AgentProtocol.CAPABILITIES.contains("proc.v1"));
     }
 
     private static void waitFor(java.util.function.BooleanSupplier c, long ms) throws Exception {

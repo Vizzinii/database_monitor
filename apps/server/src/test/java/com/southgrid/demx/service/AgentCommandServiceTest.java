@@ -24,6 +24,7 @@ import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.config.DemxProperties;
 import com.southgrid.demx.model.AgentCommandModels.AgentCommandRow;
 import com.southgrid.demx.model.AgentCommandModels.CommandCreateRequest;
+import com.southgrid.demx.model.AgentCommandModels.CommandLeaseRequest;
 import com.southgrid.demx.model.AgentCommandModels.CommandResultRequest;
 import com.southgrid.demx.model.Models.AgentNode;
 import com.southgrid.demx.model.Models.Host;
@@ -184,7 +185,7 @@ class AgentCommandServiceTest {
                 return 0;
             }
             replace(copy(r, "CLAIMED", now, leaseUntil, r.startedAt(), r.finishedAt(), r.attempts() + 1,
-                r.resultCode(), r.resultMessage(), r.resultJson()));
+                r.resultCode(), r.resultMessage(), r.resultJson(), r.leaseRenewals(), r.cancelAckAt()));
             return 1;
         }
 
@@ -196,7 +197,7 @@ class AgentCommandServiceTest {
                 return 0;
             }
             replace(copy(r, "CLAIMED", now, leaseUntil, null, null, r.attempts() + 1, r.resultCode(),
-                r.resultMessage(), r.resultJson()));
+                r.resultMessage(), r.resultJson(), 0, null));
             return 1;
         }
 
@@ -207,7 +208,7 @@ class AgentCommandServiceTest {
                 return 0;
             }
             replace(copy(r, "RUNNING", r.claimedAt(), r.leaseUntil(), startedAt, null, r.attempts(), r.resultCode(),
-                r.resultMessage(), r.resultJson()));
+                r.resultMessage(), r.resultJson(), r.leaseRenewals(), r.cancelAckAt()));
             return 1;
         }
 
@@ -220,7 +221,7 @@ class AgentCommandServiceTest {
                 return 0;
             }
             replace(copy(r, status, r.claimedAt(), r.leaseUntil(), r.startedAt(), finishedAt, r.attempts(), resultCode,
-                resultMessage, resultJson));
+                resultMessage, resultJson, r.leaseRenewals(), r.cancelAckAt()));
             return 1;
         }
 
@@ -232,7 +233,7 @@ class AgentCommandServiceTest {
                 return 0;
             }
             replace(copy(r, "CANCELLED", r.claimedAt(), r.leaseUntil(), r.startedAt(), now, r.attempts(), "CANCELLED",
-                "命令已被管理员取消", r.resultJson()));
+                "命令已被管理员取消", r.resultJson(), r.leaseRenewals(), r.cancelAckAt()));
             return 1;
         }
 
@@ -244,7 +245,7 @@ class AgentCommandServiceTest {
                 return 0;
             }
             replace(copy(r, "EXPIRED", r.claimedAt(), r.leaseUntil(), r.startedAt(), now, r.attempts(), "EXPIRED",
-                "命令已过期（未被领取完成）", r.resultJson()));
+                "命令已过期（未被领取完成）", r.resultJson(), r.leaseRenewals(), r.cancelAckAt()));
             return 1;
         }
 
@@ -257,7 +258,7 @@ class AgentCommandServiceTest {
                 return 0;
             }
             replace(copy(r, "TIMEOUT", r.claimedAt(), r.leaseUntil(), r.startedAt(), now, r.attempts(), resultCode,
-                resultMessage, r.resultJson()));
+                resultMessage, r.resultJson(), r.leaseRenewals(), r.cancelAckAt()));
             return 1;
         }
 
@@ -270,16 +271,56 @@ class AgentCommandServiceTest {
                 return 0;
             }
             replace(copy(r, "TIMEOUT", r.claimedAt(), r.leaseUntil(), r.startedAt(), now, r.attempts(), resultCode,
-                resultMessage, r.resultJson()));
+                resultMessage, r.resultJson(), r.leaseRenewals(), r.cancelAckAt()));
             return 1;
         }
 
         private AgentCommandRow copy(AgentCommandRow r, String status, LocalDateTime claimedAt,
                                      LocalDateTime leaseUntil, LocalDateTime startedAt, LocalDateTime finishedAt,
-                                     int attempts, String resultCode, String resultMessage, String resultJson) {
+                                     int attempts, String resultCode, String resultMessage, String resultJson,
+                                     int leaseRenewals, LocalDateTime cancelAckAt) {
             return new AgentCommandRow(r.id(), r.commandId(), r.agentId(), r.hostId(), r.type(), r.paramsJson(),
                 status, r.idempotencyKey(), r.createdBy(), r.createdAt(), r.expiresAt(), claimedAt, leaseUntil,
-                startedAt, finishedAt, r.timeoutSec(), attempts, resultCode, resultMessage, resultJson);
+                startedAt, finishedAt, r.timeoutSec(), attempts, resultCode, resultMessage, resultJson,
+                leaseRenewals, cancelAckAt);
+        }
+
+        @Override
+        public synchronized int renewLease(long id, int attempt, LocalDateTime leaseUntil, LocalDateTime now) {
+            AgentCommandRow r = rows.get(id);
+            if (r == null || !("CLAIMED".equals(r.status()) || "RUNNING".equals(r.status()))
+                || r.finishedAt() != null || r.attempts() != attempt || !r.expiresAt().isAfter(now)) {
+                return 0;
+            }
+            replace(copy(r, r.status(), r.claimedAt(), leaseUntil, r.startedAt(), r.finishedAt(), r.attempts(),
+                r.resultCode(), r.resultMessage(), r.resultJson(), r.leaseRenewals() + 1, r.cancelAckAt()));
+            return 1;
+        }
+
+        @Override
+        public synchronized List<AgentCommandRow> findCancelledUnacked(String agentId, int limit) {
+            List<AgentCommandRow> out = new ArrayList<>();
+            for (AgentCommandRow r : rows.values()) {
+                if (agentId.equals(r.agentId()) && "CANCELLED".equals(r.status()) && r.attempts() > 0
+                    && r.cancelAckAt() == null) {
+                    out.add(r);
+                }
+            }
+            out.sort(Comparator.comparing((AgentCommandRow r) -> r.finishedAt(),
+                Comparator.nullsFirst(Comparator.naturalOrder())).reversed().thenComparing(
+                Comparator.comparingLong(AgentCommandRow::id).reversed()));
+            return out.size() > limit ? new ArrayList<>(out.subList(0, limit)) : out;
+        }
+
+        @Override
+        public synchronized int markCancelAck(long id, LocalDateTime now) {
+            AgentCommandRow r = rows.get(id);
+            if (r == null || !"CANCELLED".equals(r.status()) || r.cancelAckAt() != null) {
+                return 0;
+            }
+            replace(copy(r, r.status(), r.claimedAt(), r.leaseUntil(), r.startedAt(), r.finishedAt(), r.attempts(),
+                r.resultCode(), r.resultMessage(), r.resultJson(), r.leaseRenewals(), now));
+            return 1;
         }
     }
 
@@ -721,7 +762,7 @@ class AgentCommandServiceTest {
         // 预先种一条 PENDING，取消时被拒 → 状态不变
         Map<String, Object> seeded = new LinkedHashMap<>();
         AgentCommandRow row = new AgentCommandRow(1, "cmd-seed", AGENT_ID, HOST_ID, "agent.ping", "{}", "PENDING",
-            null, 7L, now, now.plusSeconds(60), null, null, null, null, 30, 0, null, null, null);
+            null, 7L, now, now.plusSeconds(60), null, null, null, null, 30, 0, null, null, null, 0, null);
         store.insert(row);
         assertThrows(ApiException.class, () -> service.cancel("cmd-seed", now));
         assertEquals("PENDING", store.findByCommandId("cmd-seed").status());
@@ -786,5 +827,282 @@ class AgentCommandServiceTest {
         Map<String, Object> c = createPing();
         assertEquals(0, service.sweep(now.plusSeconds(1)), "fresh PENDING neither expired nor timed out");
         assertEquals("PENDING", store.findByCommandId(field(c, "commandId")).status());
+    }
+
+    // ================================================================== W4.2 完整远程执行引擎
+
+    private static String sha(String s) {
+        return com.southgrid.demx.config.CryptoService.sha256Hex(s);
+    }
+
+    @Test
+    void scriptRunEnhancedParamsRequireExecV2AndAreValidatedOnPlatform() {
+        SystemConfigProxy cfg = mock(SystemConfigProxy.class);
+        when(cfg.getInt("agent_script_enabled", 0)).thenReturn(1);
+        service.setSystemConfig(cfg);
+        AgentNode scriptAgent = agent("agent-script", "0.3.0", "host,commands.v1,script.v1");
+        when(agents.findAgentByHostId(HOST_ID)).thenReturn(scriptAgent);
+        String script = "printf '%s|%s' \"$1\" \"$2\"";
+        Map<String, Object> legacy = new LinkedHashMap<>();
+        legacy.put("script", script);
+        legacy.put("sha256", sha(script));
+        legacy.put("interpreter", "sh");
+        legacy.put("label", "legacy");
+        Map<String, Object> legacyCreated = service.create(HOST_ID,
+            new CommandCreateRequest("script.run", legacy, 20, 120, null), now);
+        assertEquals("script.run", legacyCreated.get("type"));
+        // 增强参数：旧 script.v1 Agent 必须 409，不能静默降级。
+        Map<String, Object> enhanced = new LinkedHashMap<>(legacy);
+        enhanced.put("args", List.of("a b", "$(touch /tmp/nope)"));
+        enhanced.put("cwd", "/tmp");
+        enhanced.put("env", Map.of("TZ", "UTC"));
+        enhanced.put("outputLimit", 1024);
+        ApiException up = assertThrows(ApiException.class, () -> service.create(HOST_ID,
+            new CommandCreateRequest("script.run", enhanced, 20, 120, null), now));
+        assertEquals("AGENT_UPGRADE_REQUIRED", up.code());
+        assertEquals(409, up.status().value());
+        AgentNode execAgent = agent("agent-exec", "0.4.0", "host,commands.v1,script.v1,exec.v2");
+        when(agents.findAgentByHostId(HOST_ID)).thenReturn(execAgent);
+        Map<String, Object> ok = service.create(HOST_ID,
+            new CommandCreateRequest("script.run", enhanced, 20, 120, null), now);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> savedParams = (Map<String, Object>) ok.get("params");
+        assertEquals(List.of("a b", "$(touch /tmp/nope)"), savedParams.get("args"));
+        assertEquals("/tmp", savedParams.get("cwd"));
+        assertEquals(1024, ((Number) savedParams.get("outputLimit")).intValue());
+
+        // ---- 负例：所有增强参数均白名单/范围/类型校验（不写库）
+        long before = store.rows.size();
+        List<Map<String, Object>> bad = new ArrayList<>();
+        bad.add(with(enhanced, "args", "not-an-array"));
+        bad.add(with(enhanced, "args", List.of("ok", 2)));
+        bad.add(with(enhanced, "args", java.util.Collections.nCopies(33, "x")));
+        bad.add(with(enhanced, "args", List.of("a\nB")));
+        bad.add(with(enhanced, "args", List.of("x".repeat(513))));
+        bad.add(with(enhanced, "cwd", "relative/path"));
+        bad.add(with(enhanced, "cwd", "/tmp/../etc"));
+        bad.add(with(enhanced, "cwd", "/tmp/a\0b"));
+        bad.add(with(enhanced, "env", Map.of("PATH", "/tmp")));
+        bad.add(with(enhanced, "env", Map.of("TZ", "UTC;id")));
+        bad.add(with(enhanced, "env", Map.of("TZ", "x".repeat(65))));
+        bad.add(with(enhanced, "outputLimit", 255));
+        bad.add(with(enhanced, "outputLimit", 3001));
+        bad.add(with(enhanced, "outputLimit", 1.5));
+        bad.add(with(enhanced, "outputLimit", "1000"));
+        bad.add(with(enhanced, "extra", "x"));
+        for (Map<String, Object> b : bad) {
+            ApiException e = assertThrows(ApiException.class, () -> service.create(HOST_ID,
+                new CommandCreateRequest("script.run", b, 20, 120, null), now), String.valueOf(b));
+            assertEquals(400, e.status().value(), String.valueOf(b));
+        }
+        // sha256 仍强制：大小写/内容必须匹配 script
+        Map<String, Object> badHash = with(enhanced, "sha256", "0".repeat(64));
+        assertThrows(ApiException.class, () -> service.create(HOST_ID,
+            new CommandCreateRequest("script.run", badHash, 20, 120, null), now));
+        // 超时上限：script.run 仍 <=120s
+        assertThrows(ApiException.class, () -> service.create(HOST_ID,
+            new CommandCreateRequest("script.run", enhanced, 121, 300, null), now));
+        assertEquals(before, store.rows.size(), "invalid script.run requests must not insert rows");
+    }
+
+    private static Map<String, Object> with(Map<String, Object> base, String key, Object value) {
+        Map<String, Object> m = new LinkedHashMap<>(base);
+        m.put(key, value);
+        return m;
+    }
+
+    @Test
+    void processCommandsRequireSwitchCapabilityWhitelistAndRegex() {
+        SystemConfigProxy cfg = mock(SystemConfigProxy.class);
+        service.setSystemConfig(cfg);
+        AgentNode proc = agent("agent-proc", "0.4.0", "host,commands.v1,proc.v1");
+        when(agents.findAgentByHostId(HOST_ID)).thenReturn(proc);
+        Map<String, Object> nginx = Map.of("service", "nginx.service");
+        // 默认关闭（getInt 未 stub → 0）
+        ApiException off = assertThrows(ApiException.class, () -> service.create(HOST_ID,
+            new CommandCreateRequest("process.start", nginx, 30, 120, null), now));
+        assertEquals("PROCESS_DISABLED", off.code());
+        assertEquals(400, off.status().value());
+        when(cfg.getInt("agent_process_enabled", 0)).thenReturn(1);
+        when(cfg.getString("agent_process_services", "")).thenReturn("nginx.service, demx-agent.service");
+        // 能力：旧 Agent 无 proc.v1 → 409
+        when(agents.findAgentByHostId(HOST_ID)).thenReturn(capableAgent);
+        ApiException noCap = assertThrows(ApiException.class, () -> service.create(HOST_ID,
+            new CommandCreateRequest("process.start", nginx, 30, 120, null), now));
+        assertEquals("AGENT_UPGRADE_REQUIRED", noCap.code());
+        assertEquals(409, noCap.status().value());
+        when(agents.findAgentByHostId(HOST_ID)).thenReturn(proc);
+        for (String type : List.of("process.start", "process.stop", "process.restart")) {
+            Map<String, Object> c = service.create(HOST_ID,
+                new CommandCreateRequest(type, nginx, 30, 120, null), now);
+            assertEquals("PENDING", c.get("status"));
+            assertEquals(type, c.get("type"));
+        }
+        long before = store.rows.size();
+        // 不在平台白名单
+        ApiException notAllowed = assertThrows(ApiException.class, () -> service.create(HOST_ID,
+            new CommandCreateRequest("process.stop", Map.of("service", "sshd.service"), 30, 120, null), now));
+        assertEquals("SERVICE_NOT_ALLOWED", notAllowed.code());
+        // 注入/选项/路径/空白/超长均不匹配 unit 名正则
+        for (String bad : List.of("nginx.service;id", "-H", "../nginx", "nginx service", "nginx/../x",
+            "$(id)", "x".repeat(81), "")) {
+            ApiException e = assertThrows(ApiException.class, () -> service.create(HOST_ID,
+                new CommandCreateRequest("process.start", Map.of("service", bad), 30, 120, null), now), bad);
+            assertEquals(400, e.status().value(), bad);
+        }
+        // 只允许 service 参数；timeout 上限 60
+        assertThrows(ApiException.class, () -> service.create(HOST_ID,
+            new CommandCreateRequest("process.stop", Map.of("service", "nginx.service", "cmd", "id"), 30, 120, null),
+            now));
+        assertThrows(ApiException.class, () -> service.create(HOST_ID,
+            new CommandCreateRequest("process.start", nginx, 61, 300, null), now));
+        assertEquals(before, store.rows.size(), "invalid process commands must not insert rows");
+    }
+
+    @Test
+    void leaseRenewalOnlyForCurrentAttemptNonTerminalAndOwnAgent() {
+        String id = field(createPing(), "commandId");
+        // PENDING 不能续期
+        ApiException pending = assertThrows(ApiException.class, () -> service.renewLease(capableAgent, id,
+            new CommandLeaseRequest(0), now));
+        assertEquals("COMMAND_NOT_CLAIMED", pending.code());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> leased = (Map<String, Object>) service.claim(capableAgent, null, now).get("command");
+        LocalDateTime lease1 = store.findByCommandId(id).leaseUntil();
+        assertEquals(now.plusSeconds(45), lease1, "ping timeout 30 + grace 15");
+        // 其他 Agent 不得续期（看不到该命令）
+        AgentNode other = agent("agent-other", "0.4.0", "commands.v1");
+        ApiException foreign = assertThrows(ApiException.class, () -> service.renewLease(other, id,
+            new CommandLeaseRequest(1), now.plusSeconds(10)));
+        assertEquals(404, foreign.status().value());
+        // 当前 attempt 续期成功并延长租约、计数 +1
+        Map<String, Object> renewed = service.renewLease(capableAgent, id, new CommandLeaseRequest(1),
+            now.plusSeconds(10));
+        assertEquals(id, renewed.get("commandId"));
+        assertEquals(1, renewed.get("attempt"));
+        assertEquals(1, renewed.get("leaseRenewals"));
+        LocalDateTime lease2 = store.findByCommandId(id).leaseUntil();
+        assertEquals(now.plusSeconds(10 + 45), lease2);
+        assertEquals(true, lease2.isAfter(lease1));
+        assertEquals(1, store.findByCommandId(id).leaseRenewals());
+        // 错 attempt → STALE
+        ApiException stale = assertThrows(ApiException.class, () -> service.renewLease(capableAgent, id,
+            new CommandLeaseRequest(2), now.plusSeconds(11)));
+        assertEquals("STALE_COMMAND_ATTEMPT", stale.code());
+        ApiException missingAttempt = assertThrows(ApiException.class, () -> service.renewLease(capableAgent, id,
+            new CommandLeaseRequest(null), now.plusSeconds(11)));
+        assertEquals("STALE_COMMAND_ATTEMPT", missingAttempt.code());
+        // 已进入终态（取消）→ COMMAND_ALREADY_FINISHED
+        service.cancel(id, now.plusSeconds(12));
+        ApiException finished = assertThrows(ApiException.class, () -> service.renewLease(capableAgent, id,
+            new CommandLeaseRequest(1), now.plusSeconds(13)));
+        assertEquals("COMMAND_ALREADY_FINISHED", finished.code());
+        assertEquals(409, finished.status().value());
+        // 已过期不能续期
+        Map<String, Object> shortLived = service.create(HOST_ID,
+            new CommandCreateRequest("agent.ping", null, 10, 30, null), now);
+        String id2 = field(shortLived, "commandId");
+        service.claim(capableAgent, null, now);
+        ApiException expired = assertThrows(ApiException.class, () -> service.renewLease(capableAgent, id2,
+            new CommandLeaseRequest(1), now.plusSeconds(31)));
+        assertEquals("COMMAND_EXPIRED", expired.code());
+    }
+
+    @Test
+    void renewedRunningLeaseIsNotTimedOutBySweepButReclaimAndAttemptLimitStillApply() {
+        Map<String, Object> c = service.create(HOST_ID,
+            new CommandCreateRequest("agent.ping", null, 10, 300, null), now);
+        String id = field(c, "commandId");
+        LocalDateTime t = now;
+        assertEquals(1, claimAttempt(t));
+        AgentCommandRow row = store.findByCommandId(id);
+        assertEquals(1, store.markRunning(row.id(), t, 1));
+        // 续期：lease = t+5 + max(30,10+15)=t+35；leaseRenewals=1
+        service.renewLease(capableAgent, id, new CommandLeaseRequest(1), t.plusSeconds(5));
+        // startedAt + timeoutSec = t+10 已过，但该 attempt 已续期且租约仍有效 → 不能误判 TIMEOUT
+        assertEquals(0, service.sweep(t.plusSeconds(20)), "renewed running command must not be timed out");
+        assertEquals("RUNNING", store.findByCommandId(id).status());
+        // 租约到期后仍保留“到期重领”语义：attempts<3 不直接 TIMEOUT
+        assertEquals(0, service.sweep(t.plusSeconds(36)));
+        assertEquals("RUNNING", store.findByCommandId(id).status());
+        @SuppressWarnings("unchecked")
+        Map<String, Object> leased2 = (Map<String, Object>) service.claim(capableAgent, null, t.plusSeconds(36))
+            .get("command");
+        assertNotNull(leased2);
+        assertEquals(2, leased2.get("attempt"));
+        AgentCommandRow reclaimed = store.findByCommandId(id);
+        assertEquals("CLAIMED", reclaimed.status());
+        assertEquals(0, reclaimed.leaseRenewals(), "new attempt starts with a fresh renewal counter");
+        assertNull(reclaimed.startedAt());
+    }
+
+    @Test
+    void renewedCommandStillExhaustsAttemptsOnLeaseExpiry() {
+        Map<String, Object> c = service.create(HOST_ID,
+            new CommandCreateRequest("agent.ping", null, 10, 900, null), now);
+        String id = field(c, "commandId");
+        LocalDateTime t = now;
+        assertEquals(1, claimAttempt(t));
+        service.renewLease(capableAgent, id, new CommandLeaseRequest(1), t.plusSeconds(1));
+        t = t.plusSeconds(40);
+        assertEquals(2, claimAttempt(t));
+        service.renewLease(capableAgent, id, new CommandLeaseRequest(2), t.plusSeconds(1));
+        t = t.plusSeconds(40);
+        assertEquals(3, claimAttempt(t));
+        service.renewLease(capableAgent, id, new CommandLeaseRequest(3), t.plusSeconds(1));
+        t = t.plusSeconds(40);
+        assertNull(service.claim(capableAgent, null, t).get("command"), "attempts exhausted");
+        assertEquals(1, service.sweep(t));
+        AgentCommandRow row = store.findByCommandId(id);
+        assertEquals("TIMEOUT", row.status());
+        assertEquals("LEASE_EXHAUSTED", row.resultCode());
+        assertEquals(3, row.attempts());
+    }
+
+    @Test
+    void cancelledNoticesAreOwnerScopedPendingExcludedAndAckedByResult() {
+        Map<String, Object> c1 = createPing();
+        Map<String, Object> c2 = createPing();
+        String claimedId = field(c1, "commandId");
+        String pendingId = field(c2, "commandId");
+        service.claim(capableAgent, null, now);
+        service.cancel(claimedId, now.plusSeconds(1));
+        service.cancel(pendingId, now.plusSeconds(1));
+        // 只下发本 Agent 已领取过（attempts>0）的取消；未领取的 PENDING 取消不进取消通知
+        List<?> notices = (List<?>) service.cancelled(capableAgent, now.plusSeconds(2)).get("cancelled");
+        assertEquals(1, notices.size());
+        Map<?, ?> notice = (Map<?, ?>) notices.get(0);
+        assertEquals(claimedId, notice.get("commandId"));
+        assertEquals(1, notice.get("attempt"));
+        assertEquals("agent.ping", notice.get("type"));
+        // 只有本 Agent：另一个 Agent 拿不到别人的取消通知
+        AgentNode other = agent("agent-other", "0.4.0", "commands.v1");
+        assertEquals(0, ((List<?>) service.cancelled(other, now.plusSeconds(2)).get("cancelled")).size());
+        // 已取消命令不可再领取 / 不可续期（既有无授权/过期语义）
+        assertNull(service.claim(capableAgent, null, now.plusSeconds(2)).get("command"));
+        // Agent 迟到/终止回执 → 200 duplicate、不覆盖 CANCELLED，并确认已送达
+        Map<String, Object> dup = service.postResult(capableAgent, claimedId,
+            new CommandResultRequest("FAILED", "CANCELLED", "killed local tree", null, null, null, null, 1),
+            now.plusSeconds(3));
+        assertEquals("CANCELLED", field(dup, "status"));
+        assertEquals(true, dup.get("duplicate"));
+        assertEquals("CANCELLED", store.findByCommandId(claimedId).status());
+        assertNotNull(store.findByCommandId(claimedId).cancelAckAt());
+        assertEquals(0, ((List<?>) service.cancelled(capableAgent, now.plusSeconds(4)).get("cancelled")).size(),
+            "acknowledged cancellation must not be delivered again");
+        // claim 响应也携带本 Agent 的未确认取消列表（空闲轮询路径）
+        Map<String, Object> c3 = createPing();
+        String id3 = field(c3, "commandId");
+        service.claim(capableAgent, null, now.plusSeconds(5));
+        service.cancel(id3, now.plusSeconds(6));
+        Map<String, Object> claimResp = service.claim(capableAgent, null, now.plusSeconds(7));
+        assertTrue(claimResp.containsKey("cancelled"));
+        List<?> claimNotices = (List<?>) claimResp.get("cancelled");
+        assertEquals(1, claimNotices.size());
+        assertEquals(id3, ((Map<?, ?>) claimNotices.get(0)).get("commandId"));
+        // 非本 Agent 的 postResult 不能确认别人的取消
+        assertThrows(ApiException.class, () -> service.postResult(other, id3,
+            new CommandResultRequest("FAILED", "X", "x", null, null, null, null, 1), now.plusSeconds(8)));
+        assertNull(store.findByCommandId(id3).cancelAckAt());
     }
 }
