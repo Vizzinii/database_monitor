@@ -152,21 +152,38 @@ def main():
     # ---------- late sample lands in original bucket after dirty recompute ----------
     dirty_out = disql("SELECT DIRTY_FROM, DIRTY_TO FROM METRIC_ROLLUP_WATERMARK WHERE GRANULARITY='5m';")
     print('DIRTY(5m) after late report:', [l.strip() for l in dirty_out.splitlines() if 'DIRTY' in l or l.strip()[:1].isdigit()][:3])
-    # wait up to 120s for rollup to materialise the old bucket with value 7.25
-    frm = (collected - dt.timedelta(minutes=5)).isoformat(timespec='seconds')
-    to = (collected + dt.timedelta(minutes=10)).isoformat(timespec='seconds')
+    # wait for rollup to materialise the OLD bucket; compare with independent raw-sample aggregate
+    bucket_start = collected.replace(second=0, microsecond=0)
+    bucket_start = bucket_start - dt.timedelta(minutes=(bucket_start.minute % 5), seconds=bucket_start.second)
+    bucket_end = bucket_start + dt.timedelta(minutes=5)
+    frm = (bucket_start - dt.timedelta(minutes=5)).isoformat(timespec='seconds')
+    to = (bucket_end + dt.timedelta(minutes=5)).isoformat(timespec='seconds')
     q = '/api/metrics/query?resourceType=HOST&resourceId=%s&metric=host.cpu.usage_percent&from=%s&to=%s&step=5m' % (HOST_ID, urllib.parse.quote(frm), urllib.parse.quote(to))
-    found = None; t0 = time.time()
-    while time.time() - t0 < 130:
+    found = None; mq = {}; t0 = time.time()
+    while time.time() - t0 < 170:
         s, mq = api.get(q)
         pts = mq.get('points', []) if isinstance(mq, dict) else []
         for p in pts:
-            if p.get('max') is not None and abs(p['max'] - 7.25) < 1e-9:
-                found = p; break
+            if str(p.get('t', '')).startswith(bucket_start.isoformat(timespec='seconds')):
+                # our late synthetic sample must be reflected: bucket aggregates include value 7.25 and raw count
+                s_raw, sm = api.get('/api/samples?resourceType=HOST&resourceId=%s&metric=host.cpu.usage_percent&since=%s&limit=300' % (HOST_ID, urllib.parse.quote((bucket_start - dt.timedelta(minutes=1)).isoformat(timespec='seconds'))))
+                raw = []
+                for it in (sm.get('items', []) if isinstance(sm, dict) else []):
+                    ct = str(it.get('collectedAt', ''))
+                    try: tval = dt.datetime.fromisoformat(ct)
+                    except Exception: continue
+                    if tval.tzinfo is None: tval = tval.replace(tzinfo=TZ)
+                    if bucket_start <= tval < bucket_end and it.get('status') == 'OK' and it.get('value') is not None:
+                        raw.append(float(it['value']))
+                if raw and p.get('count') == len(raw) and abs((p.get('max') or -1) - max(raw)) < 1e-6 and abs((p.get('avg') or -1) - (sum(raw)/len(raw))) < 0.01:
+                    found = p
+                    break
         if found: break
         time.sleep(5)
-    check('late sample rolled up into original 5m bucket', found is not None, (s, (mq.get('points', []) if isinstance(mq, dict) else mq)))
-    if found: check('rollup bucket count includes late sample', found.get('count', 0) >= 1, found)
+    check('late sample rolled up into original 5m bucket', found is not None, (s, mq.get('points', []) if isinstance(mq, dict) else mq))
+    if found:
+        check('rollup bucket aggregates match independent raw recompute', found.get('count', 0) == len(raw) and abs(found['avg'] - sum(raw)/len(raw)) < 0.01 and abs(found['max'] - max(raw)) < 1e-6 and abs(found['min'] - min(raw)) < 1e-6, {'rollup': found, 'rawCount': len(raw), 'rawAvg': sum(raw)/len(raw), 'rawMax': max(raw)})
+        check('late sample value included in rollup bucket (7.25 within [min,max])', abs(found['min'] - 7.25) < 1e-6 or abs(found['max'] - 7.25) < 1e-6 or (found['min'] <= 7.25 <= found['max'] and found['count'] > 1), found)
 
     # ---------- offline spool E2E ----------
     if WITH_OFFLINE:
@@ -195,10 +212,12 @@ def offline_e2e(api, tag):
     n = wait_for(lambda: len(spool_files()) > 0, 150, 2)
     files = spool_files()
     check('offline: agent spools batches while platform down', bool(files), len(files))
+    spooled = None
     if files:
         f0 = os.path.join(AGENT, 'data', 'spool', files[0])
         try:
             meta = json.load(open(f0, encoding='utf-8'))
+            spooled = (meta.get('batchId'), len((meta.get('body') or {}).get('samples') or []))
             check('offline: spool file has metadata+payload', 'batchId' in meta and 'body' in meta and meta.get('attempts', 0) >= 1, list(meta)[:12])
             check('offline: spool file mode 600', (os.stat(f0).st_mode & 0o777) == 0o600, oct(os.stat(f0).st_mode & 0o777))
         except Exception as e:
@@ -223,9 +242,20 @@ def offline_e2e(api, tag):
     try:
         log = open(os.path.join(AGENT, 'logs', 'agent.log'), encoding='utf-8', errors='replace').read()
         check('offline: agent log shows replay report accepted', 'Report accepted' in log, '')
-        check('offline: agent log shows replay marker', 'replay=true' in log or 'replay' in log.lower(), '')
     except FileNotFoundError:
         pass
+    # 以服务端记录为准：断网期间落盘的 batchId 恢复后以 REPLAY/LATE 入库且同批幂等（不重复样本）
+    if spooled:
+        s, ib = api.get('/api/ingest-batches?limit=100')
+        rows = [x for x in (ib.get('items', []) if isinstance(ib, dict) else []) if x.get('batchId') == spooled[0]]
+        check('offline: spooled batch persisted after recovery', bool(rows), spooled[0])
+        if rows:
+            b = rows[0]
+            check('offline: replayed batch marked REPLAY/LATE', b.get('status') == 'ACCEPTED' and b.get('ingestMode') in ('REPLAY', 'LATE'), {k: b.get(k) for k in ('status', 'ingestMode', 'late', 'duplicateCount')})
+            check('offline: replayed batch sample count intact', b.get('sampleCount') == spooled[1], {'got': b.get('sampleCount'), 'want': spooled[1]})
+            check('offline: replayed batch not duplicated', (b.get('duplicateCount') or 0) == 0, b.get('duplicateCount'))
+        s, ss = api.get('/api/samples?batchId=%s&limit=100' % spooled[0])
+        check('offline: samples queryable for replayed batch', s == 200 and len(ss.get('items', [])) == spooled[1], len(ss.get('items', [])) if isinstance(ss, dict) else ss)
     s, ag = api.get('/api/agents')
     aitems = ag.get('items', []) if isinstance(ag, dict) else (ag if isinstance(ag, list) else [])
     mine = [a for a in aitems if a.get('agentId') == AGENT_ID]

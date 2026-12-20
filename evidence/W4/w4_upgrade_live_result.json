@@ -1,0 +1,53 @@
+{
+ "suite": "w4_upgrade_live",
+ "time": "2026-12-20T14:03:19",
+ "passed": 8,
+ "total": 9,
+ "results": [
+  {
+   "name": "login admin",
+   "pass": true,
+   "detail": "(200, {'authenticated': True, 'authEnabled': True, 'userId': 1046, 'username': 'admin', 'displayName': 'admin', 'roles': ['ADMIN'], 'roleRefs': [{'id': 1, 'code': 'ADMIN', 'name': '超级管理员'}], 'permissions': ['host.view', 'host.manage', 'db.view', 'db.manage', 'alert.view', 'alert.manage', 'command.view', 'command.execute', 'audit.view', 'system.config', 'user.manage', 'role.manage', 'group.manage', 'export', 'inspect.view', 'inspect.manage', 'custom.view', 'custom.manage', 'batch.view', 'batch.ma"
+  },
+  {
+   "name": "host exists",
+   "pass": true,
+   "detail": "1050"
+  },
+  {
+   "name": "upload upgrade package",
+   "pass": true,
+   "detail": "(201, {'id': 1121, 'version': '0.2.0'})"
+  },
+  {
+   "name": "create upgrade 201",
+   "pass": true,
+   "detail": "(201, {'id': 1123, 'upgradeId': '6ece94c7-362b-47b4-a307-2583c34b062c', 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'packageId': 1121, 'targetVersion': '0.2.0', 'fromVersion': '0.1.0', 'status': 'PENDING', 'createdBy': 1046, 'createdAt': '2026-12-20T14:02:53.142159+08:00', 'startedAt': None, 'finishedAt': None, 'expiresAt': '2026-12-20T14:12:53.142159+08:00', 'resultMessage': None, 'packageSha256': 'ee31de96211ef3510c39f8e03c7e41d89907302ae3b7ccd9d265c9d8bd3f52bc'})"
+  },
+  {
+   "name": "upgrade reached SUCCEEDED",
+   "pass": true,
+   "detail": "{'id': 1123, 'upgradeId': '6ece94c7-362b-47b4-a307-2583c34b062c', 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'packageId': 1121, 'targetVersion': '0.2.0', 'fromVersion': '0.1.0', 'status': 'SUCCEEDED', 'createdBy': 1046, 'createdAt': '2026-12-20T14:02:53.142159+08:00', 'startedAt': '2026-12-20T14:02:54.526959+08:00', 'finishedAt': '2026-12-20T14:03:17.26979+08:00', 'expiresAt': '2026-12-20T14:12:53.142159+08:00', 'resultMessage': 'upgraded 0.1.0 -> 0.2.0; health check ok',"
+  },
+  {
+   "name": "host api lists upgraded agent",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "agent version reported 0.2.0 after upgrade",
+   "pass": false,
+   "detail": "{\"id\": 1050, \"agentId\": \"5a7d75b6-2a0d-43b0-bc80-8927a6de752b\", \"name\": \"kylin10\", \"os\": \"Linux\", \"osVersion\": \"Kylin Linux Advanced Server V10 (Halberd)\", \"arch\": \"amd64\", \"cpuCores\": 2, \"memTotalMb\": 2908, \"diskTotalMb\": 36794, \"status\": \"ONLINE\", \"innerIp\": \"192.168.17.129\", \"outerIp\": \"192.168.17.129\", \"ipList\": [\"192.168.17.129\"], \"lastHeartbeatAt\": \"2026-12-20T14:03:12.300617+08:00\", \"heartb"
+  },
+  {
+   "name": "upgrade audit recorded",
+   "pass": true,
+   "detail": "{'total': 1}"
+  },
+  {
+   "name": "upgrade readable",
+   "pass": true,
+   "detail": "200"
+  }
+ ]
+}

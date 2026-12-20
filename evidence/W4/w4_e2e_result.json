@@ -1,0 +1,119 @@
+{
+ "suite": "w4_e2e",
+ "time": "2026-12-20T14:34:14",
+ "withOffline": false,
+ "passed": 22,
+ "total": 22,
+ "results": [
+  {
+   "name": "login admin",
+   "pass": true,
+   "detail": "(200, {'authenticated': True, 'authEnabled': True, 'userId': 1046, 'username': 'admin', 'displayName': 'admin', 'roles': ['ADMIN'], 'roleRefs': [{'id': 1, 'code': 'ADMIN', 'name': '超级管理员'}], 'permissions': ['host.view', 'host.manage', 'db.view', 'db.manage', 'alert.view', 'alert.manage', 'command.view', 'command.execute', 'audit.view', 'system.config', 'user.manage', 'role.manage', 'group.manage', 'export', 'inspect.view', 'inspect.manage', 'custom.view', 'custom.manage', 'batch.view', 'batch.manage', 'package.view', 'package.manage'], 'superAdmin': True, 'mustChangePassword': False, 'csrfToke"
+  },
+  {
+   "name": "host for agent exists",
+   "pass": true,
+   "detail": "{'agent.id': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'agent.installTime': '2026-12-20T13\\\\:59\\\\:24.291394211+08\\\\:00', 'agent.hostId': '1050'}"
+  },
+  {
+   "name": "host online",
+   "pass": true,
+   "detail": "ONLINE"
+  },
+  {
+   "name": "ingest stats 200",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "name": "late report accepted 200",
+   "pass": true,
+   "detail": "(200, {'batchId': 'w4e2e-late-0707feed', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 2, 'processMs': 3, 'serverTime': '2026-12-20T14:33:18.928023264+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500928, 'ingestMode': 'REPLAY', 'alertSkipped': True})"
+  },
+  {
+   "name": "late report ingestMode REPLAY + alertSkipped",
+   "pass": true,
+   "detail": "{'batchId': 'w4e2e-late-0707feed', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 2, 'processMs': 3, 'serverTime': '2026-12-20T14:33:18.928023264+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500928, 'ingestMode': 'REPLAY', 'alertSkipped': True}"
+  },
+  {
+   "name": "late report delay ~1500s",
+   "pass": true,
+   "detail": "1500928"
+  },
+  {
+   "name": "late sample queryable",
+   "pass": true,
+   "detail": "[{'id': 1600, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-0707feed', 'resourceType': 'HOST', 'resourceId': 1050, 'family': 'host.stat', 'metric': 'host.cpu.usage_percent', 'value': 7.25, 'valueText': None, 'unit': '%', 'status': 'OK', 'error': None, 'collectedAt': '2026-12-20T14:08:18+08:00', 'receivedAt': '2026-12-20T14:33:18.928023+08:00', 'late': True, 'lateFlag': 1}]"
+  },
+  {
+   "name": "sample late flag true",
+   "pass": true,
+   "detail": "{'late': True, 'lateFlag': 1}"
+  },
+  {
+   "name": "sample collectedAt preserved",
+   "pass": true,
+   "detail": "2026-12-20T14:08:18+08:00"
+  },
+  {
+   "name": "stats late incremented",
+   "pass": true,
+   "detail": "(1, 2)"
+  },
+  {
+   "name": "stats alertSkipped incremented",
+   "pass": true,
+   "detail": "(1, 2)"
+  },
+  {
+   "name": "duplicate replay returns DUPLICATE",
+   "pass": true,
+   "detail": "(200, 'DUPLICATE')"
+  },
+  {
+   "name": "duplicate replay does not duplicate sample",
+   "pass": true,
+   "detail": "1"
+  },
+  {
+   "name": "stats duplicate incremented",
+   "pass": true,
+   "detail": "(1, 2)"
+  },
+  {
+   "name": "future report rejected 400 TIME_OUT_OF_WINDOW",
+   "pass": true,
+   "detail": "(400, 'TIME_OUT_OF_WINDOW')"
+  },
+  {
+   "name": "too-old report rejected 400 TIME_TOO_OLD",
+   "pass": true,
+   "detail": "(400, 'TIME_TOO_OLD')"
+  },
+  {
+   "name": "stats rejectedFuture/TooOld incremented",
+   "pass": true,
+   "detail": "(2, 2)"
+  },
+  {
+   "name": "ingest-batches exposes late/mode fields",
+   "pass": true,
+   "detail": "[{'id': 1599, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-0707feed', 'collectedAt': '2026-12-20T14:08:18+08:00', 'receivedAt': '2026-12-20T14:33:18.928023+08:00', 'status': 'ACCEPTED', 'configVersion': 0, 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0, 'duplicateCount': 1, 'lastDuplicateAt': '2026-12-20T14:33:18.959582+08:00', 'errorText': None, 'processMs': 3, 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500928, 'ingestMode': 'REPLAY', 'alertSkipped': True}]"
+  },
+  {
+   "name": "rejected batches visible (not swallowed)",
+   "pass": true,
+   "detail": "['REJECTED_TOO_OLD', 'REJECTED_TIME']"
+  },
+  {
+   "name": "late sample rolled up into original 5m bucket",
+   "pass": true,
+   "detail": "(200, [{'t': '2026-12-20T14:00:00+08:00', 'avg': 18.808, 'min': 2.5, 'max': 80.0, 'last': 2.5, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T14:05:00+08:00', 'avg': 2.6333333333333333, 'min': 0.51, 'max': 7.25, 'last': 0.51, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T14:10:00+08:00', 'avg': 35.304, 'min': 2.02, 'max': 87.37, 'last': 4.55, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-"
+  },
+  {
+   "name": "rollup bucket count includes late sample",
+   "pass": true,
+   "detail": "{'t': '2026-12-20T14:05:00+08:00', 'avg': 2.6333333333333333, 'min': 0.51, 'max': 7.25, 'last': 0.51, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}"
+  }
+ ]
+}

@@ -1,0 +1,199 @@
+{
+ "suite": "w4_e2e",
+ "time": "2026-12-20T14:56:29",
+ "withOffline": true,
+ "passed": 38,
+ "total": 38,
+ "results": [
+  {
+   "name": "login admin",
+   "pass": true,
+   "detail": "(200, {'authenticated': True, 'authEnabled': True, 'userId': 1046, 'username': 'admin', 'displayName': 'admin', 'roles': ['ADMIN'], 'roleRefs': [{'id': 1, 'code': 'ADMIN', 'name': '超级管理员'}], 'permissions': ['host.view', 'host.manage', 'db.view', 'db.manage', 'alert.view', 'alert.manage', 'command.view', 'command.execute', 'audit.view', 'system.config', 'user.manage', 'role.manage', 'group.manage', 'export', 'inspect.view', 'inspect.manage', 'custom.view', 'custom.manage', 'batch.view', 'batch.manage', 'package.view', 'package.manage'], 'superAdmin': True, 'mustChangePassword': False, 'csrfToke"
+  },
+  {
+   "name": "host for agent exists",
+   "pass": true,
+   "detail": "{'agent.id': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'agent.installTime': '2026-12-20T13\\\\:59\\\\:24.291394211+08\\\\:00', 'agent.hostId': '1050'}"
+  },
+  {
+   "name": "host online",
+   "pass": true,
+   "detail": "ONLINE"
+  },
+  {
+   "name": "ingest stats 200",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "name": "late report accepted 200",
+   "pass": true,
+   "detail": "(200, {'batchId': 'w4e2e-late-fa976675', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 6, 'processMs': 1, 'serverTime': '2026-12-20T14:54:30.233825407+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500233, 'ingestMode': 'REPLAY', 'alertSkipped': True})"
+  },
+  {
+   "name": "late report ingestMode REPLAY + alertSkipped",
+   "pass": true,
+   "detail": "{'batchId': 'w4e2e-late-fa976675', 'status': 'ACCEPTED', 'duplicate': False, 'sampleCount': 1, 'acceptedCount': 1, 'errorCount': 0, 'noDataCount': 0, 'configVersion': 6, 'processMs': 1, 'serverTime': '2026-12-20T14:54:30.233825407+08:00', 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500233, 'ingestMode': 'REPLAY', 'alertSkipped': True}"
+  },
+  {
+   "name": "late report delay ~1500s",
+   "pass": true,
+   "detail": "1500233"
+  },
+  {
+   "name": "late sample queryable",
+   "pass": true,
+   "detail": "[{'id': 2015, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-fa976675', 'resourceType': 'HOST', 'resourceId': 1050, 'family': 'host.stat', 'metric': 'host.cpu.usage_percent', 'value': 7.25, 'valueText': None, 'unit': '%', 'status': 'OK', 'error': None, 'collectedAt': '2026-12-20T14:29:30+08:00', 'receivedAt': '2026-12-20T14:54:30.233825+08:00', 'late': True, 'lateFlag': 1}]"
+  },
+  {
+   "name": "sample late flag true",
+   "pass": true,
+   "detail": "{'late': True, 'lateFlag': 1}"
+  },
+  {
+   "name": "sample collectedAt preserved",
+   "pass": true,
+   "detail": "2026-12-20T14:29:30+08:00"
+  },
+  {
+   "name": "stats late incremented",
+   "pass": true,
+   "detail": "(4, 5)"
+  },
+  {
+   "name": "stats alertSkipped incremented",
+   "pass": true,
+   "detail": "(4, 5)"
+  },
+  {
+   "name": "duplicate replay returns DUPLICATE",
+   "pass": true,
+   "detail": "(200, 'DUPLICATE')"
+  },
+  {
+   "name": "duplicate replay does not duplicate sample",
+   "pass": true,
+   "detail": "1"
+  },
+  {
+   "name": "stats duplicate incremented",
+   "pass": true,
+   "detail": "(4, 5)"
+  },
+  {
+   "name": "future report rejected 400 TIME_OUT_OF_WINDOW",
+   "pass": true,
+   "detail": "(400, 'TIME_OUT_OF_WINDOW')"
+  },
+  {
+   "name": "too-old report rejected 400 TIME_TOO_OLD",
+   "pass": true,
+   "detail": "(400, 'TIME_TOO_OLD')"
+  },
+  {
+   "name": "stats rejectedFuture/TooOld incremented",
+   "pass": true,
+   "detail": "(5, 5)"
+  },
+  {
+   "name": "ingest-batches exposes late/mode fields",
+   "pass": true,
+   "detail": "[{'id': 2014, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'batchId': 'w4e2e-late-fa976675', 'collectedAt': '2026-12-20T14:29:30+08:00', 'receivedAt': '2026-12-20T14:54:30.233825+08:00', 'status': 'ACCEPTED', 'configVersion': 0, 'sampleCount': 1, 'errorCount': 0, 'noDataCount': 0, 'duplicateCount': 1, 'lastDuplicateAt': '2026-12-20T14:54:30.247178+08:00', 'errorText': None, 'processMs': 1, 'late': True, 'lateFlag': 1, 'ingestDelayMs': 1500233, 'ingestMode': 'REPLAY', 'alertSkipped': True}]"
+  },
+  {
+   "name": "rejected batches visible (not swallowed)",
+   "pass": true,
+   "detail": "['REJECTED_TOO_OLD', 'REJECTED_TIME']"
+  },
+  {
+   "name": "late sample rolled up into original 5m bucket",
+   "pass": true,
+   "detail": "(200, [{'t': '2026-12-20T14:20:00+08:00', 'avg': 0.908, 'min': 0.0, 'max': 2.02, 'last': 0.0, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T14:25:00+08:00', 'avg': 2.63, 'min': 1.0, 'max': 7.25, 'last': 7.25, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, {'t': '2026-12-20T14:30:00+08:00', 'avg': 5.9159999999999995, 'min': 0.5, 'max': 15.08, 'last': 6.0, 'count': 5, 'okCount': 5, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}])"
+  },
+  {
+   "name": "rollup bucket aggregates match independent raw recompute",
+   "pass": true,
+   "detail": "{'rollup': {'t': '2026-12-20T14:25:00+08:00', 'avg': 2.63, 'min': 1.0, 'max': 7.25, 'last': 7.25, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}, 'rawCount': 6, 'rawAvg': 2.63, 'rawMax': 7.25}"
+  },
+  {
+   "name": "late sample value included in rollup bucket (7.25 within [min,max])",
+   "pass": true,
+   "detail": "{'t': '2026-12-20T14:25:00+08:00', 'avg': 2.63, 'min': 1.0, 'max': 7.25, 'last': 7.25, 'count': 6, 'okCount': 6, 'errorCount': 0, 'noDataCount': 0, 'lastText': None, 'hasError': False}"
+  },
+  {
+   "name": "offline: agent spools batches while platform down",
+   "pass": true,
+   "detail": "1"
+  },
+  {
+   "name": "offline: spool file has metadata+payload",
+   "pass": true,
+   "detail": "['version', 'batchId', 'collectedAt', 'queuedAtMs', 'queuedAt', 'attempts', 'nextAttemptAtMs', 'lastError', 'seq', 'bytes', 'body']"
+  },
+  {
+   "name": "offline: spool file mode 600",
+   "pass": true,
+   "detail": "0o600"
+  },
+  {
+   "name": "offline: spool files survive agent kill -9",
+   "pass": true,
+   "detail": "1"
+  },
+  {
+   "name": "offline: spool drained after platform recovery",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "name": "offline: platform healthy after restart",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "offline: admin session re-login works after restart",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "name": "offline: replayed late batches counted",
+   "pass": true,
+   "detail": "(5, 5)"
+  },
+  {
+   "name": "offline: agent log shows replay report accepted",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "name": "offline: spooled batch persisted after recovery",
+   "pass": true,
+   "detail": "87f3f508-d15f-4eb6-90ad-32e846b4f120"
+  },
+  {
+   "name": "offline: replayed batch marked REPLAY/LATE",
+   "pass": true,
+   "detail": "{'status': 'ACCEPTED', 'ingestMode': 'REPLAY', 'late': False, 'duplicateCount': 0}"
+  },
+  {
+   "name": "offline: replayed batch sample count intact",
+   "pass": true,
+   "detail": "{'got': 14, 'want': 14}"
+  },
+  {
+   "name": "offline: replayed batch not duplicated",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "name": "offline: samples queryable for replayed batch",
+   "pass": true,
+   "detail": "14"
+  },
+  {
+   "name": "offline: agents API exposes spool diagnostics",
+   "pass": true,
+   "detail": "[{'id': 1049, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'hostId': 1050, 'hostname': 'kylin10', 'os': 'Linux', 'osVersion': 'Kylin Linux Advanced Server V10 (Halberd)', 'arch': 'amd64', 'ipList': ['192.168.17.129'], 'cpuCores': 2, 'memTotalMb': 2908, 'diskTotalMb': 36794, 'version': '0.2.0', 'capabilities': ['host', 'db', 'probe', 'commands.v1', 'agent.ping', 'agent.sync_config', 'collect.now', 'script.v1', 'exec.v2', 'proc.v1', 'process.v1', 'deep.v1', 'upgrade.v1', 'os.linux'], 'status': 'ONLINE', 'lastHeartbeatAt': '2026-12-20T14:56:27.5013+08:00', 'heartbeatAgeSec': 1, 'registeredA"
+  }
+ ]
+}

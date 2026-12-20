@@ -1,0 +1,3 @@
+grep -E 'metrics_rollup tick|dirty range' /home/demxdev/w4-fresh/logs/server.out | sed -E 's/^([0-9T:-]+).*(metrics_rollup tick:.*|dirty range.*)/\1 \2/' | cut -c1-140 | tail -35
+echo '--- log around 14:15-14:20'; grep -E '^2026-12-20T14:1[5-9]' /home/demxdev/w4-fresh/logs/server.out | grep -E 'rollup|dirty' | cut -c1-200 | head -20
+echo '--- restart time'; grep -E 'Started DemxApplication' /home/demxdev/w4-fresh/logs/server.out | tail -2 | cut -c1-140

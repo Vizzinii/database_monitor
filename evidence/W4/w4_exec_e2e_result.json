@@ -1,0 +1,113 @@
+{
+ "suite": "w4_exec_e2e",
+ "time": "2026-12-20T14:54:19",
+ "passed": 21,
+ "total": 21,
+ "results": [
+  {
+   "name": "login admin",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "name": "enable agent_script_enabled",
+   "pass": true,
+   "detail": "(200, {'configKey': 'agent_script_enabled', 'configValue': 1, 'saved': True, 'updatedAt': '2026-12-20T14:53:50.299789874+08:00'})"
+  },
+  {
+   "name": "create enhanced script.run 201",
+   "pass": true,
+   "detail": "(201, {'id': 1976, 'commandId': '3e6094c1-6a35-4e55-9cf6-c7c7f21031fe', 'hostId': 1050, 'agentId': '5a7d75b6-2a0d-43b0-bc80-8927a6de752b', 'type': 'script.run', 'params': {'script': 'printf \"arg1=%s\\\\n\" \"$1\"; printf \"errline\\\\n\" >&2; pwd; echo EXIT_OK', 'sha256': '4d031e9bf5bd8c0a6617158252feb7892c3e7b9f1e2837ada912463b84e47d1a', 'interpreter': 'sh', 'label': 'w4-e2e', 'args': ['hello w4'], 'cwd': '/home/demxdev/w4-fresh/agent/data', 'outputLimit': 2000}, 'status': 'PENDING', 'idempotencyKey': 'auto:3e6094c1-6a35-4e55-9cf6-c7c7f21031fe', 'createdBy': 1046, 'createdAt': '2026-12-20T14:53:50.305"
+  },
+  {
+   "name": "script.run with args/cwd SUCCEEDED",
+   "pass": true,
+   "detail": "{'status': 'SUCCEEDED', 'resultCode': 'SCRIPT_OK', 'resultMessage': 'script completed', 'resultJson': {'output': 'arg1=hello w4\\n/home/demxdev/w4-fresh/agent/data\\nEXIT_OK\\n', 'stderr': 'errline\\n', 'exitStatus': 'SUCCESS', 'exitCode': 0, 'timedOut': False, 'stdoutTruncated': False, 'stderrTruncated': False}}"
+  },
+  {
+   "name": "script args passed as argv ($1 = hello w4)",
+   "pass": true,
+   "detail": "arg1=hello w4\n/home/demxdev/w4-fresh/agent/data\nEXIT_OK\n"
+  },
+  {
+   "name": "script stdout/stderr separated and exitCode 0",
+   "pass": true,
+   "detail": "{'output': 'arg1=hello w4\\n/home/demxdev/w4-fresh/agent/data\\nEXIT_OK\\n', 'stderr': 'errline\\n', 'exitStatus': 'SUCCESS', 'exitCode': 0, 'timedOut': False, 'stdoutTruncated': False, 'stderrTruncated': False}"
+  },
+  {
+   "name": "script cwd honored",
+   "pass": true,
+   "detail": "arg1=hello w4\n/home/demxdev/w4-fresh/agent/data\nEXIT_OK\n"
+  },
+  {
+   "name": "leaseRenewals/cancelAckAt view fields present",
+   "pass": true,
+   "detail": "['id', 'commandId', 'hostId', 'agentId', 'type', 'params', 'status', 'idempotencyKey', 'createdBy', 'createdAt', 'expiresAt', 'claimedAt', 'leaseUntil', 'startedAt', 'finishedAt', 'timeoutSec', 'attempts', 'leaseRenewals', 'cancelAckAt', 'resultCode', 'resultMessage', 'resultJson']"
+  },
+  {
+   "name": "script.run bad sha256 rejected 400",
+   "pass": true,
+   "detail": "(400, 'INVALID_REQUEST')"
+  },
+  {
+   "name": "script.run non-string args rejected 400",
+   "pass": true,
+   "detail": "(400, 'INVALID_REQUEST')"
+  },
+  {
+   "name": "script.run env key whitelist rejects HOME",
+   "pass": true,
+   "detail": "(400, 'INVALID_REQUEST')"
+  },
+  {
+   "name": "cwd outside allowed roots is refused by Agent (not executed)",
+   "pass": true,
+   "detail": "{'status': 'FAILED', 'resultCode': 'INVALID_PARAMS', 'resultMessage': 'script.run.cwd 不在 Agent 白名单根目录（agent.exec.cwd.roots）内'}"
+  },
+  {
+   "name": "script.run timeout declared TIMEOUT within limits",
+   "pass": true,
+   "detail": "{'status': 'TIMEOUT', 'resultCode': 'SCRIPT_TIMEOUT', 'resultMessage': '脚本执行超时（超过 2s）'}"
+  },
+  {
+   "name": "long command is claimed by Agent (CLAIMED/RUNNING)",
+   "pass": true,
+   "detail": "CLAIMED"
+  },
+  {
+   "name": "cancel running command 200 CANCELLED",
+   "pass": true,
+   "detail": "(200, 'CANCELLED')"
+  },
+  {
+   "name": "cancelled command stays CANCELLED (no overwrite by late agent result)",
+   "pass": true,
+   "detail": "CANCELLED"
+  },
+  {
+   "name": "cancel ack visible after agent polls cancellation",
+   "pass": true,
+   "detail": "2026-12-20T14:54:11.697219+08:00"
+  },
+  {
+   "name": "process.start blocked while platform switch disabled",
+   "pass": true,
+   "detail": "(400, 'PROCESS_DISABLED', '进程/服务控制命令未开启（需管理员先置 agent_process_enabled=1）')"
+  },
+  {
+   "name": "restore agent_script_enabled=0",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "name": "audit contains command.result entries",
+   "pass": true,
+   "detail": "6"
+  },
+  {
+   "name": "audit contains command.cancel entry",
+   "pass": true,
+   "detail": "2"
+  }
+ ]
+}

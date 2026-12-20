@@ -1,0 +1,201 @@
+{
+ "suite": "w4_api_contract",
+ "base": "http://127.0.0.1:18087",
+ "tag": "1797749249",
+ "generatedAt": "2026-12-20T14:47:29",
+ "total": 38,
+ "passed": 38,
+ "failed": 0,
+ "checks": [
+  {
+   "name": "admin login for contract run",
+   "pass": true,
+   "detail": "(200, ['authenticated', 'authEnabled', 'userId', 'username', 'displayName', 'roles', 'roleRefs', 'permissions', 'superAdmin', 'mustChangePassword', 'csrfToken'])"
+  },
+  {
+   "name": "W4.5 encrypt returns data + GA stage",
+   "pass": true,
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 14:47:29', 'duration': 0, 'status': 200, 'message': 'success', 'data': '656E633A70313A376D37726D55523073503343454556365042794A415767556E4F2B6B4B2F6F785558436C354B5756324A4F546F3837446376532F6F446F584D69697375434C636C67376B'})"
+  },
+  {
+   "name": "W4.5 getToken returns token",
+   "pass": true,
+   "detail": "(200, 'success')"
+  },
+  {
+   "name": "W4.5 no token -> 401 structured",
+   "pass": true,
+   "detail": "401"
+  },
+  {
+   "name": "W4.5 invalid token -> 401",
+   "pass": true,
+   "detail": "401"
+  },
+  {
+   "name": "W4.5 unknown action -> 400 UNKNOWN_ACTION",
+   "pass": true,
+   "detail": "(400, {'data': None, 'successful': False, 'timestamp': '2026-12-20 14:47:29', 'duration': 0, 'status': 400, 'message': '未知 action: definitelyNotAnAction', 'code': 'UNKNOWN_ACTION'})"
+  },
+  {
+   "name": "W4.5 unknown domain -> 400 INVALID_DOMAIN",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "name": "W4.5 unimplemented alert:createAlertConfig -> 501 structured",
+   "pass": true,
+   "detail": "(501, 'NOT_IMPLEMENTED')"
+  },
+  {
+   "name": "W4.5 unimplemented alert:setMailNotifyEnable -> 501 structured",
+   "pass": true,
+   "detail": "(501, 'NOT_IMPLEMENTED')"
+  },
+  {
+   "name": "W4.5 unimplemented alert:addApplyResources -> 501 structured",
+   "pass": true,
+   "detail": "(501, 'NOT_IMPLEMENTED')"
+  },
+  {
+   "name": "W4.5 unimplemented role:getDemModules -> 501 structured",
+   "pass": true,
+   "detail": "(501, 'NOT_IMPLEMENTED')"
+  },
+  {
+   "name": "W4.5 unimplemented user:deleteUsers -> 501 structured",
+   "pass": true,
+   "detail": "(501, 'NOT_IMPLEMENTED')"
+  },
+  {
+   "name": "W4.5 unimplemented deploy:deployDatabases -> 501 structured",
+   "pass": true,
+   "detail": "(501, 'NOT_IMPLEMENTED')"
+  },
+  {
+   "name": "W4.5 unimplemented development:executeSelect -> 501 structured",
+   "pass": true,
+   "detail": "(501, 'NOT_IMPLEMENTED')"
+  },
+  {
+   "name": "W4.5 unimplemented resource:getTopMetrics -> 501 structured",
+   "pass": true,
+   "detail": "(501, 'NOT_IMPLEMENTED')"
+  },
+  {
+   "name": "W4.5 getAuditRecords -> 200 elements",
+   "pass": true,
+   "detail": "(200, 'success')"
+  },
+  {
+   "name": "W4.5 getAuditRecord exact id -> 200 GA + same record",
+   "pass": true,
+   "detail": "(200, {'id': 1851, 'timestamp': 1797749249000, 'module': 'API_TOKEN', 'operation': 'api.token.issue', 'interfaceName': None, 'status': 0, 'errorMsg': None, 'loginUserId': 1046, 'loginUserName': 'admin', 'loginIp': '127.0.0.1', 'description': {'ttlSec': 900, 'expiresAt': '2026-12-20T15:02:29+08:00'}})"
+  },
+  {
+   "name": "W4.5 getAuditRecord timestamp numeric (official Long)",
+   "pass": true,
+   "detail": "1797749249000"
+  },
+  {
+   "name": "W4.5 getAuditRecord missing -> 404 NOT_FOUND",
+   "pass": true,
+   "detail": "(404, 'NOT_FOUND')"
+  },
+  {
+   "name": "W4.5 getAuditRecord missing id -> 400",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "name": "W4.5 getDatabases readable for snapshot tests",
+   "pass": true,
+   "detail": "(200, 'success')"
+  },
+  {
+   "name": "W4.5 getAlertConfigs -> 200 GA elements/page",
+   "pass": true,
+   "detail": "(200, 'success')"
+  },
+  {
+   "name": "W4.5 getAlertConfig missing -> 404",
+   "pass": true,
+   "detail": "404"
+  },
+  {
+   "name": "W4.5 setAlertEnable without enable -> 400 (no implicit default)",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "name": "W4.5 markAlertHistories >100 ids -> 400",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "name": "W4.5 markAlertHistories missing ids -> 400",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "name": "W4.5 getAlertNotifications -> 200 GA list",
+   "pass": true,
+   "detail": "(200, 'success')"
+  },
+  {
+   "name": "W4.5 createAlertRuleGroup -> 200 with rules",
+   "pass": true,
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 14:47:29', 'duration': 19, 'status': 200, 'message': 'success', 'data': {'id': 1852, 'name': 'w4-api-contract-1797749249', 'gid': 0, 'desc': 'w4 contract temp template', 'gmtCreate': '2026-12-20T14:47:29.602017+08:00', 'rules': [{'id': 1853, 'itemId': 'host.cpu.usage_percent', 'itemName': 'host.cpu.usage_percent', 'operation': '>', 'value1': '1.0', 'value2': None, 'level': 'info', 'monItemId': None, 'customMessage': 'w4 contract'}]}})"
+  },
+  {
+   "name": "W4.5 getAlertRuleGroup reads created template",
+   "pass": true,
+   "detail": "(200, 'success')"
+  },
+  {
+   "name": "W4.5 addAlertRulesForGroup -> 200 with 2 rules",
+   "pass": true,
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 14:47:29', 'duration': 12, 'status': 200, 'message': 'success', 'data': {'id': 1852, 'name': 'w4-api-contract-1797749249', 'gid': 0, 'desc': 'w4 contract temp template', 'gmtCreate': '2026-12-20T14:47:29.602017+08:00', 'rules': [{'id': 1853, 'itemId': 'host.cpu.usage_percent', 'itemName': 'host.cpu.usage_percent', 'operation': '>', 'value1': '1.0', 'value2': None, 'level': 'info', 'monItemId': None, 'customMessage': 'w4 contract'}, {'id': 1855,"
+  },
+  {
+   "name": "W4.5 removeAlertRulesFromGroup -> 200 with 1 rule",
+   "pass": true,
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 14:47:29', 'duration': 7, 'status': 200, 'message': 'success', 'data': {'id': 1852, 'name': 'w4-api-contract-1797749249', 'gid': 0, 'desc': 'w4 contract temp template', 'gmtCreate': '2026-12-20T14:47:29.602017+08:00', 'rules': [{'id': 1853, 'itemId': 'host.cpu.usage_percent', 'itemName': 'host.cpu.usage_percent', 'operation': '>', 'value1': '1.0', 'value2': None, 'level': 'info', 'monItemId': None, 'customMessage': 'w4 contract'}]}})"
+  },
+  {
+   "name": "W4.5 createAlertRuleGroup value2 unsupported -> 400",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "name": "W4.5 deleteAlertRuleGroups cleans up temp template",
+   "pass": true,
+   "detail": "(200, {'successful': True, 'timestamp': '2026-12-20 14:47:29', 'duration': 4, 'status': 200, 'message': 'success', 'data': {'deleted': 1}})"
+  },
+  {
+   "name": "W4.5 deleted alert rule group -> 404",
+   "pass": true,
+   "detail": "404"
+  },
+  {
+   "name": "W4.5 deleteUdSqls missing ids -> 400",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "name": "W4.5 createUser missing pwd -> 400",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "name": "W4.5 modifyUser without any change field -> 400",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "name": "W4.5 createDatabase unsupported config -> 400 UNSUPPORTED_PARAMETER",
+   "pass": true,
+   "detail": "400"
+  }
+ ]
+}
