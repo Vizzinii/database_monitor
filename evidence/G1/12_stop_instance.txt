@@ -1,0 +1,45 @@
+System.Management.Automation.RemoteException
+stop_at=2026-12-21 20:57:44 CST dmserver_pids=[1661864]
+before_stop_listen:
+LISTEN  0       128                       *:5248               *:*
+sent SIGTERM to 1661864
+after_stop_listen:
+  none
+left_dmserver_pids=[] after wait=5s
+== dmserver.out tail ==
+shutdown slave redo subsystem...OK
+shutdown kernel buffer subsystem...OK
+shutdown SQL capture subsystem...OK
+shutdown control file system...OK
+shutdown dtype subsystem...OK
+shutdown huge buffer and memory pools...OK
+close lsnr socket
+DM Database Server shutdown successfully.
+== preserved data dir ==
+total 917716
+drwx------ 6 dmdba dmdba       319 Dec 21 20:40 .
+drwxr-x--- 3 dmdba dmdba        20 Dec 21 20:40 ..
+drwx------ 2 dmdba dmdba         6 Dec 21 20:40 bak
+drwx------ 2 dmdba dmdba        78 Dec 21 20:40 ctl_bak
+-rw------- 1 dmdba dmdba 268435456 Dec 21 20:57 DEMXW801.log
+-rw------- 1 dmdba dmdba 268435456 Dec 21 20:57 DEMXW802.log
+-rw------- 1 dmdba dmdba      5632 Dec 21 20:40 dm.ctl
+-rw------- 1 dmdba dmdba     86752 Dec 21 20:40 dm.ini
+-rw------- 1 dmdba dmdba     86756 Dec 21 20:40 dm.ini.dminit-orig
+-rw-r--r-- 1 dmdba dmdba      8611 Dec 21 20:57 dmserver.out
+-rw-r--r-- 1 dmdba dmdba         8 Dec 21 20:40 dmserver.pid
+-rw------- 1 dmdba dmdba       633 Dec 21 20:40 dm_service.prikey
+-rw-r--r-- 1 dmdba dmdba      3072 Dec 21 20:40 dmtemp.ctl
+drwx------ 2 dmdba dmdba         6 Dec 21 20:40 HMAIN
+-rw------- 1 dmdba dmdba 134217728 Dec 21 20:57 MAIN.DBF
+-rw------- 1 dmdba dmdba 134217728 Dec 21 20:57 ROLL.DBF
+-rw------- 1 dmdba dmdba       805 Dec 21 20:40 sqllog.ini
+-rw------- 1 dmdba dmdba 100663296 Dec 21 20:57 SYSTEM.DBF
+-rw-r--r-- 1 dmdba dmdba  33554432 Dec 21 20:40 TEMP.DBF
+== other instances alive ==
+1188    1188 dmserver        /dm/dmdbms/bin/dmserver path=/dm/data/EXAMDB/dm.ini -noconsole
+387334  387334 dmserver        ./dmserver /dm/data/DEMXDB/DEMXDB/dm.ini
+== mem ==
+              total        used        free      shared  buff/cache   available
+Mem:           2908        1993         573           4         341         702
+Swap:          3119        1578        1541

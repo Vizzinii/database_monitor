@@ -1,0 +1,368 @@
+connected_user=DEMX_W8
+counts_before=[AGENT_COMMAND, NOTIFY_RECORD, NOTIFY_CHANNEL, AGENT_UPGRADE, CUSTOM_MONITOR_RUN, BATCH_RUN_ITEM] AGENT_COMMAND=0 NOTIFY_RECORD=0 NOTIFY_CHANNEL=0 AGENT_UPGRADE=0 CUSTOM_MONITOR_RUN=0 BATCH_RUN_ITEM=0 USER_TABLES=58
+=== PHASE 0: scratch-table row-cap measurement (G1_ROW_CAP_TEST, created and dropped by this probe) ===
+#001 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  8000 chars=  8000 FAIL stored=null   vendor=-2665  记录超长
+#002 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+#003 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  2000 chars=  2000 OK   stored=2000   vendor=
+#004 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3000 chars=  3000 OK   stored=3000   vendor=
+#005 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3500 chars=  3500 OK   stored=3500   vendor=
+#006 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3750 chars=  3750 OK   stored=3750   vendor=
+#007 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3875 chars=  3875 FAIL stored=null   vendor=-2665  记录超长
+#008 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3812 chars=  3812 OK   stored=3812   vendor=
+#009 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3843 chars=  3843 OK   stored=3843   vendor=
+#010 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3859 chars=  3859 OK   stored=3859   vendor=
+#011 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3867 chars=  3867 OK   stored=3867   vendor=
+#012 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3871 chars=  3871 OK   stored=3871   vendor=
+#013 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3873 chars=  3873 FAIL stored=null   vendor=-2665  记录超长
+#014 ROW-CAP-SCRATCH    rowcap_single_V_only                   req=  3872 chars=  3872 FAIL stored=null   vendor=-2665  记录超长
+#015 ROW-CAP-SCRATCH-confirm rowcap_single_V_only                   req=  3871 chars=  3871 OK   stored=3871   vendor=
+#016 ROW-CAP-SCRATCH-confirm rowcap_single_V_only                   req=  3872 chars=  3872 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY rowcap_single_V_only                   G1_ROW_CAP_TEST    V                          declaredMax= 16000 kind=text    maxAccepted=  3871 firstRejected=  3872 vendor=-2665 outcome=FAIL msg=记录超长
+#017 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  8000 chars=  8000 FAIL stored=null   vendor=-2665  记录超长
+#018 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+#019 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2000 chars=  2000 OK   stored=2000   vendor=
+#020 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  3000 chars=  3000 FAIL stored=null   vendor=-2665  记录超长
+#021 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2500 chars=  2500 FAIL stored=null   vendor=-2665  记录超长
+#022 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2250 chars=  2250 OK   stored=2250   vendor=
+#023 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2375 chars=  2375 FAIL stored=null   vendor=-2665  记录超长
+#024 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2312 chars=  2312 OK   stored=2312   vendor=
+#025 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2343 chars=  2343 OK   stored=2343   vendor=
+#026 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2359 chars=  2359 OK   stored=2359   vendor=
+#027 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2367 chars=  2367 OK   stored=2367   vendor=
+#028 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2371 chars=  2371 FAIL stored=null   vendor=-2665  记录超长
+#029 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2369 chars=  2369 OK   stored=2369   vendor=
+#030 ROW-CAP-SCRATCH    rowcap_V_plus_W1500                    req=  2370 chars=  2370 FAIL stored=null   vendor=-2665  记录超长
+#031 ROW-CAP-SCRATCH-confirm rowcap_V_plus_W1500                    req=  2369 chars=  2369 OK   stored=2369   vendor=
+#032 ROW-CAP-SCRATCH-confirm rowcap_V_plus_W1500                    req=  2370 chars=  2370 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY rowcap_V_plus_W1500                    G1_ROW_CAP_TEST    V                          declaredMax= 16000 kind=text    maxAccepted=  2369 firstRejected=  2370 vendor=-2665 outcome=FAIL msg=记录超长
+#033 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  8000 chars=  8000 FAIL stored=null   vendor=-2665  记录超长
+#034 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+#035 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  2000 chars=  2000 FAIL stored=null   vendor=-2665  记录超长
+#036 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1000 chars=  1000 OK   stored=1000   vendor=
+#037 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1500 chars=  1500 OK   stored=1500   vendor=
+#038 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1750 chars=  1750 OK   stored=1750   vendor=
+#039 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1875 chars=  1875 FAIL stored=null   vendor=-2665  记录超长
+#040 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1812 chars=  1812 OK   stored=1812   vendor=
+#041 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1843 chars=  1843 OK   stored=1843   vendor=
+#042 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1859 chars=  1859 OK   stored=1859   vendor=
+#043 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1867 chars=  1867 OK   stored=1867   vendor=
+#044 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1871 chars=  1871 FAIL stored=null   vendor=-2665  记录超长
+#045 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1869 chars=  1869 FAIL stored=null   vendor=-2665  记录超长
+#046 ROW-CAP-SCRATCH    rowcap_V_plus_W1500_X500               req=  1868 chars=  1868 FAIL stored=null   vendor=-2665  记录超长
+#047 ROW-CAP-SCRATCH-confirm rowcap_V_plus_W1500_X500               req=  1867 chars=  1867 OK   stored=1867   vendor=
+#048 ROW-CAP-SCRATCH-confirm rowcap_V_plus_W1500_X500               req=  1868 chars=  1868 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY rowcap_V_plus_W1500_X500               G1_ROW_CAP_TEST    V                          declaredMax= 16000 kind=text    maxAccepted=  1867 firstRejected=  1868 vendor=-2665 outcome=FAIL msg=记录超长
+SCRATCH_TABLE_DROPPED G1_ROW_CAP_TEST user_tables_now=58
+=== PHASE 1: big JSON grid ===
+#049 BIG-GRID           big_command_params_json                req=  2048 chars=  2048 OK   stored=2048   vendor=
+#050 BIG-GRID           big_command_params_json                req=  3500 chars=  3500 OK   stored=3500   vendor=
+#051 BIG-GRID           big_command_params_json                req=  3584 chars=  3584 OK   stored=3584   vendor=
+#052 BIG-GRID           big_command_params_json                req=  3900 chars=  3900 FAIL stored=null   vendor=-2665  记录超长
+#053 BIG-GRID           big_command_params_json                req=  3994 chars=  3994 FAIL stored=null   vendor=-2665  记录超长
+#054 BIG-GRID           big_command_params_json                req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+#055 BIG-GRID           big_command_params_json                req=  4096 chars=  4096 FAIL stored=null   vendor=-2665  记录超长
+#056 BIG-GRID           big_command_params_json                req=  8000 chars=  8000 FAIL stored=null   vendor=-2665  记录超长
+#057 BIG-GRID           big_command_params_json                req=  8192 chars=  8192 FAIL stored=null   vendor=-2665  记录超长
+#058 BIG-GRID           big_command_params_json                req= 16000 chars= 16000 FAIL stored=null   vendor=-2665  记录超长
+#059 BIG-GRID           big_command_params_json                req= 16384 chars= 16384 FAIL stored=null   vendor=-6169  列[PARAMS_JSON]长度超出定义
+#060 BIG-GRID           big_notify_payload_json                req=  2048 chars=  2048 OK   stored=2048   vendor=
+#061 BIG-GRID           big_notify_payload_json                req=  3500 chars=  3500 OK   stored=3500   vendor=
+#062 BIG-GRID           big_notify_payload_json                req=  3584 chars=  3584 OK   stored=3584   vendor=
+#063 BIG-GRID           big_notify_payload_json                req=  3900 chars=  3900 FAIL stored=null   vendor=-2665  记录超长
+#064 BIG-GRID           big_notify_payload_json                req=  3994 chars=  3994 FAIL stored=null   vendor=-2665  记录超长
+#065 BIG-GRID           big_notify_payload_json                req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+#066 BIG-GRID           big_notify_payload_json                req=  4096 chars=  4096 FAIL stored=null   vendor=-2665  记录超长
+#067 BIG-GRID           big_notify_payload_json                req=  8000 chars=  8000 FAIL stored=null   vendor=-2665  记录超长
+#068 BIG-GRID           big_notify_payload_json                req=  8192 chars=  8192 FAIL stored=null   vendor=-6169  列[PAYLOAD_JSON]长度超出定义
+#069 BIG-GRID           big_notify_payload_json                req= 16000 chars= 16000 FAIL stored=null   vendor=-6169  列[PAYLOAD_JSON]长度超出定义
+#070 BIG-GRID           big_notify_payload_json                req= 16384 chars= 16384 FAIL stored=null   vendor=-6169  列[PAYLOAD_JSON]长度超出定义
+=== PHASE 2: VARCHAR(4000) single-column grid ===
+#071 VARCHAR4000-GRID   v011_notify_channel_config_enc         req=  1000 chars=  1000 OK   stored=1000   vendor=
+#072 VARCHAR4000-GRID   v011_notify_channel_config_enc         req=  2000 chars=  2000 OK   stored=2000   vendor=
+#073 VARCHAR4000-GRID   v011_notify_channel_config_enc         req=  3000 chars=  3000 OK   stored=3000   vendor=
+#074 VARCHAR4000-GRID   v011_notify_channel_config_enc         req=  3500 chars=  3500 OK   stored=3500   vendor=
+#075 VARCHAR4000-GRID   v011_notify_channel_config_enc         req=  3800 chars=  3800 OK   stored=3800   vendor=
+#076 VARCHAR4000-GRID   v011_notify_channel_config_enc         req=  3900 chars=  3900 FAIL stored=null   vendor=-2665  记录超长
+#077 VARCHAR4000-GRID   v011_notify_channel_config_enc         req=  3950 chars=  3950 FAIL stored=null   vendor=-2665  记录超长
+#078 VARCHAR4000-GRID   v011_notify_channel_config_enc         req=  3994 chars=  3994 FAIL stored=null   vendor=-2665  记录超长
+#079 VARCHAR4000-GRID   v011_notify_channel_config_enc         req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+#080 VARCHAR4000-GRID   v008_agent_command_result_json         req=  1000 chars=  1000 OK   stored=1000   vendor=
+#081 VARCHAR4000-GRID   v008_agent_command_result_json         req=  2000 chars=  2000 OK   stored=2000   vendor=
+#082 VARCHAR4000-GRID   v008_agent_command_result_json         req=  3000 chars=  3000 OK   stored=3000   vendor=
+#083 VARCHAR4000-GRID   v008_agent_command_result_json         req=  3500 chars=  3500 OK   stored=3500   vendor=
+#084 VARCHAR4000-GRID   v008_agent_command_result_json         req=  3800 chars=  3800 FAIL stored=null   vendor=-2665  记录超长
+#085 VARCHAR4000-GRID   v008_agent_command_result_json         req=  3900 chars=  3900 FAIL stored=null   vendor=-2665  记录超长
+#086 VARCHAR4000-GRID   v008_agent_command_result_json         req=  3950 chars=  3950 FAIL stored=null   vendor=-2665  记录超长
+#087 VARCHAR4000-GRID   v008_agent_command_result_json         req=  3994 chars=  3994 FAIL stored=null   vendor=-2665  记录超长
+#088 VARCHAR4000-GRID   v008_agent_command_result_json         req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+#089 VARCHAR4000-GRID   v020_agent_upgrade_result_json         req=  1000 chars=  1000 OK   stored=1000   vendor=
+#090 VARCHAR4000-GRID   v020_agent_upgrade_result_json         req=  2000 chars=  2000 OK   stored=2000   vendor=
+#091 VARCHAR4000-GRID   v020_agent_upgrade_result_json         req=  3000 chars=  3000 OK   stored=3000   vendor=
+#092 VARCHAR4000-GRID   v020_agent_upgrade_result_json         req=  3500 chars=  3500 OK   stored=3500   vendor=
+#093 VARCHAR4000-GRID   v020_agent_upgrade_result_json         req=  3800 chars=  3800 FAIL stored=null   vendor=-2665  记录超长
+#094 VARCHAR4000-GRID   v020_agent_upgrade_result_json         req=  3900 chars=  3900 FAIL stored=null   vendor=-2665  记录超长
+#095 VARCHAR4000-GRID   v020_agent_upgrade_result_json         req=  3950 chars=  3950 FAIL stored=null   vendor=-2665  记录超长
+#096 VARCHAR4000-GRID   v020_agent_upgrade_result_json         req=  3994 chars=  3994 FAIL stored=null   vendor=-2665  记录超长
+#097 VARCHAR4000-GRID   v020_agent_upgrade_result_json         req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+#098 VARCHAR4000-GRID   v015_custom_monitor_run_result_text    req=  1000 chars=  1000 OK   stored=1000   vendor=
+#099 VARCHAR4000-GRID   v015_custom_monitor_run_result_text    req=  2000 chars=  2000 OK   stored=2000   vendor=
+#100 VARCHAR4000-GRID   v015_custom_monitor_run_result_text    req=  3000 chars=  3000 OK   stored=3000   vendor=
+#101 VARCHAR4000-GRID   v015_custom_monitor_run_result_text    req=  3500 chars=  3500 OK   stored=3500   vendor=
+#102 VARCHAR4000-GRID   v015_custom_monitor_run_result_text    req=  3800 chars=  3800 FAIL stored=null   vendor=-2665  记录超长
+#103 VARCHAR4000-GRID   v015_custom_monitor_run_result_text    req=  3900 chars=  3900 FAIL stored=null   vendor=-2665  记录超长
+#104 VARCHAR4000-GRID   v015_custom_monitor_run_result_text    req=  3950 chars=  3950 FAIL stored=null   vendor=-2665  记录超长
+#105 VARCHAR4000-GRID   v015_custom_monitor_run_result_text    req=  3994 chars=  3994 FAIL stored=null   vendor=-2665  记录超长
+#106 VARCHAR4000-GRID   v015_custom_monitor_run_result_text    req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+#107 VARCHAR4000-GRID   v015_batch_run_item_result_text        req=  1000 chars=  1000 OK   stored=1000   vendor=
+#108 VARCHAR4000-GRID   v015_batch_run_item_result_text        req=  2000 chars=  2000 OK   stored=2000   vendor=
+#109 VARCHAR4000-GRID   v015_batch_run_item_result_text        req=  3000 chars=  3000 OK   stored=3000   vendor=
+#110 VARCHAR4000-GRID   v015_batch_run_item_result_text        req=  3500 chars=  3500 OK   stored=3500   vendor=
+#111 VARCHAR4000-GRID   v015_batch_run_item_result_text        req=  3800 chars=  3800 OK   stored=3800   vendor=
+#112 VARCHAR4000-GRID   v015_batch_run_item_result_text        req=  3900 chars=  3900 FAIL stored=null   vendor=-2665  记录超长
+#113 VARCHAR4000-GRID   v015_batch_run_item_result_text        req=  3950 chars=  3950 FAIL stored=null   vendor=-2665  记录超长
+#114 VARCHAR4000-GRID   v015_batch_run_item_result_text        req=  3994 chars=  3994 FAIL stored=null   vendor=-2665  记录超长
+#115 VARCHAR4000-GRID   v015_batch_run_item_result_text        req=  4000 chars=  4000 FAIL stored=null   vendor=-2665  记录超长
+=== PHASE 3: Chinese UTF-8 text boundary (LENGTH_IN_CHAR=0) ===
+#116 ZH-GRID            zh_custom_monitor_run_result_text      req=  1200 chars=   400 OK   stored=1200   vendor=
+#117 ZH-GRID            zh_custom_monitor_run_result_text      req=  2400 chars=   800 OK   stored=2400   vendor=
+#118 ZH-GRID            zh_custom_monitor_run_result_text      req=  3600 chars=  1200 OK   stored=3600   vendor=
+#119 ZH-GRID            zh_custom_monitor_run_result_text      req=  3897 chars=  1299 FAIL stored=null   vendor=-2665  记录超长
+#120 ZH-GRID            zh_custom_monitor_run_result_text      req=  3900 chars=  1300 FAIL stored=null   vendor=-2665  记录超长
+#121 ZH-GRID            zh_custom_monitor_run_result_text      req=  3999 chars=  1333 FAIL stored=null   vendor=-2665  记录超长
+#122 ZH-GRID            zh_batch_run_item_result_text          req=  1200 chars=   400 OK   stored=1200   vendor=
+#123 ZH-GRID            zh_batch_run_item_result_text          req=  2400 chars=   800 OK   stored=2400   vendor=
+#124 ZH-GRID            zh_batch_run_item_result_text          req=  3600 chars=  1200 OK   stored=3600   vendor=
+#125 ZH-GRID            zh_batch_run_item_result_text          req=  3897 chars=  1299 FAIL stored=null   vendor=-2665  记录超长
+#126 ZH-GRID            zh_batch_run_item_result_text          req=  3900 chars=  1300 FAIL stored=null   vendor=-2665  记录超长
+#127 ZH-GRID            zh_batch_run_item_result_text          req=  3999 chars=  1333 FAIL stored=null   vendor=-2665  记录超长
+=== PHASE 4: binary search per column (single) ===
+#128 SEARCH-SINGLE      big_command_params_json                req=  8004 chars=  8004 FAIL stored=null   vendor=-2665  记录超长
+#129 SEARCH-SINGLE      big_command_params_json                req=  4005 chars=  4005 FAIL stored=null   vendor=-2665  记录超长
+#130 SEARCH-SINGLE      big_command_params_json                req=  2006 chars=  2006 OK   stored=2006   vendor=
+#131 SEARCH-SINGLE      big_command_params_json                req=  3005 chars=  3005 OK   stored=3005   vendor=
+#132 SEARCH-SINGLE      big_command_params_json                req=  3505 chars=  3505 OK   stored=3505   vendor=
+#133 SEARCH-SINGLE      big_command_params_json                req=  3755 chars=  3755 FAIL stored=null   vendor=-2665  记录超长
+#134 SEARCH-SINGLE      big_command_params_json                req=  3630 chars=  3630 OK   stored=3630   vendor=
+#135 SEARCH-SINGLE      big_command_params_json                req=  3692 chars=  3692 OK   stored=3692   vendor=
+#136 SEARCH-SINGLE      big_command_params_json                req=  3723 chars=  3723 OK   stored=3723   vendor=
+#137 SEARCH-SINGLE      big_command_params_json                req=  3739 chars=  3739 OK   stored=3739   vendor=
+#138 SEARCH-SINGLE      big_command_params_json                req=  3747 chars=  3747 OK   stored=3747   vendor=
+#139 SEARCH-SINGLE      big_command_params_json                req=  3751 chars=  3751 OK   stored=3751   vendor=
+#140 SEARCH-SINGLE      big_command_params_json                req=  3753 chars=  3753 FAIL stored=null   vendor=-2665  记录超长
+#141 SEARCH-SINGLE      big_command_params_json                req=  3752 chars=  3752 OK   stored=3752   vendor=
+#142 SEARCH-SINGLE-confirm big_command_params_json                req=  3752 chars=  3752 OK   stored=3752   vendor=
+#143 SEARCH-SINGLE-confirm big_command_params_json                req=  3753 chars=  3753 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY big_command_params_json                AGENT_COMMAND      PARAMS_JSON                declaredMax= 16000 kind=json    maxAccepted=  3752 firstRejected=  3753 vendor=-2665 outcome=FAIL msg=记录超长
+#144 SEARCH-SINGLE      big_notify_payload_json                req=  4004 chars=  4004 FAIL stored=null   vendor=-2665  记录超长
+#145 SEARCH-SINGLE      big_notify_payload_json                req=  2005 chars=  2005 OK   stored=2005   vendor=
+#146 SEARCH-SINGLE      big_notify_payload_json                req=  3004 chars=  3004 OK   stored=3004   vendor=
+#147 SEARCH-SINGLE      big_notify_payload_json                req=  3504 chars=  3504 OK   stored=3504   vendor=
+#148 SEARCH-SINGLE      big_notify_payload_json                req=  3754 chars=  3754 OK   stored=3754   vendor=
+#149 SEARCH-SINGLE      big_notify_payload_json                req=  3879 chars=  3879 FAIL stored=null   vendor=-2665  记录超长
+#150 SEARCH-SINGLE      big_notify_payload_json                req=  3816 chars=  3816 FAIL stored=null   vendor=-2665  记录超长
+#151 SEARCH-SINGLE      big_notify_payload_json                req=  3785 chars=  3785 OK   stored=3785   vendor=
+#152 SEARCH-SINGLE      big_notify_payload_json                req=  3800 chars=  3800 FAIL stored=null   vendor=-2665  记录超长
+#153 SEARCH-SINGLE      big_notify_payload_json                req=  3792 chars=  3792 FAIL stored=null   vendor=-2665  记录超长
+#154 SEARCH-SINGLE      big_notify_payload_json                req=  3788 chars=  3788 FAIL stored=null   vendor=-2665  记录超长
+#155 SEARCH-SINGLE      big_notify_payload_json                req=  3786 chars=  3786 OK   stored=3786   vendor=
+#156 SEARCH-SINGLE      big_notify_payload_json                req=  3787 chars=  3787 FAIL stored=null   vendor=-2665  记录超长
+#157 SEARCH-SINGLE-confirm big_notify_payload_json                req=  3786 chars=  3786 OK   stored=3786   vendor=
+#158 SEARCH-SINGLE-confirm big_notify_payload_json                req=  3787 chars=  3787 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY big_notify_payload_json                NOTIFY_RECORD      PAYLOAD_JSON               declaredMax=  8000 kind=json    maxAccepted=  3786 firstRejected=  3787 vendor=-2665 outcome=FAIL msg=记录超长
+#159 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  2000 chars=  2000 OK   stored=2000   vendor=
+#160 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3000 chars=  3000 OK   stored=3000   vendor=
+#161 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3500 chars=  3500 OK   stored=3500   vendor=
+#162 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3750 chars=  3750 OK   stored=3750   vendor=
+#163 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3875 chars=  3875 FAIL stored=null   vendor=-2665  记录超长
+#164 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3812 chars=  3812 OK   stored=3812   vendor=
+#165 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3843 chars=  3843 FAIL stored=null   vendor=-2665  记录超长
+#166 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3827 chars=  3827 FAIL stored=null   vendor=-2665  记录超长
+#167 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3819 chars=  3819 FAIL stored=null   vendor=-2665  记录超长
+#168 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3815 chars=  3815 FAIL stored=null   vendor=-2665  记录超长
+#169 SEARCH-SINGLE      v011_notify_channel_config_enc         req=  3813 chars=  3813 FAIL stored=null   vendor=-2665  记录超长
+#170 SEARCH-SINGLE-confirm v011_notify_channel_config_enc         req=  3812 chars=  3812 OK   stored=3812   vendor=
+#171 SEARCH-SINGLE-confirm v011_notify_channel_config_enc         req=  3813 chars=  3813 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY v011_notify_channel_config_enc         NOTIFY_CHANNEL     CONFIG_ENC                 declaredMax=  4000 kind=text    maxAccepted=  3812 firstRejected=  3813 vendor=-2665 outcome=FAIL msg=记录超长
+#172 SEARCH-SINGLE      v008_agent_command_result_json         req=  2004 chars=  2004 OK   stored=2004   vendor=
+#173 SEARCH-SINGLE      v008_agent_command_result_json         req=  3002 chars=  3002 OK   stored=3002   vendor=
+#174 SEARCH-SINGLE      v008_agent_command_result_json         req=  3501 chars=  3501 OK   stored=3501   vendor=
+#175 SEARCH-SINGLE      v008_agent_command_result_json         req=  3751 chars=  3751 OK   stored=3751   vendor=
+#176 SEARCH-SINGLE      v008_agent_command_result_json         req=  3876 chars=  3876 FAIL stored=null   vendor=-2665  记录超长
+#177 SEARCH-SINGLE      v008_agent_command_result_json         req=  3813 chars=  3813 FAIL stored=null   vendor=-2665  记录超长
+#178 SEARCH-SINGLE      v008_agent_command_result_json         req=  3782 chars=  3782 FAIL stored=null   vendor=-2665  记录超长
+#179 SEARCH-SINGLE      v008_agent_command_result_json         req=  3766 chars=  3766 FAIL stored=null   vendor=-2665  记录超长
+#180 SEARCH-SINGLE      v008_agent_command_result_json         req=  3758 chars=  3758 FAIL stored=null   vendor=-2665  记录超长
+#181 SEARCH-SINGLE      v008_agent_command_result_json         req=  3754 chars=  3754 FAIL stored=null   vendor=-2665  记录超长
+#182 SEARCH-SINGLE      v008_agent_command_result_json         req=  3752 chars=  3752 OK   stored=3752   vendor=
+#183 SEARCH-SINGLE      v008_agent_command_result_json         req=  3753 chars=  3753 FAIL stored=null   vendor=-2665  记录超长
+#184 SEARCH-SINGLE-confirm v008_agent_command_result_json         req=  3752 chars=  3752 OK   stored=3752   vendor=
+#185 SEARCH-SINGLE-confirm v008_agent_command_result_json         req=  3753 chars=  3753 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY v008_agent_command_result_json         AGENT_COMMAND      RESULT_JSON                declaredMax=  4000 kind=json    maxAccepted=  3752 firstRejected=  3753 vendor=-2665 outcome=FAIL msg=记录超长
+#186 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  2004 chars=  2004 OK   stored=2004   vendor=
+#187 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3002 chars=  3002 OK   stored=3002   vendor=
+#188 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3501 chars=  3501 OK   stored=3501   vendor=
+#189 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3751 chars=  3751 FAIL stored=null   vendor=-2665  记录超长
+#190 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3626 chars=  3626 OK   stored=3626   vendor=
+#191 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3688 chars=  3688 OK   stored=3688   vendor=
+#192 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3719 chars=  3719 FAIL stored=null   vendor=-2665  记录超长
+#193 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3703 chars=  3703 OK   stored=3703   vendor=
+#194 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3711 chars=  3711 FAIL stored=null   vendor=-2665  记录超长
+#195 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3707 chars=  3707 OK   stored=3707   vendor=
+#196 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3709 chars=  3709 OK   stored=3709   vendor=
+#197 SEARCH-SINGLE      v020_agent_upgrade_result_json         req=  3710 chars=  3710 FAIL stored=null   vendor=-2665  记录超长
+#198 SEARCH-SINGLE-confirm v020_agent_upgrade_result_json         req=  3709 chars=  3709 OK   stored=3709   vendor=
+#199 SEARCH-SINGLE-confirm v020_agent_upgrade_result_json         req=  3710 chars=  3710 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY v020_agent_upgrade_result_json         AGENT_UPGRADE      RESULT_JSON                declaredMax=  4000 kind=json    maxAccepted=  3709 firstRejected=  3710 vendor=-2665 outcome=FAIL msg=记录超长
+#200 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  2000 chars=  2000 OK   stored=2000   vendor=
+#201 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3000 chars=  3000 OK   stored=3000   vendor=
+#202 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3500 chars=  3500 OK   stored=3500   vendor=
+#203 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3750 chars=  3750 OK   stored=3750   vendor=
+#204 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3875 chars=  3875 FAIL stored=null   vendor=-2665  记录超长
+#205 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3812 chars=  3812 FAIL stored=null   vendor=-2665  记录超长
+#206 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3781 chars=  3781 OK   stored=3781   vendor=
+#207 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3796 chars=  3796 OK   stored=3796   vendor=
+#208 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3804 chars=  3804 FAIL stored=null   vendor=-2665  记录超长
+#209 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3800 chars=  3800 FAIL stored=null   vendor=-2665  记录超长
+#210 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3798 chars=  3798 FAIL stored=null   vendor=-2665  记录超长
+#211 SEARCH-SINGLE      v015_custom_monitor_run_result_text    req=  3797 chars=  3797 FAIL stored=null   vendor=-2665  记录超长
+#212 SEARCH-SINGLE-confirm v015_custom_monitor_run_result_text    req=  3796 chars=  3796 OK   stored=3796   vendor=
+#213 SEARCH-SINGLE-confirm v015_custom_monitor_run_result_text    req=  3797 chars=  3797 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY v015_custom_monitor_run_result_text    CUSTOM_MONITOR_RUN RESULT_TEXT                declaredMax=  4000 kind=text    maxAccepted=  3796 firstRejected=  3797 vendor=-2665 outcome=FAIL msg=记录超长
+#214 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  2000 chars=  2000 OK   stored=2000   vendor=
+#215 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3000 chars=  3000 OK   stored=3000   vendor=
+#216 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3500 chars=  3500 OK   stored=3500   vendor=
+#217 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3750 chars=  3750 OK   stored=3750   vendor=
+#218 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3875 chars=  3875 FAIL stored=null   vendor=-2665  记录超长
+#219 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3812 chars=  3812 FAIL stored=null   vendor=-2665  记录超长
+#220 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3781 chars=  3781 OK   stored=3781   vendor=
+#221 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3796 chars=  3796 OK   stored=3796   vendor=
+#222 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3804 chars=  3804 OK   stored=3804   vendor=
+#223 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3808 chars=  3808 FAIL stored=null   vendor=-2665  记录超长
+#224 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3806 chars=  3806 OK   stored=3806   vendor=
+#225 SEARCH-SINGLE      v015_batch_run_item_result_text        req=  3807 chars=  3807 OK   stored=3807   vendor=
+#226 SEARCH-SINGLE-confirm v015_batch_run_item_result_text        req=  3807 chars=  3807 OK   stored=3807   vendor=
+#227 SEARCH-SINGLE-confirm v015_batch_run_item_result_text        req=  3808 chars=  3808 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY v015_batch_run_item_result_text        BATCH_RUN_ITEM     RESULT_TEXT                declaredMax=  4000 kind=text    maxAccepted=  3807 firstRejected=  3808 vendor=-2665 outcome=FAIL msg=记录超长
+=== PHASE 5: combined rows (multi-column shared page budget) ===
+#228 SEARCH-COMBINED    comb_cmd_params_json                   req=  8004 chars=  8004 FAIL stored=null   vendor=-2665  记录超长
+#229 SEARCH-COMBINED    comb_cmd_params_json                   req=  4005 chars=  4005 FAIL stored=null   vendor=-2665  记录超长
+#230 SEARCH-COMBINED    comb_cmd_params_json                   req=  2006 chars=  2006 FAIL stored=null   vendor=-2665  记录超长
+#231 SEARCH-COMBINED    comb_cmd_params_json                   req=  1006 chars=  1006 OK   stored=1006   vendor=
+#232 SEARCH-COMBINED    comb_cmd_params_json                   req=  1506 chars=  1506 FAIL stored=null   vendor=-2665  记录超长
+#233 SEARCH-COMBINED    comb_cmd_params_json                   req=  1256 chars=  1256 FAIL stored=null   vendor=-2665  记录超长
+#234 SEARCH-COMBINED    comb_cmd_params_json                   req=  1131 chars=  1131 OK   stored=1131   vendor=
+#235 SEARCH-COMBINED    comb_cmd_params_json                   req=  1193 chars=  1193 OK   stored=1193   vendor=
+#236 SEARCH-COMBINED    comb_cmd_params_json                   req=  1224 chars=  1224 OK   stored=1224   vendor=
+#237 SEARCH-COMBINED    comb_cmd_params_json                   req=  1240 chars=  1240 OK   stored=1240   vendor=
+#238 SEARCH-COMBINED    comb_cmd_params_json                   req=  1248 chars=  1248 FAIL stored=null   vendor=-2665  记录超长
+#239 SEARCH-COMBINED    comb_cmd_params_json                   req=  1244 chars=  1244 OK   stored=1244   vendor=
+#240 SEARCH-COMBINED    comb_cmd_params_json                   req=  1246 chars=  1246 OK   stored=1246   vendor=
+#241 SEARCH-COMBINED    comb_cmd_params_json                   req=  1247 chars=  1247 FAIL stored=null   vendor=-2665  记录超长
+#242 SEARCH-COMBINED-confirm comb_cmd_params_json                   req=  1246 chars=  1246 OK   stored=1246   vendor=
+#243 SEARCH-COMBINED-confirm comb_cmd_params_json                   req=  1247 chars=  1247 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY comb_cmd_params_json                   AGENT_COMMAND      PARAMS_JSON                declaredMax= 16000 kind=json    maxAccepted=  1246 firstRejected=  1247 vendor=-2665 outcome=FAIL msg=记录超长
+#244 SEARCH-COMBINED    comb_cmd_result_json                   req=  2004 chars=  2004 FAIL stored=null   vendor=-2665  记录超长
+#245 SEARCH-COMBINED    comb_cmd_result_json                   req=  1005 chars=  1005 OK   stored=1005   vendor=
+#246 SEARCH-COMBINED    comb_cmd_result_json                   req=  1504 chars=  1504 FAIL stored=null   vendor=-2665  记录超长
+#247 SEARCH-COMBINED    comb_cmd_result_json                   req=  1254 chars=  1254 FAIL stored=null   vendor=-2665  记录超长
+#248 SEARCH-COMBINED    comb_cmd_result_json                   req=  1129 chars=  1129 OK   stored=1129   vendor=
+#249 SEARCH-COMBINED    comb_cmd_result_json                   req=  1191 chars=  1191 OK   stored=1191   vendor=
+#250 SEARCH-COMBINED    comb_cmd_result_json                   req=  1222 chars=  1222 OK   stored=1222   vendor=
+#251 SEARCH-COMBINED    comb_cmd_result_json                   req=  1238 chars=  1238 OK   stored=1238   vendor=
+#252 SEARCH-COMBINED    comb_cmd_result_json                   req=  1246 chars=  1246 OK   stored=1246   vendor=
+#253 SEARCH-COMBINED    comb_cmd_result_json                   req=  1250 chars=  1250 FAIL stored=null   vendor=-2665  记录超长
+#254 SEARCH-COMBINED    comb_cmd_result_json                   req=  1248 chars=  1248 FAIL stored=null   vendor=-2665  记录超长
+#255 SEARCH-COMBINED    comb_cmd_result_json                   req=  1247 chars=  1247 FAIL stored=null   vendor=-2665  记录超长
+#256 SEARCH-COMBINED-confirm comb_cmd_result_json                   req=  1246 chars=  1246 OK   stored=1246   vendor=
+#257 SEARCH-COMBINED-confirm comb_cmd_result_json                   req=  1247 chars=  1247 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY comb_cmd_result_json                   AGENT_COMMAND      RESULT_JSON                declaredMax=  4000 kind=json    maxAccepted=  1246 firstRejected=  1247 vendor=-2665 outcome=FAIL msg=记录超长
+#258 SEARCH-COMBINED    comb_notify_record_payload_json        req=  4004 chars=  4004 FAIL stored=null   vendor=-2665  记录超长
+#259 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2005 chars=  2005 OK   stored=2005   vendor=
+#260 SEARCH-COMBINED    comb_notify_record_payload_json        req=  3004 chars=  3004 FAIL stored=null   vendor=-2665  记录超长
+#261 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2504 chars=  2504 OK   stored=2504   vendor=
+#262 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2754 chars=  2754 OK   stored=2754   vendor=
+#263 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2879 chars=  2879 FAIL stored=null   vendor=-2665  记录超长
+#264 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2816 chars=  2816 FAIL stored=null   vendor=-2665  记录超长
+#265 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2785 chars=  2785 FAIL stored=null   vendor=-2665  记录超长
+#266 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2769 chars=  2769 OK   stored=2769   vendor=
+#267 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2777 chars=  2777 OK   stored=2777   vendor=
+#268 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2781 chars=  2781 OK   stored=2781   vendor=
+#269 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2783 chars=  2783 OK   stored=2783   vendor=
+#270 SEARCH-COMBINED    comb_notify_record_payload_json        req=  2784 chars=  2784 OK   stored=2784   vendor=
+#271 SEARCH-COMBINED-confirm comb_notify_record_payload_json        req=  2784 chars=  2784 OK   stored=2784   vendor=
+#272 SEARCH-COMBINED-confirm comb_notify_record_payload_json        req=  2785 chars=  2785 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY comb_notify_record_payload_json        NOTIFY_RECORD      PAYLOAD_JSON               declaredMax=  8000 kind=json    maxAccepted=  2784 firstRejected=  2785 vendor=-2665 outcome=FAIL msg=记录超长
+#273 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  2000 chars=  2000 OK   stored=2000   vendor=
+#274 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3000 chars=  3000 OK   stored=3000   vendor=
+#275 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3500 chars=  3500 OK   stored=3500   vendor=
+#276 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3750 chars=  3750 FAIL stored=null   vendor=-2665  记录超长
+#277 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3625 chars=  3625 FAIL stored=null   vendor=-2665  记录超长
+#278 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3562 chars=  3562 FAIL stored=null   vendor=-2665  记录超长
+#279 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3531 chars=  3531 FAIL stored=null   vendor=-2665  记录超长
+#280 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3515 chars=  3515 OK   stored=3515   vendor=
+#281 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3523 chars=  3523 OK   stored=3523   vendor=
+#282 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3527 chars=  3527 OK   stored=3527   vendor=
+#283 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3529 chars=  3529 FAIL stored=null   vendor=-2665  记录超长
+#284 SEARCH-COMBINED    comb_notify_channel_config_enc         req=  3528 chars=  3528 FAIL stored=null   vendor=-2665  记录超长
+#285 SEARCH-COMBINED-confirm comb_notify_channel_config_enc         req=  3527 chars=  3527 OK   stored=3527   vendor=
+#286 SEARCH-COMBINED-confirm comb_notify_channel_config_enc         req=  3528 chars=  3528 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY comb_notify_channel_config_enc         NOTIFY_CHANNEL     CONFIG_ENC                 declaredMax=  4000 kind=text    maxAccepted=  3527 firstRejected=  3528 vendor=-2665 outcome=FAIL msg=记录超长
+#287 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  2004 chars=  2004 FAIL stored=null   vendor=-2665  记录超长
+#288 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1005 chars=  1005 OK   stored=1005   vendor=
+#289 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1504 chars=  1504 OK   stored=1504   vendor=
+#290 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1754 chars=  1754 FAIL stored=null   vendor=-2665  记录超长
+#291 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1629 chars=  1629 OK   stored=1629   vendor=
+#292 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1691 chars=  1691 OK   stored=1691   vendor=
+#293 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1722 chars=  1722 FAIL stored=null   vendor=-2665  记录超长
+#294 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1706 chars=  1706 OK   stored=1706   vendor=
+#295 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1714 chars=  1714 FAIL stored=null   vendor=-2665  记录超长
+#296 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1710 chars=  1710 OK   stored=1710   vendor=
+#297 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1712 chars=  1712 FAIL stored=null   vendor=-2665  记录超长
+#298 SEARCH-COMBINED    comb_agent_upgrade_result_json         req=  1711 chars=  1711 FAIL stored=null   vendor=-2665  记录超长
+#299 SEARCH-COMBINED-confirm comb_agent_upgrade_result_json         req=  1710 chars=  1710 OK   stored=1710   vendor=
+#300 SEARCH-COMBINED-confirm comb_agent_upgrade_result_json         req=  1711 chars=  1711 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY comb_agent_upgrade_result_json         AGENT_UPGRADE      RESULT_JSON                declaredMax=  4000 kind=json    maxAccepted=  1710 firstRejected=  1711 vendor=-2665 outcome=FAIL msg=记录超长
+#301 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  2000 chars=  2000 FAIL stored=null   vendor=-2665  记录超长
+#302 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1000 chars=  1000 OK   stored=1000   vendor=
+#303 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1500 chars=  1500 OK   stored=1500   vendor=
+#304 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1750 chars=  1750 OK   stored=1750   vendor=
+#305 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1875 chars=  1875 FAIL stored=null   vendor=-2665  记录超长
+#306 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1812 chars=  1812 FAIL stored=null   vendor=-2665  记录超长
+#307 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1781 chars=  1781 OK   stored=1781   vendor=
+#308 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1796 chars=  1796 FAIL stored=null   vendor=-2665  记录超长
+#309 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1788 chars=  1788 OK   stored=1788   vendor=
+#310 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1792 chars=  1792 OK   stored=1792   vendor=
+#311 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1794 chars=  1794 OK   stored=1794   vendor=
+#312 SEARCH-COMBINED    comb_custom_monitor_run_result_text    req=  1795 chars=  1795 FAIL stored=null   vendor=-2665  记录超长
+#313 SEARCH-COMBINED-confirm comb_custom_monitor_run_result_text    req=  1794 chars=  1794 OK   stored=1794   vendor=
+#314 SEARCH-COMBINED-confirm comb_custom_monitor_run_result_text    req=  1795 chars=  1795 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY comb_custom_monitor_run_result_text    CUSTOM_MONITOR_RUN RESULT_TEXT                declaredMax=  4000 kind=text    maxAccepted=  1794 firstRejected=  1795 vendor=-2665 outcome=FAIL msg=记录超长
+#315 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2000 chars=  2000 OK   stored=2000   vendor=
+#316 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  3000 chars=  3000 FAIL stored=null   vendor=-2665  记录超长
+#317 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2500 chars=  2500 OK   stored=2500   vendor=
+#318 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2750 chars=  2750 FAIL stored=null   vendor=-2665  记录超长
+#319 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2625 chars=  2625 FAIL stored=null   vendor=-2665  记录超长
+#320 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2562 chars=  2562 OK   stored=2562   vendor=
+#321 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2593 chars=  2593 OK   stored=2593   vendor=
+#322 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2609 chars=  2609 OK   stored=2609   vendor=
+#323 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2617 chars=  2617 FAIL stored=null   vendor=-2665  记录超长
+#324 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2613 chars=  2613 FAIL stored=null   vendor=-2665  记录超长
+#325 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2611 chars=  2611 FAIL stored=null   vendor=-2665  记录超长
+#326 SEARCH-COMBINED    comb_batch_run_item_result_text        req=  2610 chars=  2610 OK   stored=2610   vendor=
+#327 SEARCH-COMBINED-confirm comb_batch_run_item_result_text        req=  2610 chars=  2610 OK   stored=2610   vendor=
+#328 SEARCH-COMBINED-confirm comb_batch_run_item_result_text        req=  2611 chars=  2611 FAIL stored=null   vendor=-2665  记录超长
+BOUNDARY comb_batch_run_item_result_text        BATCH_RUN_ITEM     RESULT_TEXT                declaredMax=  4000 kind=text    maxAccepted=  2610 firstRejected=  2611 vendor=-2665 outcome=FAIL msg=记录超长
+=== PHASE 6: fixed combined demonstrations ===
+#329 FIXED-COMBINED     fixed_cmd_params2048_result2048_msg0   req=  2048 chars=  2048 FAIL stored=null   vendor=-2665  记录超长
+#330 FIXED-COMBINED     fixed_cmd_params2048_result1024_msg500 req=  2048 chars=  2048 OK   stored=2048   vendor=
+#331 FIXED-COMBINED     fixed_record_payload2048_err1000       req=  2048 chars=  2048 OK   stored=2048   vendor=
+#332 FIXED-COMBINED     fixed_record_payload3000_err1000       req=  3000 chars=  3000 FAIL stored=null   vendor=-2665  记录超长
+#333 FIXED-COMBINED     fixed_custom_result3500_err500         req=  3500 chars=  3500 FAIL stored=null   vendor=-2665  记录超长
+#334 FIXED-COMBINED     fixed_batch_result3500_err500          req=  3500 chars=  3500 FAIL stored=null   vendor=-2665  记录超长
+=== PHASE 7: supplementary app-sized payloads ===
+#335 APP-SIZED          big_command_params_json                req=  7000 chars=  7000 FAIL stored=null   vendor=-2665  记录超长
+#336 APP-SIZED          big_notify_payload_json                req=  7800 chars=  7800 FAIL stored=null   vendor=-2665  记录超长
+#337 APP-SIZED          supp_params_zh_json                    req=  3900 chars=  3900 FAIL stored=null   vendor=-2665  记录超长
+#338 APP-SIZED          fixed_cmd_params7000_result2048_msg1000 req=  7000 chars=  7000 FAIL stored=null   vendor=-2665  记录超长
+counts_after=AGENT_COMMAND=0 NOTIFY_RECORD=0 NOTIFY_CHANNEL=0 AGENT_UPGRADE=0 CUSTOM_MONITOR_RUN=0 BATCH_RUN_ITEM=0 USER_TABLES=58
+DONE attempts=338 OK=171 FAIL=167 OTHER=0

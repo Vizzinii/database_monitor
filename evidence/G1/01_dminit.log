@@ -1,0 +1,17 @@
+file dm.key not found, use default license!
+License will expire on 2027-01-04
+Normal of FAST
+Normal of DEFAULT
+Normal of RECYCLE
+Normal of KEEP
+Normal of ROLL
+
+ log file path: /dm/data/G1W8/DEMXW8/DEMXW801.log
+
+
+ log file path: /dm/data/G1W8/DEMXW8/DEMXW802.log
+
+write to dir [/dm/data/G1W8/DEMXW8].
+create dm database success. 2026-12-21 20:40:19
+initdb V8
+db version: 0x7000d

@@ -1,0 +1,70 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.16)
+
+2026-12-21T20:45:22.500+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] com.southgrid.demx.DemxApplication       : Starting DemxApplication v0.1.0 using Java 17.0.21.1 with PID 1663794 (/home/demxdev/g1-w8/opt/app/southgrid-dem-server.jar started by demxdev in /home/demxdev)
+2026-12-21T20:45:22.501+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] com.southgrid.demx.DemxApplication       : No active profile set, falling back to 1 default profile: "default"
+2026-12-21T20:45:24.333+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 18088 (http)
+2026-12-21T20:45:24.411+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-21T20:45:24.412+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.63]
+2026-12-21T20:45:24.466+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-21T20:45:24.466+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1913 ms
+2026-12-21T20:45:24.975+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-21T20:45:25.290+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection dm.jdbc.driver.DmdbConnection@6f6cc7da
+2026-12-21T20:45:25.293+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-21T20:45:25.583+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Created SCHEMA_VERSION history table
+2026-12-21T20:45:25.830+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V001__init.sql (39 statements)
+2026-12-21T20:45:25.847+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V002__stage2_alerts.sql (4 statements)
+2026-12-21T20:45:25.864+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V003__db_last_report.sql (3 statements)
+2026-12-21T20:45:25.981+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V004__w1_identity_audit.sql (51 statements)
+2026-12-21T20:45:26.009+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V005__w1_resource_groups.sql (6 statements)
+2026-12-21T20:45:26.038+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V006__w1_metrics_rollup.sql (9 statements)
+2026-12-21T20:45:26.139+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V007__w1_alert_hardening.sql (29 statements)
+2026-12-21T20:45:26.165+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V008__w1_agent_commands.sql (6 statements)
+2026-12-21T20:45:26.168+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V009__w1_patch_security.sql (2 statements)
+2026-12-21T20:45:26.308+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V010__w2_alert_platform.sql (25 statements)
+2026-12-21T20:45:26.357+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V011__w2_notifications.sql (14 statements)
+2026-12-21T20:45:26.373+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V012__w2_processes.sql (3 statements)
+2026-12-21T20:45:26.392+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V013__w2_deep_snapshots.sql (3 statements)
+2026-12-21T20:45:26.417+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V014__w2_review_fixes.sql (6 statements)
+2026-12-21T20:45:26.585+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V015__w3_operations.sql (34 statements)
+2026-12-21T20:45:26.607+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V016__w3_config_permissions.sql (18 statements)
+2026-12-21T20:45:26.658+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V017__w4_late_ingest.sql (9 statements)
+2026-12-21T20:45:26.681+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V018__w4_remote_exec.sql (5 statements)
+2026-12-21T20:45:26.699+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V020__w4_agent_upgrade.sql (4 statements)
+2026-12-21T20:45:26.699+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Schema migration check complete: 0 migrations already applied, 19 newly applied
+2026-12-21T20:45:26.728+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : DEMX schema tables (excluding OLD_DEMX_*): 58
+2026-12-21T20:45:43.145+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 18088 (http) with context path '/'
+2026-12-21T20:45:43.208+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] com.southgrid.demx.DemxApplication       : Started DemxApplication in 21.265 seconds (process running for 21.775)
+2026-12-21T20:45:43.221+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.CryptoDomainMigrator  : Crypto domain migration: table=AGENT_NODE purpose=agent-key rowsChecked=0 migrated=0
+2026-12-21T20:45:43.222+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.CryptoDomainMigrator  : Crypto domain migration: table=DB_CREDENTIAL purpose=db-credential rowsChecked=0 migrated=0
+2026-12-21T20:45:43.223+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.CryptoDomainMigrator  : Crypto domain migration: table=PROBE_TASK purpose=probe-task rowsChecked=0 migrated=0
+2026-12-21T20:45:43.224+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.CryptoDomainMigrator  : Crypto domain migration: table=NOTIFY_CHANNEL purpose=notify-channel rowsChecked=0 migrated=0
+2026-12-21T20:45:43.247+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.service.InspectionSeeder        : Seeded builtin inspection template id=1041
+2026-12-21T20:45:43.368+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.IdentityBootstrap     : bootstrap admin created username=admin mustChangePassword=true meetsPasswordPolicy=true
+2026-12-21T20:45:43.372+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.service.SystemConfigService     : System config service_key generated (masked, value not logged)
+2026-12-21T20:45:43.378+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.service.SystemConfigService     : System config defaults seeded: 1 missing keys inserted (values=defaults)
+2026-12-21T20:46:03.226+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-2] c.southgrid.demx.service.RollupService   : metrics_rollup run done: owner=rollup-scheduler:kylin10:1663794:c737131f rowsWritten=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-21T20:46:03.158503305+08:00
+2026-12-21T20:46:03.228+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-2] c.s.demx.service.RollupScheduler         : metrics_rollup tick: rowsWritten=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-21T20:46:03.158503305+08:00
+2026-12-21T20:46:03.235+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-2] c.s.demx.service.RollupRetentionService  : metrics_retention run done: owner=rollup-scheduler:kylin10:1663794:c737131f deletedRollupRows=0 byGranularity={5m=0, 1h=0, 12h=0} deletedRawRows=0 at 2026-12-21T20:46:03.158503305+08:00
+2026-12-21T20:46:03.236+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-2] c.s.demx.service.RollupScheduler         : metrics_retention tick: deletedRollupRows=0 deletedRawRows=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-21T20:46:03.158503305+08:00
+2026-12-21T20:46:06.416+08:00  INFO 1663794 --- [southgrid-dem-server] [.1-18088-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-21T20:46:06.416+08:00  INFO 1663794 --- [southgrid-dem-server] [.1-18088-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-21T20:46:06.417+08:00  INFO 1663794 --- [southgrid-dem-server] [.1-18088-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 0 ms
+2026-12-21T20:46:06.463+08:00  INFO 1663794 --- [southgrid-dem-server] [.1-18088-exec-1] demx.access                              : http method=GET path=/api/health status=200 durationMs=43 agentId=-
+2026-12-21T20:47:03.255+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-1] c.southgrid.demx.service.RollupService   : metrics_rollup run done: owner=rollup-scheduler:kylin10:1663794:c737131f rowsWritten=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-21T20:47:03.237078344+08:00
+2026-12-21T20:47:03.256+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-1] c.s.demx.service.RollupScheduler         : metrics_rollup tick: rowsWritten=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-21T20:47:03.237078344+08:00
+2026-12-21T20:47:03.259+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-1] c.s.demx.service.RollupRetentionService  : metrics_retention run done: owner=rollup-scheduler:kylin10:1663794:c737131f deletedRollupRows=0 byGranularity={5m=0, 1h=0, 12h=0} deletedRawRows=0 at 2026-12-21T20:47:03.237078344+08:00
+2026-12-21T20:47:03.260+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-1] c.s.demx.service.RollupScheduler         : metrics_retention tick: deletedRollupRows=0 deletedRawRows=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-21T20:47:03.237078344+08:00
+2026-12-21T20:47:03.888+08:00  INFO 1663794 --- [southgrid-dem-server] [.1-18088-exec-3] demx.access                              : http method=GET path=/api/health status=200 durationMs=2 agentId=-
+2026-12-21T20:48:03.273+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-1] c.southgrid.demx.service.RollupService   : metrics_rollup run done: owner=rollup-scheduler:kylin10:1663794:c737131f rowsWritten=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-21T20:48:03.260366226+08:00
+2026-12-21T20:48:03.274+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-1] c.s.demx.service.RollupScheduler         : metrics_rollup tick: rowsWritten=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-21T20:48:03.260366226+08:00
+2026-12-21T20:48:03.276+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-1] c.s.demx.service.RollupRetentionService  : metrics_retention run done: owner=rollup-scheduler:kylin10:1663794:c737131f deletedRollupRows=0 byGranularity={5m=0, 1h=0, 12h=0} deletedRawRows=0 at 2026-12-21T20:48:03.260366226+08:00
+2026-12-21T20:48:03.277+08:00  INFO 1663794 --- [southgrid-dem-server] [   scheduling-1] c.s.demx.service.RollupScheduler         : metrics_retention tick: deletedRollupRows=0 deletedRawRows=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-21T20:48:03.260366226+08:00
+2026-12-21T20:48:11.230+08:00  INFO 1663794 --- [southgrid-dem-server] [.1-18088-exec-5] demx.access                              : http method=GET path=/api/health status=200 durationMs=9 agentId=-

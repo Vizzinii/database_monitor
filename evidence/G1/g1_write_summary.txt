@@ -1,0 +1,21 @@
+G1 write probe summary (utf8) generated 2026-12-21 20:52:04.294
+counts_before=AGENT_COMMAND=0 NOTIFY_RECORD=0 NOTIFY_CHANNEL=0 AGENT_UPGRADE=0 CUSTOM_MONITOR_RUN=0 BATCH_RUN_ITEM=0
+counts_after=AGENT_COMMAND=0 NOTIFY_RECORD=0 NOTIFY_CHANNEL=0 AGENT_UPGRADE=0 CUSTOM_MONITOR_RUN=0 BATCH_RUN_ITEM=0
+BOUNDARY rowcap_single_V_only                   G1_ROW_CAP_TEST    V                          declaredMax= 16000 kind=text    maxAccepted=  3871 firstRejected=  3872 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY rowcap_V_plus_W1500                    G1_ROW_CAP_TEST    V                          declaredMax= 16000 kind=text    maxAccepted=  2369 firstRejected=  2370 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY rowcap_V_plus_W1500_X500               G1_ROW_CAP_TEST    V                          declaredMax= 16000 kind=text    maxAccepted=  1867 firstRejected=  1868 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY big_command_params_json                AGENT_COMMAND      PARAMS_JSON                declaredMax= 16000 kind=json    maxAccepted=  3752 firstRejected=  3753 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY big_notify_payload_json                NOTIFY_RECORD      PAYLOAD_JSON               declaredMax=  8000 kind=json    maxAccepted=  3786 firstRejected=  3787 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY v011_notify_channel_config_enc         NOTIFY_CHANNEL     CONFIG_ENC                 declaredMax=  4000 kind=text    maxAccepted=  3812 firstRejected=  3813 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY v008_agent_command_result_json         AGENT_COMMAND      RESULT_JSON                declaredMax=  4000 kind=json    maxAccepted=  3752 firstRejected=  3753 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY v020_agent_upgrade_result_json         AGENT_UPGRADE      RESULT_JSON                declaredMax=  4000 kind=json    maxAccepted=  3709 firstRejected=  3710 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY v015_custom_monitor_run_result_text    CUSTOM_MONITOR_RUN RESULT_TEXT                declaredMax=  4000 kind=text    maxAccepted=  3796 firstRejected=  3797 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY v015_batch_run_item_result_text        BATCH_RUN_ITEM     RESULT_TEXT                declaredMax=  4000 kind=text    maxAccepted=  3807 firstRejected=  3808 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY comb_cmd_params_json                   AGENT_COMMAND      PARAMS_JSON                declaredMax= 16000 kind=json    maxAccepted=  1246 firstRejected=  1247 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY comb_cmd_result_json                   AGENT_COMMAND      RESULT_JSON                declaredMax=  4000 kind=json    maxAccepted=  1246 firstRejected=  1247 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY comb_notify_record_payload_json        NOTIFY_RECORD      PAYLOAD_JSON               declaredMax=  8000 kind=json    maxAccepted=  2784 firstRejected=  2785 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY comb_notify_channel_config_enc         NOTIFY_CHANNEL     CONFIG_ENC                 declaredMax=  4000 kind=text    maxAccepted=  3527 firstRejected=  3528 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY comb_agent_upgrade_result_json         AGENT_UPGRADE      RESULT_JSON                declaredMax=  4000 kind=json    maxAccepted=  1710 firstRejected=  1711 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY comb_custom_monitor_run_result_text    CUSTOM_MONITOR_RUN RESULT_TEXT                declaredMax=  4000 kind=text    maxAccepted=  1794 firstRejected=  1795 vendor=-2665 outcome=FAIL msg=记录超长
+BOUNDARY comb_batch_run_item_result_text        BATCH_RUN_ITEM     RESULT_TEXT                declaredMax=  4000 kind=text    maxAccepted=  2610 firstRejected=  2611 vendor=-2665 outcome=FAIL msg=记录超长
+attempts: OK=171 FAIL=167 OTHER=0 total=338

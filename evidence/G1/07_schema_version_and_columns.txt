@@ -1,0 +1,200 @@
+
+服务器[127.0.0.1:5248]:处于普通打开状态
+登录使用时间 : 3.211(ms)
+disql V8
+SQL> SQL> SQL> SQL> SQL> SQL>
+行号       VERSION DESCRIPTION                     CHECKSUM                                                                APPLIED_AT
+---------- ------- ------------------------------- ----------------------------------------------------------------------- -------------------
+1          001     V001__init.sql                  sha256:4ce7789f81b434cade07bad90c00a0689b09f553cecb581fb0a62244680e297e 2026-12-21 20:45:25
+2          002     V002__stage2_alerts.sql         sha256:3ad384730d3e54a0fb7fcfdc866b23fdab711d7a847fda1a85d2faa94d93be73 2026-12-21 20:45:25
+3          003     V003__db_last_report.sql        sha256:10ccef09d4e51c6966119ed952dad56ed48eb6030c0e497255883fc3ba5cfd25 2026-12-21 20:45:25
+4          004     V004__w1_identity_audit.sql     sha256:7be7ad7e581f26ff5cb982c9a0e7df6e952d09dde98f401b11c82af556bba921 2026-12-21 20:45:25
+5          005     V005__w1_resource_groups.sql    sha256:232137192f289fad91d164f719cf895e9f490d1b9128c578e6f30b3b90cfe452 2026-12-21 20:45:26
+6          006     V006__w1_metrics_rollup.sql     sha256:d3d54c428b3547c4fd32dc56db3c4ef60410d6fdc7a775dc8c5f94b472054512 2026-12-21 20:45:26
+7          007     V007__w1_alert_hardening.sql    sha256:b8f35f05b6d4d54747572be1f97f8cfcd4c9f4f29faa78b4cc340772c28f31c5 2026-12-21 20:45:26
+8          008     V008__w1_agent_commands.sql     sha256:e11df7fd88595bdaa9c447f6c51849c47cbe5624e08d7a119af8a7aad6ce3903 2026-12-21 20:45:26
+9          009     V009__w1_patch_security.sql     sha256:1227922f06e910b827ab931d883e4d15e5785489e916068438b48d3da2a58417 2026-12-21 20:45:26
+10         010     V010__w2_alert_platform.sql     sha256:9a0271cf45611e31c1e5dd55fed1cbb7a131c59958dceb1d4ee6f33d4f4cc09b 2026-12-21 20:45:26
+11         011     V011__w2_notifications.sql      sha256:a6581519e4d208ca68f952f7077eaa684a1cd2717f23b2e2fa4ee0d242ffba51 2026-12-21 20:45:26
+12         012     V012__w2_processes.sql          sha256:73db49a4bbe71b2c1c13544a76e7621415d0b9e1b703e59ce45fa9e84c52bf15 2026-12-21 20:45:26
+13         013     V013__w2_deep_snapshots.sql     sha256:52a0e3f1a68e99c70c9a19bd372f1cbbaa9a14edf4faf5bd1a9fb4bd4bfef06d 2026-12-21 20:45:26
+14         014     V014__w2_review_fixes.sql       sha256:b08952ce5d2a492e3ff8de8cfa568b02bd351d6c3a0d8f373c27ce4359f7b846 2026-12-21 20:45:26
+15         015     V015__w3_operations.sql         sha256:1562586fb57fca27847f7cf674e0a89cdfbf614693e13ff7ed2294ed828d62e8 2026-12-21 20:45:26
+16         016     V016__w3_config_permissions.sql sha256:f39fe17d5017f371dc8ee0a47b12f727893f75a12ec7e3706f0ab689cf167e2c 2026-12-21 20:45:26
+17         017     V017__w4_late_ingest.sql        sha256:500c3e31f1d201f684371c758eed63a3d6a34f92684f7f1aab960e6e6552934b 2026-12-21 20:45:26
+18         018     V018__w4_remote_exec.sql        sha256:37f0a8f4df865c7bac1dca82b2e833c780af97f8e42fba0f106cc4a2dc9afc4d 2026-12-21 20:45:26
+19         020     V020__w4_agent_upgrade.sql      sha256:dd4ad93e5f838fba14d3ff15a1dea2bfc864f7e83fce9412663dbfa34e91617f 2026-12-21 20:45:26
+
+19 rows got
+
+已用时间: 45.977(毫秒). 执行号:66901.
+SQL>
+行号       CHK
+---------- -------------
+1          MIGRATIONS=19
+
+已用时间: 43.282(毫秒). 执行号:66902.
+SQL>
+行号       CHK
+---------- --------------
+1          USER_TABLES=58
+
+已用时间: 54.418(毫秒). 执行号:66903.
+SQL>
+行号       TABLE_NAME
+---------- -----------------------
+1          AGENT_COMMAND
+2          AGENT_NODE
+3          AGENT_SPOOL_STATUS
+4          AGENT_UPGRADE
+5          ALERT_CLOSE_SUPPRESSION
+6          ALERT_CONFIG
+7          ALERT_CONFIG_CHANNEL
+8          ALERT_EVENT
+9          ALERT_EVENT_ACTION
+10         ALERT_RULE
+11         ALERT_RULE_ARCHIVE
+12         ALERT_SILENCE
+13         ALERT_STATE
+14         ALERT_TEMPLATE
+15         ALERT_TEMPLATE_RULE
+16         API_TOKEN
+17         AUDIT_LOG
+18         BATCH_RUN
+19         BATCH_RUN_ITEM
+20         BATCH_TASK
+21         COLLECT_CONFIG
+22         COLLECT_HEALTH
+23         CONFIG_STATE
+24         CUSTOM_MONITOR
+25         CUSTOM_MONITOR_RUN
+26         DB_CREDENTIAL
+27         DB_DEEP_SNAPSHOT
+28         DB_INSTANCE
+29         HOST
+30         HOST_SSH_CREDENTIAL
+31         INGEST_BATCH
+32         INSPECT_PLAN
+33         INSPECT_RESULT
+34         INSPECT_RUN
+35         INSPECT_TEMPLATE
+36         INSPECT_TEMPLATE_ITEM
+37         JOB_LEASE
+38         JOB_RUN_LOG
+39         METRIC_ROLLUP
+40         METRIC_ROLLUP_WATERMARK
+41         METRIC_SAMPLE
+42         NOTIFY_CHANNEL
+43         NOTIFY_RECORD
+44         PROBE_TASK
+45         PROCESS
+46         REPORT_FILE
+47         RESOURCE_GROUP
+48         RESOURCE_GROUP_MEMBER
+49         RESOURCE_PACKAGE
+50         ROLE
+51         ROLE_PERMISSION
+52         ROLE_RESOURCE_GRANT
+53         SCHEMA_VERSION
+54         SYSTEM_CONFIG
+55         USER_ACCOUNT
+56         USER_PREFERENCE
+57         USER_ROLE
+58         USER_SESSION
+
+58 rows got
+
+已用时间: 14.419(毫秒). 执行号:66904.
+SQL>
+行号       TABLE_NAME         COLUMN_NAME     DATA_TYPE DATA_LENGTH DATA_PRECISION DATA_SCALE NULLABLE DATA_DEFAULT
+---------- ------------------ --------------- --------- ----------- -------------- ---------- -------- ------------
+1          AGENT_COMMAND      ID              BIGINT    8           NULL           0          N        NULL
+2          AGENT_COMMAND      COMMAND_ID      VARCHAR   64          NULL           0          N        NULL
+3          AGENT_COMMAND      AGENT_ID        VARCHAR   64          NULL           0          N        NULL
+4          AGENT_COMMAND      TYPE            VARCHAR   64          NULL           0          N        NULL
+5          AGENT_COMMAND      PARAMS_JSON     VARCHAR   16000       NULL           0          Y        NULL
+6          AGENT_COMMAND      STATUS          VARCHAR   16          NULL           0          N        'PENDING'
+7          AGENT_COMMAND      IDEMPOTENCY_KEY VARCHAR   128         NULL           0          Y        NULL
+8          AGENT_COMMAND      CREATED_BY      BIGINT    8           NULL           0          Y        NULL
+9          AGENT_COMMAND      CREATED_AT      TIMESTAMP 8           NULL           6          N        NULL
+10         AGENT_COMMAND      EXPIRES_AT      TIMESTAMP 8           NULL           6          N        NULL
+11         AGENT_COMMAND      CLAIMED_AT      TIMESTAMP 8           NULL           6          Y        NULL
+12         AGENT_COMMAND      LEASE_UNTIL     TIMESTAMP 8           NULL           6          Y        NULL
+13         AGENT_COMMAND      STARTED_AT      TIMESTAMP 8           NULL           6          Y        NULL
+14         AGENT_COMMAND      FINISHED_AT     TIMESTAMP 8           NULL           6          Y        NULL
+15         AGENT_COMMAND      TIMEOUT_SEC     INT       4           NULL           0          N        30
+16         AGENT_COMMAND      ATTEMPTS        INT       4           NULL           0          N        0
+17         AGENT_COMMAND      RESULT_CODE     VARCHAR   64          NULL           0          Y        NULL
+18         AGENT_COMMAND      RESULT_MESSAGE  VARCHAR   1000        NULL           0          Y        NULL
+19         AGENT_COMMAND      RESULT_JSON     VARCHAR   4000        NULL           0          Y        NULL
+20         AGENT_COMMAND      LEASE_RENEWALS  INT       4           NULL           0          N        0
+21         AGENT_COMMAND      CANCEL_ACK_AT   TIMESTAMP 8           NULL           6          Y        NULL
+22         AGENT_UPGRADE      ID              BIGINT    8           NULL           0          N        NULL
+23         AGENT_UPGRADE      UPGRADE_ID      VARCHAR   64          NULL           0          N        NULL
+24         AGENT_UPGRADE      AGENT_ID        VARCHAR   64          NULL           0          N        NULL
+25         AGENT_UPGRADE      HOST_ID         BIGINT    8           NULL           0          Y        NULL
+26         AGENT_UPGRADE      PACKAGE_ID      BIGINT    8           NULL           0          N        NULL
+27         AGENT_UPGRADE      TARGET_VERSION  VARCHAR   64          NULL           0          N        NULL
+28         AGENT_UPGRADE      FROM_VERSION    VARCHAR   64          NULL           0          Y        NULL
+29         AGENT_UPGRADE      STATUS          VARCHAR   24          NULL           0          N        'PENDING'
+30         AGENT_UPGRADE      CREATED_BY      BIGINT    8           NULL           0          Y        NULL
+31         AGENT_UPGRADE      CREATED_AT      TIMESTAMP 8           NULL           6          N        NULL
+32         AGENT_UPGRADE      STARTED_AT      TIMESTAMP 8           NULL           6          Y        NULL
+33         AGENT_UPGRADE      FINISHED_AT     TIMESTAMP 8           NULL           6          Y        NULL
+34         AGENT_UPGRADE      EXPIRES_AT      TIMESTAMP 8           NULL           6          N        NULL
+35         AGENT_UPGRADE      RESULT_MESSAGE  VARCHAR   2000        NULL           0          Y        NULL
+36         AGENT_UPGRADE      RESULT_JSON     VARCHAR   4000        NULL           0          Y        NULL
+37         AGENT_UPGRADE      PACKAGE_SHA256  VARCHAR   64          NULL           0          N        NULL
+38         BATCH_RUN_ITEM     ID              BIGINT    8           NULL           0          N        NULL
+39         BATCH_RUN_ITEM     RUN_ID          BIGINT    8           NULL           0          N        NULL
+40         BATCH_RUN_ITEM     RESOURCE_TYPE   VARCHAR   16          NULL           0          N        NULL
+41         BATCH_RUN_ITEM     RESOURCE_ID     BIGINT    8           NULL           0          N        NULL
+42         BATCH_RUN_ITEM     RESOURCE_NAME   VARCHAR   200         NULL           0          Y        NULL
+43         BATCH_RUN_ITEM     STATUS          VARCHAR   16          NULL           0          N        'PENDING'
+44         BATCH_RUN_ITEM     STARTED_AT      TIMESTAMP 8           NULL           6          Y        NULL
+45         BATCH_RUN_ITEM     FINISHED_AT     TIMESTAMP 8           NULL           6          Y        NULL
+46         BATCH_RUN_ITEM     EXIT_CODE       INT       4           NULL           0          Y        NULL
+47         BATCH_RUN_ITEM     RESULT_TEXT     VARCHAR   4000        NULL           0          Y        NULL
+48         BATCH_RUN_ITEM     ERROR_TEXT      VARCHAR   2000        NULL           0          Y        NULL
+49         BATCH_RUN_ITEM     ELAPSED_MS      BIGINT    8           NULL           0          Y        NULL
+50         BATCH_RUN_ITEM     COMMAND_ID      VARCHAR   64          NULL           0          Y        NULL
+51         CUSTOM_MONITOR_RUN ID              BIGINT    8           NULL           0          N        NULL
+52         CUSTOM_MONITOR_RUN MONITOR_ID      BIGINT    8           NULL           0          N        NULL
+53         CUSTOM_MONITOR_RUN EXECUTION_ID    VARCHAR   64          NULL           0          N        NULL
+54         CUSTOM_MONITOR_RUN MONITOR_VERSION INT       4           NULL           0          Y        NULL
+55         CUSTOM_MONITOR_RUN STARTED_AT      TIMESTAMP 8           NULL           6          Y        NULL
+56         CUSTOM_MONITOR_RUN FINISHED_AT     TIMESTAMP 8           NULL           6          Y        NULL
+57         CUSTOM_MONITOR_RUN STATUS          VARCHAR   16          NULL           0          N        NULL
+58         CUSTOM_MONITOR_RUN VALUE           DOUBLE    8           53             0          Y        NULL
+59         CUSTOM_MONITOR_RUN RESULT_TEXT     VARCHAR   4000        NULL           0          Y        NULL
+60         CUSTOM_MONITOR_RUN ERROR_TEXT      VARCHAR   2000        NULL           0          Y        NULL
+61         CUSTOM_MONITOR_RUN ELAPSED_MS      BIGINT    8           NULL           0          Y        NULL
+62         CUSTOM_MONITOR_RUN RECEIVED_AT     TIMESTAMP 8           NULL           6          N        NULL
+63         NOTIFY_CHANNEL     ID              BIGINT    8           NULL           0          N        NULL
+64         NOTIFY_CHANNEL     NAME            VARCHAR   200         NULL           0          N        NULL
+65         NOTIFY_CHANNEL     TYPE            VARCHAR   16          NULL           0          N        NULL
+66         NOTIFY_CHANNEL     CONFIG_ENC      VARCHAR   4000        NULL           0          N        NULL
+67         NOTIFY_CHANNEL     ENABLED         TINYINT   1           NULL           0          N        1
+68         NOTIFY_CHANNEL     CREATED_BY      BIGINT    8           NULL           0          Y        NULL
+69         NOTIFY_CHANNEL     CREATED_BY_NAME VARCHAR   128         NULL           0          Y        NULL
+70         NOTIFY_CHANNEL     CREATED_AT      TIMESTAMP 8           NULL           6          N        NULL
+71         NOTIFY_CHANNEL     UPDATED_AT      TIMESTAMP 8           NULL           6          N        NULL
+72         NOTIFY_CHANNEL     DELETED_AT      TIMESTAMP 8           NULL           6          Y        NULL
+73         NOTIFY_RECORD      ID              BIGINT    8           NULL           0          N        NULL
+74         NOTIFY_RECORD      EVENT_ID        BIGINT    8           NULL           0          Y        NULL
+75         NOTIFY_RECORD      CHANNEL_ID      BIGINT    8           NULL           0          N        NULL
+76         NOTIFY_RECORD      TRANSITION      VARCHAR   24          NULL           0          N        NULL
+77         NOTIFY_RECORD      STATUS          VARCHAR   16          NULL           0          N        'PENDING'
+78         NOTIFY_RECORD      ATTEMPTS        INT       4           NULL           0          N        0
+79         NOTIFY_RECORD      NEXT_ATTEMPT_AT TIMESTAMP 8           NULL           6          N        NULL
+80         NOTIFY_RECORD      LAST_ERROR      VARCHAR   2000        NULL           0          Y        NULL
+81         NOTIFY_RECORD      CREATED_AT      TIMESTAMP 8           NULL           6          N        NULL
+82         NOTIFY_RECORD      SENT_AT         TIMESTAMP 8           NULL           6          Y        NULL
+83         NOTIFY_RECORD      DURATION_MS     BIGINT    8           NULL           0          Y        NULL
+84         NOTIFY_RECORD      DEDUP_KEY       VARCHAR   180         NULL           0          N        NULL
+85         NOTIFY_RECORD      PAYLOAD_JSON    VARCHAR   8000        NULL           0          N        NULL
+
+85 rows got
+
+已用时间: 7.084(毫秒). 执行号:66905.
+SQL>

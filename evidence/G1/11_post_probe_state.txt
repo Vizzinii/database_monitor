@@ -1,0 +1,95 @@
+
+服务器[127.0.0.1:5248]:处于普通打开状态
+登录使用时间 : 3.804(ms)
+disql V8
+SQL> SQL>
+行号       CHK
+---------- -------------
+1          MIGRATIONS=19
+
+已用时间: 2.622(毫秒). 执行号:69601.
+SQL>
+行号       CHK
+---------- --------------
+1          USER_TABLES=58
+
+已用时间: 4.417(毫秒). 执行号:69602.
+SQL>
+行号       CHK
+---------- -----------------------
+1          G1_SCRATCH_TABLE_LEFT=0
+
+已用时间: 17.508(毫秒). 执行号:69603.
+SQL>
+行号       CHK
+---------- ---------------
+1          AGENT_COMMAND=0
+
+已用时间: 0.464(毫秒). 执行号:69604.
+SQL>
+行号       CHK
+---------- ---------------
+1          NOTIFY_RECORD=0
+
+已用时间: 0.349(毫秒). 执行号:69605.
+SQL>
+行号       CHK
+---------- ----------------
+1          NOTIFY_CHANNEL=0
+
+已用时间: 0.606(毫秒). 执行号:69606.
+SQL>
+行号       CHK
+---------- ---------------
+1          AGENT_UPGRADE=0
+
+已用时间: 0.298(毫秒). 执行号:69607.
+SQL>
+行号       CHK
+---------- --------------------
+1          CUSTOM_MONITOR_RUN=0
+
+已用时间: 0.278(毫秒). 执行号:69608.
+SQL>
+行号       CHK
+---------- ----------------
+1          BATCH_RUN_ITEM=0
+
+已用时间: 0.296(毫秒). 执行号:69609.
+SQL>
+行号       TABLE_NAME         COLUMN_NAME  DATA_TYPE DATA_LENGTH NULLABLE
+---------- ------------------ ------------ --------- ----------- --------
+1          AGENT_COMMAND      PARAMS_JSON  VARCHAR   16000       Y
+2          AGENT_COMMAND      RESULT_JSON  VARCHAR   4000        Y
+3          AGENT_UPGRADE      RESULT_JSON  VARCHAR   4000        Y
+4          BATCH_RUN_ITEM     RESULT_TEXT  VARCHAR   4000        Y
+5          CUSTOM_MONITOR_RUN RESULT_TEXT  VARCHAR   4000        Y
+6          NOTIFY_CHANNEL     CONFIG_ENC   VARCHAR   4000        N
+7          NOTIFY_RECORD      PAYLOAD_JSON VARCHAR   8000        N
+
+7 rows got
+
+已用时间: 9.980(毫秒). 执行号:69610.
+SQL> disql V8
+SQL>
+服务器[127.0.0.1:5248]:处于普通打开状态
+登录使用时间 : 3.123(ms)
+SQL> SQL>
+行号       PAGE_SIZE
+---------- -----------
+1          8192
+
+已用时间: 0.397(毫秒). 执行号:69801.
+SQL>
+行号       SF_PAGE_SIZE SF_UNICODE_FLAG SF_LENGTH_IN_CHAR
+---------- ------------ --------------- -----------------
+1          8192         1               0
+
+已用时间: 1.625(毫秒). 执行号:69802.
+SQL>
+行号       NAME   INSTANCE_NAME STATUS$
+---------- ------ ------------- -------
+1          DEMXW8 DEMXW8        OPEN
+
+已用时间: 3.567(毫秒). 执行号:69803.
+SQL>

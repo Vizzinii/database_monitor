@@ -1,0 +1,24 @@
+
+服务器[127.0.0.1:5248]:处于普通打开状态
+登录使用时间 : 2.665(ms)
+disql V8
+SQL> SQL>
+行号       TABLE_NAME         CONSTRAINT_NAME CONSTRAINT_TYPE
+---------- ------------------ --------------- ---------------
+1          AGENT_COMMAND      CONS134218824   P
+2          AGENT_UPGRADE      CONS134218853   P
+3          BATCH_RUN_ITEM     CONS134218846   P
+4          CUSTOM_MONITOR_RUN CONS134218843   P
+5          NOTIFY_CHANNEL     CONS134218830   P
+6          NOTIFY_RECORD      CONS134218832   P
+
+6 rows got
+
+已用时间: 42.145(毫秒). 执行号:67101.
+SQL>
+行号       CHK               COUNTS
+---------- ----------------- -------------------------------------------
+1          ROW_SAMPLE_COUNTS AGENT_NODE=0,METRIC_SAMPLE=0,INGEST_BATCH=0
+
+已用时间: 21.974(毫秒). 执行号:67102.
+SQL>

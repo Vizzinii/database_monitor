@@ -1,0 +1,3 @@
+started_at=2026-12-21 20:45:21 CST
+jdk=openjdk version "17.0.21.1" 2026-11-17
+heap=-Xms96m -Xmx224m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC

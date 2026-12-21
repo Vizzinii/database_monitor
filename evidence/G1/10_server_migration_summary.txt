@@ -1,0 +1,24 @@
+2026-12-21T20:45:25.583+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Created SCHEMA_VERSION history table
+2026-12-21T20:45:25.830+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V001__init.sql (39 statements)
+2026-12-21T20:45:25.847+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V002__stage2_alerts.sql (4 statements)
+2026-12-21T20:45:25.864+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V003__db_last_report.sql (3 statements)
+2026-12-21T20:45:25.981+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V004__w1_identity_audit.sql (51 statements)
+2026-12-21T20:45:26.009+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V005__w1_resource_groups.sql (6 statements)
+2026-12-21T20:45:26.038+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V006__w1_metrics_rollup.sql (9 statements)
+2026-12-21T20:45:26.139+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V007__w1_alert_hardening.sql (29 statements)
+2026-12-21T20:45:26.165+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V008__w1_agent_commands.sql (6 statements)
+2026-12-21T20:45:26.168+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V009__w1_patch_security.sql (2 statements)
+2026-12-21T20:45:26.308+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V010__w2_alert_platform.sql (25 statements)
+2026-12-21T20:45:26.357+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V011__w2_notifications.sql (14 statements)
+2026-12-21T20:45:26.373+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V012__w2_processes.sql (3 statements)
+2026-12-21T20:45:26.392+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V013__w2_deep_snapshots.sql (3 statements)
+2026-12-21T20:45:26.417+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V014__w2_review_fixes.sql (6 statements)
+2026-12-21T20:45:26.585+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V015__w3_operations.sql (34 statements)
+2026-12-21T20:45:26.607+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V016__w3_config_permissions.sql (18 statements)
+2026-12-21T20:45:26.658+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V017__w4_late_ingest.sql (9 statements)
+2026-12-21T20:45:26.681+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V018__w4_remote_exec.sql (5 statements)
+2026-12-21T20:45:26.699+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V020__w4_agent_upgrade.sql (4 statements)
+2026-12-21T20:45:26.699+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Schema migration check complete: 0 migrations already applied, 19 newly applied
+2026-12-21T20:45:26.728+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : DEMX schema tables (excluding OLD_DEMX_*): 58
+2026-12-21T20:45:43.145+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 18088 (http) with context path '/'
+2026-12-21T20:45:43.208+08:00  INFO 1663794 --- [southgrid-dem-server] [           main] com.southgrid.demx.DemxApplication       : Started DemxApplication in 21.265 seconds (process running for 21.775)

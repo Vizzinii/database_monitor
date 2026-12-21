@@ -1,0 +1,83 @@
+disql V8
+SQL>
+服务器[127.0.0.1:5248]:处于普通打开状态
+登录使用时间 : 4.859(ms)
+SQL> SQL>
+行号       NAME   INSTANCE_NAME SVR_VERSION               DB_VERSION          BUILD_TIME           START_TIME          STATUS$ MODE$
+---------- ------ ------------- ------------------------- ------------------- -------------------- ------------------- ------- ------
+1          DEMXW8 DEMXW8        DM Database Server x64 V8 DB Version: 0x7000d Dec  1 2025 12:39:49 2026-12-21 20:40:43 OPEN    NORMAL
+
+已用时间: 5.986(毫秒). 执行号:65801.
+SQL>
+行号       PAGE_SIZE
+---------- -----------
+1          8192
+
+已用时间: 0.643(毫秒). 执行号:65802.
+SQL>
+行号       NAME    N_TOTAL_PAGES PAGE_SIZE   FREE
+---------- ------- ------------- ----------- -----------
+1          FAST    3000          8192        1451
+2          KEEP    1024          8192        1024
+3          NORMAL  5192          8192        0
+4          RECYCLE 3200          8192        3108
+5          RECYCLE 3200          8192        3108
+6          RECYCLE 3200          8192        3108
+7          RECYCLE 3200          8192        3108
+8          RECYCLE 3200          8192        3108
+9          RECYCLE 3200          8192        3108
+10         RECYCLE 3200          8192        3108
+11         RECYCLE 3200          8192        3108
+12         RECYCLE 3200          8192        3108
+13         RECYCLE 3200          8192        3108
+14         RECYCLE 3200          8192        3108
+15         RECYCLE 3200          8192        3108
+16         ROLL    128           8192        128
+
+16 rows got
+
+已用时间: 0.448(毫秒). 执行号:65803.
+SQL>
+行号       PARA_NAME               PARA_VALUE
+---------- ----------------------- ----------
+1          BLANK_PAD_MODE          0
+2          BUFFER                  64
+3          INSTANCE_NAME           DEMXW8
+4          LENGTH_IN_CHAR          0
+5          MAX_SESSIONS            100
+6          MEMORY_POOL             64
+7          NVARCHAR_LENGTH_IN_CHAR 1
+8          PORT_NUM                5248
+
+8 rows got
+
+已用时间: 3.115(毫秒). 执行号:65804.
+SQL>
+行号       PAGE_SIZE
+---------- -----------
+1          8192
+
+已用时间: 0.074(毫秒). 执行号:65805.
+SQL>
+行号       LEN_CH      LEN_B
+---------- ----------- -----------
+1          1           3
+
+已用时间: 0.382(毫秒). 执行号:65806.
+SQL>
+行号       SF_PAGE_SIZE SF_UNICODE_FLAG SF_LENGTH_IN_CHAR SF_CASE_SENSITIVE
+---------- ------------ --------------- ----------------- -----------------
+1          8192         1               0                 1
+
+已用时间: 0.271(毫秒). 执行号:65807.
+SQL>
+行号       USERNAME   ACCOUNT_STATUS
+---------- ---------- --------------
+1          DEMX_W8    OPEN
+2          SYS        OPEN
+3          SYSAUDITOR OPEN
+4          SYSDBA     OPEN
+5          SYSSSO     EXPIRED
+
+已用时间: 1.792(毫秒). 执行号:65808.
+SQL>

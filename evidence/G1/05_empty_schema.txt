@@ -1,0 +1,20 @@
+disql V8
+SQL>
+服务器[127.0.0.1:5248]:处于普通打开状态
+登录使用时间 : 2.512(ms)
+SQL> SQL>
+行号       EMPTY_CHECK
+---------- -----------
+1          TABLES=0
+
+已用时间: 28.671(毫秒). 执行号:65501.
+SQL>
+行号       EMPTY_CHECK
+---------- -----------
+1          OBJECTS=0
+
+已用时间: 13.595(毫秒). 执行号:65502.
+SQL> SELECT 'PAGE_SIZE=' || MAX(PAGE_SIZE) AS EMPTY_CHECK FROM V$BUFFERPOOL;
+[-5504]:没有[SYS.V$BUFFERPOOL]对象的查询权限.
+已用时间: 1.685(毫秒). 执行号:0.
+SQL>
