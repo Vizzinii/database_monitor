@@ -8,6 +8,7 @@ import hashlib
 import http.cookiejar
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -19,6 +20,16 @@ ROOT = os.environ.get("DEMX_W3_ROOT", "/home/demxdev/w3-fresh")
 EXAM_PW = os.environ.get("DEMX_EXAM_PASSWORD", "")
 RESULTS = []
 TAG = os.environ.get("DEMX_W3_TAG", str(int(time.time())))
+MIGRATION_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "deploy", "db", "migrations"))
+MIGRATION_RE = re.compile(r"^V([0-9][0-9A-Za-z_.-]*)__.*\.sql$")
+
+
+def latest_migration_version():
+    """与 SchemaMigrator 同一排序规则，版本号随当前仓库 migrations 动态计算。"""
+    names = sorted(name for name in os.listdir(MIGRATION_DIR) if MIGRATION_RE.match(name))
+    if not names:
+        raise RuntimeError("no V*.sql migration found under " + MIGRATION_DIR)
+    return MIGRATION_RE.match(names[-1]).group(1)
 
 
 def secret(name):
@@ -107,8 +118,10 @@ def main():
     # ---------- W3.1 system status / config ----------
     s, st = api.get("/api/system/status")
     check("W3.1 system status 200", s == 200, s)
-    check("W3.1 system status db up + schema V016", s == 200 and st.get("database", {}).get("connected") is True
-          and str(st.get("database", {}).get("schemaVersion", "")).endswith("016"), st.get("database"))
+    expected_schema = latest_migration_version()
+    check("W3.1 system status db up + schema max V%s (all current migrations applied)" % expected_schema,
+          s == 200 and st.get("database", {}).get("connected") is True
+          and str(st.get("database", {}).get("schemaVersion", "")) == expected_schema, st.get("database"))
     check("W3.1 system status no secrets", "master" not in json.dumps(st).lower() and "password" not in json.dumps(st).lower())
     s, cfg = api.put("/api/system-config/agent_script_enabled", {"value": "9"})
     check("W3.1 config out-of-range 400", s == 400, (s, cfg))

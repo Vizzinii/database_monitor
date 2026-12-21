@@ -329,7 +329,10 @@ def main():
         newdb = next((d for d in after.get("items") or [] if d.get("name") == NEW_NAME), None)
         check("保存并关闭：新实例已写库（DB_INSTANCE 新增 1 条，hasPassword=true 无明文、频率默认、configVersion+1）",
               newdb is not None and newdb.get("hasPassword") is True and newdb.get("port") == 5238 and newdb.get("username") == "SYSDBA"
-              and newdb.get("frequencies") == {"gather_db_info_freq": 60, "gather_db_stat_freq": 60, "gather_db_tablespace_freq": 600, "gather_db_arch_freq": 60}
+              and newdb.get("frequencies") == {"gather_db_info_freq": 60, "gather_db_stat_freq": 60,
+                                                 "gather_db_tablespace_freq": 600, "gather_db_arch_freq": 60,
+                                                 "gather_db_memory_freq": 60, "gather_db_redo_freq": 60,
+                                                 "gather_db_trx_freq": 60}
               and "password" not in json.dumps(newdb).lower().replace("haspassword", ""), {k: newdb.get(k) for k in ("id", "status", "port", "hasPassword", "frequencies")} if newdb else None)
         if not newdb:
             save(); return 2

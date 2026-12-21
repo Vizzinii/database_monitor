@@ -15,7 +15,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from m3_common import Api, Recorder, BASE, admin_pw, fresh_sql, ids, out_dir, poll, reset_ids  # noqa: E402
+from m3_common import Api, Recorder, BASE, REPO, admin_pw, fresh_sql, ids, out_dir, poll, reset_ids  # noqa: E402
 
 OUT_DIR = out_dir()
 SHOTS = os.path.join(OUT_DIR, "screens")
@@ -23,6 +23,16 @@ os.makedirs(SHOTS, exist_ok=True)
 EXAM_PW = os.environ.get("DEMX_EXAM_PASSWORD", "")
 rec = Recorder(os.path.join(OUT_DIR, "main_flow_result.json"), "W0-B M3 主流程验收（fresh 实例 18081）")
 api = Api()
+
+
+def latest_migration_version():
+    """与 SchemaMigrator 同一规则：取 deploy/db/migrations 中按文件名排序的最后一份迁移版本。"""
+    migration_dir = os.path.join(REPO, "deploy", "db", "migrations")
+    pattern = re.compile(r"^V([0-9][0-9A-Za-z_.-]*)__.*\.sql$")
+    names = sorted(name for name in os.listdir(migration_dir) if pattern.match(name))
+    if not names:
+        raise RuntimeError("no V*.sql migration found under " + migration_dir)
+    return pattern.match(names[-1]).group(1)
 
 
 def test_result(page):
@@ -262,14 +272,17 @@ def main():
         parsed = {k: sql_val(k) for k in ("ERR_WITH_VALUE", "DB_SAMPLES", "CRED_ROWS", "ENC_LEN", "DB_ROW",
                                           "CRED_USER", "SCHEMA_MAX", "LAST_REPORT_SET")}
         rec.evidence["freshSqlParsed"] = parsed
+        expected_schema = latest_migration_version()
+        rec.evidence["expectedSchemaMax"] = expected_schema
         enc_len = int(parsed["ENC_LEN"]) if parsed.get("ENC_LEN", "").isdigit() else 0
         db_row = (parsed.get("DB_ROW") or "").split("|")
-        # W1 语义更新：当前源码已包含 V004–V009 迁移（V009 为审批补丁），schema 最大版本应为 009；W0-B 其余 SQL 断言保持原样本。
-        rec.check("SQL 逐项解析：ERROR 带 value 条数=0；DB 样本>0；凭据 1 行且密文长度>20；DB ONLINE/含 DM 版本；schema 最大版本=009（W1 V004–V009）；LAST_REPORT_AT 已写",
+        # G2 语义校准：不写死版本号，期望值随 deploy/db/migrations/V*.sql 的最后一份迁移更新（当前全部迁移已应用）。
+        rec.check("SQL 逐项解析：ERROR 带 value 条数=0；DB 样本>0；凭据 1 行且密文长度>20；DB ONLINE/含 DM 版本；schema 最大版本=%s（当前全部迁移已应用）；LAST_REPORT_AT 已写" % expected_schema,
                   rc == 0 and parsed.get("ERR_WITH_VALUE") == "0" and parsed.get("DB_SAMPLES", "0").isdigit()
                   and int(parsed["DB_SAMPLES"]) > 0 and parsed.get("CRED_ROWS") == "1" and enc_len > 20
                   and len(db_row) == 3 and db_row[0] == "ONLINE" and "DM Database Server" in (db_row[1] or "")
-                  and db_row[2] == "DM8" and parsed.get("SCHEMA_MAX") == "009" and parsed.get("LAST_REPORT_SET") == "1",
+                  and db_row[2] == "DM8" and parsed.get("SCHEMA_MAX") == expected_schema
+                  and parsed.get("LAST_REPORT_SET") == "1",
                   parsed)
         s, sam = api.get("/api/samples?resourceType=DB&resourceId=%d&limit=50" % db_id)
         items = sam.get("items") or []

@@ -6,8 +6,10 @@
   2) 错误密钥 / 未知 agentId 心跳 → 401 UNAUTHORIZED
   3) 新 key + 错误注册密钥 → 403 ENROLL_DENIED（不新建 Agent）
   4) 同一 batchId 上报两次：第一次 ACCEPTED，第二次 DUPLICATE；样本不重复入库；INGEST_BATCH.duplicate_count 递增
-  5) collectedAt 超出时间窗 → 400 TIME_OUT_OF_WINDOW，隔离记录 REJECTED_TIME，样本未入库
-  6) ERROR 样本带 value → 400 INVALID_BATCH；ERROR 不带 error 文本 → 400；记录 REJECTED_INVALID
+  5) 过去样本 300s（>180s skew、≤7d）→ 200 ACCEPTED LATE，LATE_FLAG=1 / INGEST_MODE=LATE，样本入库
+  6) 过去样本超过 7 天 → 400 TIME_TOO_OLD，隔离记录 REJECTED_TOO_OLD，样本未入库
+  7) 未来样本超前 3600s（>180s）→ 400 TIME_OUT_OF_WINDOW，隔离记录 REJECTED_TIME，样本未入库
+  8) ERROR 样本带 value → 400 INVALID_BATCH；ERROR 不带 error 文本 → 400；记录 REJECTED_INVALID
 该脚本在测试机上用 python3 运行（宿主机经 SSH 传入 /tmp，未落仓库的临时副本）；自身不读管理员口令、不打印密钥。
 """
 import json
@@ -111,7 +113,9 @@ def main():
     import re
     m = re.search(r"HOSTID=(\d+)", out)
     host_id = int(m.group(1))
-    now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(timespec="seconds")
+    tz = datetime.timezone(datetime.timedelta(hours=8))
+    now_dt = datetime.datetime.now(tz)
+    now = now_dt.isoformat(timespec="seconds")
     bid = "m3-idem-" + uuid.uuid4().hex[:16]
     sample = {"family": "host.stat", "resourceType": "HOST", "resourceId": host_id, "metric": "host.uptime_seconds",
               "value": 123456.0, "unit": "s", "status": "OK"}
@@ -126,15 +130,44 @@ def main():
     check("SQL：重复批次只有 1 条样本、INGEST_BATCH 记录 DUPLICATE_COUNT≥1、状态 ACCEPTED",
               "SAMPLES=1" in out and "BATCHSTATUS=ACCEPTED" in out and ("DUP=1" in out or "DUP=2" in out), [l.strip() for l in out.splitlines() if "SAMPLES=" in l or "DUP=" in l or "BATCHSTATUS=" in l])
     evidence["duplicateBatch"] = {"batchId": bid, "first": r1, "second": r2}
-    # 超时间窗
-    old = (datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))) - datetime.timedelta(minutes=10)).isoformat(timespec="seconds")
-    bid2 = "m3-old-" + uuid.uuid4().hex[:16]
-    s3, r3 = req("/agent/report", "POST", {"batchId": bid2, "collectedAt": old, "configVersion": 1, "samples": [sample]}, headers=base_h)
-    check("collectedAt 超出时间窗（-10 分钟）→ 400 TIME_OUT_OF_WINDOW（整批拒绝）",
-              s3 == 400 and isinstance(r3, dict) and r3.get("code") == "TIME_OUT_OF_WINDOW", {"status": s3, "code": r3.get("code") if isinstance(r3, dict) else r3})
+    # W4.1：300s 前仍在 7 天补传窗口内 → 接收并记 LATE（旧断言按 180s 绝对窗拒绝已不成立）
+    late = (now_dt - datetime.timedelta(seconds=300)).isoformat(timespec="seconds")
+    bid2 = "m3-late-" + uuid.uuid4().hex[:16]
+    s3, r3 = req("/agent/report", "POST", {"batchId": bid2, "collectedAt": late, "configVersion": 1, "samples": [sample]}, headers=base_h)
+    check("collectedAt 300s 前（>180s skew、≤7d）→ 200 ACCEPTED LATE，LATE_FLAG=1，INGEST_MODE=LATE",
+          s3 == 200 and isinstance(r3, dict) and r3.get("status") == "ACCEPTED"
+          and r3.get("late") is True and r3.get("lateFlag") == 1 and r3.get("ingestMode") == "LATE",
+          {"status": s3, "body": r3})
+    out = sql("select 'LATESAMPLES='||COUNT(*) from METRIC_SAMPLE where BATCH_ID='%s';\n"
+              "select 'LATEFLAG='||LATE_FLAG from INGEST_BATCH where BATCH_ID='%s';\n"
+              "select 'LATEMODE='||INGEST_MODE from INGEST_BATCH where BATCH_ID='%s';" % (bid2, bid2, bid2))
+    check("SQL：300s 迟到批次有 1 条样本入库，INGEST_BATCH 为 ACCEPTED / LATE_FLAG=1 / INGEST_MODE=LATE",
+          "LATESAMPLES=1" in out and "LATEFLAG=1" in out and "LATEMODE=LATE" in out,
+          [l.strip() for l in out.splitlines() if "LATESAMPLES=" in l or "LATEFLAG=" in l or "LATEMODE=" in l])
+    # 真正 TOO_OLD：超过 7 天补传期限 1 小时；现行实现错误码 TIME_TOO_OLD、隔离状态 REJECTED_TOO_OLD。
+    too_old = (now_dt - datetime.timedelta(seconds=604800 + 3600)).isoformat(timespec="seconds")
+    bid_too_old = "m3-too-old-" + uuid.uuid4().hex[:16]
+    s_old, r_old = req("/agent/report", "POST", {"batchId": bid_too_old, "collectedAt": too_old, "configVersion": 1, "samples": [sample]}, headers=base_h)
+    check("collectedAt 超过 7 天补传时限（-608400s）→ 400 TIME_TOO_OLD（整批拒绝）",
+          s_old == 400 and isinstance(r_old, dict) and r_old.get("code") == "TIME_TOO_OLD",
+          {"status": s_old, "code": r_old.get("code") if isinstance(r_old, dict) else r_old})
     out = sql("select 'OLDSAMPLES='||COUNT(*) from METRIC_SAMPLE where BATCH_ID='%s';\n"
-              "select 'OLDBATCH='||STATUS from INGEST_BATCH where BATCH_ID='%s';" % (bid2, bid2))
-    check("SQL：超窗批次无样本入库，INGEST_BATCH 留 REJECTED_TIME 隔离记录", "OLDSAMPLES=0" in out and "OLDBATCH=REJECTED_TIME" in out, [l.strip() for l in out.splitlines() if "OLDSAMPLES=" in l or "OLDBATCH=" in l])
+              "select 'OLDBATCH='||STATUS from INGEST_BATCH where BATCH_ID='%s';" % (bid_too_old, bid_too_old))
+    check("SQL：超期批次无样本入库，INGEST_BATCH 留 REJECTED_TOO_OLD 隔离记录",
+          "OLDSAMPLES=0" in out and "OLDBATCH=REJECTED_TOO_OLD" in out,
+          [l.strip() for l in out.splitlines() if "OLDSAMPLES=" in l or "OLDBATCH=" in l])
+    # 未来时钟仍严格拒绝：超前 3600s 超过 max-clock-skew-sec=180。
+    future = (now_dt + datetime.timedelta(seconds=3600)).isoformat(timespec="seconds")
+    bid_future = "m3-future-" + uuid.uuid4().hex[:16]
+    s_future, r_future = req("/agent/report", "POST", {"batchId": bid_future, "collectedAt": future, "configVersion": 1, "samples": [sample]}, headers=base_h)
+    check("未来时钟 collectedAt 超前 3600s（>180s）→ 400 TIME_OUT_OF_WINDOW（整批拒绝）",
+          s_future == 400 and isinstance(r_future, dict) and r_future.get("code") == "TIME_OUT_OF_WINDOW",
+          {"status": s_future, "code": r_future.get("code") if isinstance(r_future, dict) else r_future})
+    out = sql("select 'FUTURESAMPLES='||COUNT(*) from METRIC_SAMPLE where BATCH_ID='%s';\n"
+              "select 'FUTUREBATCH='||STATUS from INGEST_BATCH where BATCH_ID='%s';" % (bid_future, bid_future))
+    check("SQL：未来时钟批次无样本入库，INGEST_BATCH 留 REJECTED_TIME 隔离记录",
+          "FUTURESAMPLES=0" in out and "FUTUREBATCH=REJECTED_TIME" in out,
+          [l.strip() for l in out.splitlines() if "FUTURESAMPLES=" in l or "FUTUREBATCH=" in l])
     # ERROR 样本带 value / 无 error 文本
     bid3 = "m3-invalid-" + uuid.uuid4().hex[:16]
     bad = dict(sample, status="ERROR", value=0.0, error="boom")
@@ -145,10 +178,15 @@ def main():
     s5, r5 = req("/agent/report", "POST", {"batchId": bid4, "collectedAt": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(timespec="seconds"), "configVersion": 1, "samples": [bad2]}, headers=base_h)
     check("ERROR 样本无 error 文本 → 400 INVALID_BATCH", s5 == 400 and isinstance(r5, dict) and r5.get("code") == "INVALID_BATCH", {"status": s5, "code": r5.get("code") if isinstance(r5, dict) else r5})
     out = sql("select STATUS, COUNT(*) N from INGEST_BATCH group by STATUS order by STATUS;")
-    check("SQL：INGEST_BATCH 含 ACCEPTED / REJECTED_TIME / REJECTED_INVALID 三种状态（隔离统计）",
-              "ACCEPTED" in out and "REJECTED_TIME" in out and "REJECTED_INVALID" in out, [l.strip() for l in out.splitlines() if "REJECT" in l or "ACCEPT" in l])
+    check("SQL：INGEST_BATCH 含 ACCEPTED / REJECTED_TIME / REJECTED_TOO_OLD / REJECTED_INVALID 四种状态（隔离统计）",
+              "ACCEPTED" in out and "REJECTED_TIME" in out and "REJECTED_TOO_OLD" in out and "REJECTED_INVALID" in out,
+              [l.strip() for l in out.splitlines() if "REJECT" in l or "ACCEPT" in l])
     evidence["batchStatusCounts"] = [l.strip() for l in out.splitlines() if "REJECT" in l or "ACCEPT" in l]
-    evidence["rejected"] = {"time": {"status": s3, "code": r3.get("code") if isinstance(r3, dict) else None},
+    evidence["lateAccepted"] = {"status": s3, "late": r3.get("late") if isinstance(r3, dict) else None,
+                                "lateFlag": r3.get("lateFlag") if isinstance(r3, dict) else None,
+                                "ingestMode": r3.get("ingestMode") if isinstance(r3, dict) else None}
+    evidence["rejected"] = {"tooOld": {"status": s_old, "code": r_old.get("code") if isinstance(r_old, dict) else None},
+                            "future": {"status": s_future, "code": r_future.get("code") if isinstance(r_future, dict) else None},
                             "errorWithValue": {"status": s4, "code": r4.get("code") if isinstance(r4, dict) else None},
                             "errorWithoutText": {"status": s5, "code": r5.get("code") if isinstance(r5, dict) else None}}
     passed = sum(1 for x in results if x["ok"])

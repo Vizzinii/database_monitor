@@ -408,8 +408,8 @@ COMMIT;
     st, ping = admin.post("/api/hosts/%d/commands" % hid, {"type": "agent.ping", "timeoutSec": 15, "idempotencyKey": "w1e2e-ping-" + SUF})
     rec.check("W1.6 创建 agent.ping 201（PENDING，记录创建人）", st == 201 and ping.get("status") == "PENDING" and ping.get("createdBy") == admin.get("/api/auth/me")[1]["userId"], (st, ping.get("status")))
     fin = wait_cmd(ping["id"])
-    rec.check("W1.6 agent.ping 经真实 Agent 领取→执行→回传为 SUCCEEDED/PONG，result 含协议版本 1.2/主机名",
-              fin and fin.get("status") == "SUCCEEDED" and fin.get("resultCode") == "PONG" and fin.get("resultJson", {}).get("protocolVersion") == "1.2" and fin.get("attempts") == 1,
+    rec.check("W1.6 agent.ping 经真实 Agent 领取→执行→回传为 SUCCEEDED/PONG，result 含协议版本 1.4/主机名",
+              fin and fin.get("status") == "SUCCEEDED" and fin.get("resultCode") == "PONG" and fin.get("resultJson", {}).get("protocolVersion") == "1.4" and fin.get("attempts") == 1,
               (fin.get("status") if fin else None, fin.get("resultCode") if fin else None, str(fin.get("resultJson"))[:100] if fin else None))
     st, again = admin.post("/api/hosts/%d/commands" % hid, {"type": "agent.ping", "timeoutSec": 15, "idempotencyKey": "w1e2e-ping-" + SUF})
     rec.check("W1.6 同 idempotencyKey 重复创建返回同一命令（幂等，不新建）", st == 201 and again.get("id") == ping["id"] and again.get("commandId") == ping["commandId"], (st, again.get("id")))

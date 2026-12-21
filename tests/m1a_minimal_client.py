@@ -2,7 +2,8 @@
 """W0-B M1a 最小客户端闸门（curl/最小脚本充当 Agent 客户端）。
 
 覆盖：register → heartbeat → report → SELECT 见样本；重复 batch_id 不重复入库；错误密钥被拒；
-时间窗超窗被拒（隔离统计）；config 拉取/unchanged；probe 领取→结果回传（成功）→超时→离线。
+W4.1 时间窗：300s 前样本接收并记 LATE，超过 7 天补传时限拒绝（隔离统计），未来时钟仍拒绝；
+config 拉取/unchanged；probe 领取→结果回传（成功）→超时→离线。
 用法：python3 m1a_minimal_client.py <base_url> <enroll_key> <agent_key> <out_json>
 """
 import json
@@ -149,21 +150,63 @@ def main():
     st, bad = call("POST", "/agent/report", report1, agent_headers(agent_id, key="wrong-key-0123456789abcdef"))
     check("6. report with wrong X-Agent-Key -> 401 UNAUTHORIZED", st == 401 and bad.get("code") == "UNAUTHORIZED", "HTTP %s %s" % (st, bad))
 
-    # 7. time out of window (collectedAt 5 min ago > 180s) -> 400 TIME_OUT_OF_WINDOW, recorded as REJECTED_TIME
+    # 7. W4.1：300s 前超过 180s 时钟偏差，但仍在 7 天补传窗口内 -> 200 ACCEPTED，LATE_FLAG=1 / INGEST_MODE=LATE
     late_batch = "m1a-late-" + str(int(time.time()))
     late = {
         "batchId": late_batch, "collectedAt": now_iso(-300), "configVersion": cv,
         "samples": [{"family": "host.stat", "resourceType": "HOST", "resourceId": host_id,
                      "metric": "host.memory.usage_percent", "value": 33.0, "unit": "%", "status": "OK"}]
     }
-    st, rej = call("POST", "/agent/report", late, agent_headers(agent_id))
-    check("7. collectedAt 300s old -> 400 TIME_OUT_OF_WINDOW", st == 400 and rej.get("code") == "TIME_OUT_OF_WINDOW", "HTTP %s %s" % (st, rej))
+    st, late_ack = call("POST", "/agent/report", late, agent_headers(agent_id))
+    check("7. collectedAt 300s old (replay window) -> 200 ACCEPTED LATE, LATE_FLAG=1",
+          st == 200 and late_ack.get("status") == "ACCEPTED" and late_ack.get("late") is True
+          and late_ack.get("lateFlag") == 1 and late_ack.get("ingestMode") == "LATE",
+          "HTTP %s %s" % (st, late_ack))
     st, batches = call("GET", "/api/ingest-batches?limit=10")
     found = [b for b in batches.get("items", []) if b.get("batchId") == late_batch]
-    check("7b. rejected batch recorded in INGEST_BATCH as REJECTED_TIME (isolated stat)",
-          bool(found) and found[0].get("status") == "REJECTED_TIME", "%s" % (found[:1]))
+    check("7b. late batch recorded as ACCEPTED/LATE (LATE_FLAG=1, INGEST_MODE=LATE)",
+          bool(found) and found[0].get("status") == "ACCEPTED" and found[0].get("late") is True
+          and found[0].get("lateFlag") == 1 and found[0].get("ingestMode") == "LATE", "%s" % (found[:1]))
     st, mem = call("GET", "/api/samples?resourceType=HOST&resourceId=%s&metric=host.memory.usage_percent&limit=5" % host_id)
-    check("7c. rejected batch produced no samples", mem.get("total") == 0, "total=%s" % mem.get("total"))
+    mem_items = mem.get("items", []) if isinstance(mem, dict) else []
+    check("7c. late batch stored its sample with LATE_FLAG=1",
+          mem.get("total") == 1 and len(mem_items) == 1 and mem_items[0].get("lateFlag") == 1,
+          "total=%s items=%s" % (mem.get("total"), mem_items[:1]))
+
+    # 7d/e. 真正超期：超过 7 天补传时限 1 小时 -> 400；现行实现返回 TIME_TOO_OLD / REJECTED_TOO_OLD。
+    old_batch = "m1a-too-old-" + str(int(time.time()))
+    old = {
+        "batchId": old_batch, "collectedAt": now_iso(-(604800 + 3600)), "configVersion": cv,
+        "samples": [{"family": "host.stat", "resourceType": "HOST", "resourceId": host_id,
+                     "metric": "host.memory.usage_percent", "value": 34.0, "unit": "%", "status": "OK"}]
+    }
+    st, too_old = call("POST", "/agent/report", old, agent_headers(agent_id))
+    check("7d. collectedAt beyond the 7-day replay window (-608400s) -> 400 TIME_TOO_OLD",
+          st == 400 and too_old.get("code") == "TIME_TOO_OLD", "HTTP %s %s" % (st, too_old))
+    st, old_batches = call("GET", "/api/ingest-batches?limit=10")
+    found = [b for b in old_batches.get("items", []) if b.get("batchId") == old_batch]
+    check("7e. too-old batch recorded in INGEST_BATCH as REJECTED_TOO_OLD (isolated stat)",
+          bool(found) and found[0].get("status") == "REJECTED_TOO_OLD", "%s" % (found[:1]))
+    st, old_samples = call("GET", "/api/samples?batchId=%s" % old_batch)
+    check("7f. too-old rejected batch produced no samples", old_samples.get("total") == 0,
+          "total=%s" % old_samples.get("total"))
+
+    # 7g/h. 未来时钟仍严格拒绝：超前 3600s > max-clock-skew-sec=180。
+    future_batch = "m1a-future-" + str(int(time.time()))
+    future = {
+        "batchId": future_batch, "collectedAt": now_iso(3600), "configVersion": cv,
+        "samples": [{"family": "host.stat", "resourceType": "HOST", "resourceId": host_id,
+                     "metric": "host.memory.usage_percent", "value": 35.0, "unit": "%", "status": "OK"}]
+    }
+    st, future_ack = call("POST", "/agent/report", future, agent_headers(agent_id))
+    check("7g. future clock skew (+3600s) -> 400 TIME_OUT_OF_WINDOW",
+          st == 400 and future_ack.get("code") == "TIME_OUT_OF_WINDOW", "HTTP %s %s" % (st, future_ack))
+    st, future_batches = call("GET", "/api/ingest-batches?limit=10")
+    found = [b for b in future_batches.get("items", []) if b.get("batchId") == future_batch]
+    check("7h. future batch recorded as REJECTED_TIME, no samples",
+          bool(found) and found[0].get("status") == "REJECTED_TIME"
+          and call("GET", "/api/samples?batchId=%s" % future_batch)[1].get("total") == 0,
+          "%s" % (found[:1]))
 
     # 8. error sample: value must be null; value 0 must be rejected (failure cannot become 0)
     st, b = call("POST", "/agent/report", {

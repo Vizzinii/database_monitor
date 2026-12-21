@@ -7,7 +7,7 @@
   freq-before     记录改频率前 db.stat 样本时间
   freq-change     调 DB stat 频率 60→30，并验证 configVersion 递增
   freq-after      等待并验证改后样本间隔约 30s
-  negative        重复 batch_id / 超时间窗 / 错误密钥
+  negative        重复 batch_id / W4.1 时间窗（300s 迟到接收、超 7 天拒绝、未来拒绝）/ 错误密钥
   probe-success   经真实 Agent 的 JDBC 代理探针（成功）
   probe-fail      经真实 Agent 的代理探针（错误口令、错误端口）
   probe-offline   离线（心跳过期）→ AGENT_OFFLINE
@@ -137,12 +137,12 @@ def main():
               target.get("hasPassword") is True and target.get("username") == "SYSDBA"
               and all("password" not in (k.lower().replace("has", "")) or k == "hasPassword" for k in target.keys()),
               "keys=%s" % sorted(target.keys()))
-        check("db-instance created with default frequencies (db.info 60 / db.stat 60 / tablespace 600 / arch 60)",
-              target.get("frequencies", {}).get("gather_db_info_freq") == 60
-              and target.get("frequencies", {}).get("gather_db_stat_freq") == 60
-              and target.get("frequencies", {}).get("gather_db_tablespace_freq") == 600
-              and target.get("frequencies", {}).get("gather_db_arch_freq") == 60,
-              str(target.get("frequencies")))
+        expected_freqs = {"gather_db_info_freq": 60, "gather_db_stat_freq": 60,
+                          "gather_db_tablespace_freq": 600, "gather_db_arch_freq": 60,
+                          "gather_db_memory_freq": 60, "gather_db_redo_freq": 60,
+                          "gather_db_trx_freq": 60}
+        check("db-instance created with current default frequencies (all 7 DB families)",
+              target.get("frequencies") == expected_freqs, str(target.get("frequencies")))
         # don't expose the password anywhere in evidence
         state.pop("db-password", None)
         finish()
@@ -309,20 +309,55 @@ def main():
         same = [x for x in batches2.get("items", []) if x["batchId"] == b["batchId"]]
         check("INGEST_BATCH.duplicateCount incremented for duplicate batch", bool(same) and same[0].get("duplicateCount", 0) >= 1,
               "duplicateCount=%s" % (same[0].get("duplicateCount") if same else None))
-        # out-of-window: collectedAt 300s in the past → 400 TIME_OUT_OF_WINDOW + REJECTED_TIME row
+        # W4.1：300s 前超过 180s 时钟偏差，但仍在 7 天补传窗口内 → 接收并记 LATE，不能按旧语义拒绝。
         late_id = "m1-late-" + str(int(time.time()))
         late = {"batchId": late_id, "collectedAt": now_iso(-300), "configVersion": 1,
                 "samples": [{"family": "host.stat", "resourceType": "HOST", "resourceId": host_id,
                              "metric": "host.cpu.usage_percent", "value": 1.23, "unit": "%", "status": "OK"}]}
-        st, rej = call("POST", "/agent/report", late, h)
-        check("out-of-window (collectedAt 300s old) -> 400 TIME_OUT_OF_WINDOW",
-              st == 400 and rej.get("code") == "TIME_OUT_OF_WINDOW", "HTTP %s %s" % (st, rej))
+        st, late_ack = call("POST", "/agent/report", late, h)
+        check("collectedAt 300s old (replay window) -> 200 ACCEPTED LATE, LATE_FLAG=1",
+              st == 200 and late_ack.get("status") == "ACCEPTED" and late_ack.get("late") is True
+              and late_ack.get("lateFlag") == 1 and late_ack.get("ingestMode") == "LATE",
+              "HTTP %s %s" % (st, late_ack))
         st, batches3 = call("GET", "/api/ingest-batches?limit=100")
         row = [x for x in batches3.get("items", []) if x["batchId"] == late_id]
-        check("out-of-window batch isolated as INGEST_BATCH REJECTED_TIME, no samples",
-              bool(row) and row[0].get("status") == "REJECTED_TIME", "%s" % (row[:1],))
+        check("late batch persisted as ACCEPTED/LATE with LATE_FLAG=1",
+              bool(row) and row[0].get("status") == "ACCEPTED" and row[0].get("late") is True
+              and row[0].get("lateFlag") == 1 and row[0].get("ingestMode") == "LATE", "%s" % (row[:1],))
         st, smp2 = call("GET", "/api/samples?batchId=%s" % late_id)
-        check("rejected batch has zero samples", smp2.get("total") == 0, "total=%s" % smp2.get("total"))
+        late_items = smp2.get("items", []) if isinstance(smp2, dict) else []
+        check("late batch stored its sample with LATE_FLAG=1",
+              smp2.get("total") == 1 and len(late_items) == 1 and late_items[0].get("lateFlag") == 1,
+              "total=%s items=%s" % (smp2.get("total"), late_items[:1]))
+        # 真正 TOO_OLD：7 天补传上限 + 1 小时缓冲 → 400；隔离状态按现行实现记 REJECTED_TOO_OLD。
+        too_old_id = "m1-too-old-" + str(int(time.time()))
+        too_old = {"batchId": too_old_id, "collectedAt": now_iso(-(604800 + 3600)), "configVersion": 1,
+                   "samples": [{"family": "host.stat", "resourceType": "HOST", "resourceId": host_id,
+                                "metric": "host.cpu.usage_percent", "value": 1.24, "unit": "%", "status": "OK"}]}
+        st, too_old_resp = call("POST", "/agent/report", too_old, h)
+        check("collectedAt beyond the 7-day replay window (-608400s) -> 400 TIME_TOO_OLD",
+              st == 400 and too_old_resp.get("code") == "TIME_TOO_OLD", "HTTP %s %s" % (st, too_old_resp))
+        st, batches4 = call("GET", "/api/ingest-batches?limit=100")
+        row = [x for x in batches4.get("items", []) if x["batchId"] == too_old_id]
+        check("too-old batch isolated as INGEST_BATCH REJECTED_TOO_OLD",
+              bool(row) and row[0].get("status") == "REJECTED_TOO_OLD", "%s" % (row[:1],))
+        st, old_samples = call("GET", "/api/samples?batchId=%s" % too_old_id)
+        check("too-old rejected batch has zero samples", old_samples.get("total") == 0, "total=%s" % old_samples.get("total"))
+        # 未来时钟仍严格拒绝：超前 3600s 超过 max-clock-skew-sec=180。
+        future_id = "m1-future-" + str(int(time.time()))
+        future = {"batchId": future_id, "collectedAt": now_iso(3600), "configVersion": 1,
+                  "samples": [{"family": "host.stat", "resourceType": "HOST", "resourceId": host_id,
+                               "metric": "host.cpu.usage_percent", "value": 1.25, "unit": "%", "status": "OK"}]}
+        st, future_resp = call("POST", "/agent/report", future, h)
+        check("future clock skew (+3600s) -> 400 TIME_OUT_OF_WINDOW",
+              st == 400 and future_resp.get("code") == "TIME_OUT_OF_WINDOW", "HTTP %s %s" % (st, future_resp))
+        st, batches5 = call("GET", "/api/ingest-batches?limit=100")
+        row = [x for x in batches5.get("items", []) if x["batchId"] == future_id]
+        check("future batch isolated as INGEST_BATCH REJECTED_TIME, no samples",
+              bool(row) and row[0].get("status") == "REJECTED_TIME", "%s" % (row[:1],))
+        st, future_samples = call("GET", "/api/samples?batchId=%s" % future_id)
+        check("future rejected batch has zero samples", future_samples.get("total") == 0,
+              "total=%s" % future_samples.get("total"))
         # wrong agent key → 401
         st, bad = call("POST", "/agent/report", body, {"X-Agent-Id": aid, "X-Agent-Key": "wrong-key-0123456789abcdef"})
         check("wrong X-Agent-Key -> 401 UNAUTHORIZED", st == 401 and bad.get("code") == "UNAUTHORIZED", "HTTP %s %s" % (st, bad))

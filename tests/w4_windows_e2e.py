@@ -81,7 +81,12 @@ def main():
     check('host ONLINE', h.get('status') == 'ONLINE', h.get('status'))
     s, ag = api.get('/api/agents'); al = ag.get('items', []) if isinstance(ag, dict) else ag
     a = [x for x in al if x.get('agentId') == AGENT_ID]
-    check('agent declares os.windows capability + protocol 1.4', bool(a) and 'os.windows' in (a[0].get('capabilities') or '') and 'upgrade.v1' in (a[0].get('capabilities') or ''), a[0].get('capabilities') if a else None)
+    caps = set((a[0].get('capabilities') if a else None) or [])
+    required_caps = {'os.windows', 'deep.v1', 'process.v1', 'commands.v1', 'agent.ping', 'host', 'db', 'probe'}
+    linux_only_caps = {'upgrade.v1', 'script.v1', 'exec.v2', 'proc.v1'}
+    check('agent declares os.windows/deep.v1/process.v1 and excludes Linux-only capabilities',
+          bool(a) and required_caps.issubset(caps) and caps.isdisjoint(linux_only_caps)
+          and 'os.linux' not in caps, sorted(caps))
     check('agent reports spool diagnostics', bool(a) and isinstance(a[0].get('spool'), dict), a[0].get('spool') if a else None)
     check('windows agent version is built main 0.1.0', bool(a) and a[0].get('version') == '0.1.0', a[0].get('version') if a else None)
 
@@ -124,28 +129,30 @@ def main():
         check('Windows process threads/memory OK', bool(th) and (th[0].get('value') or 0) >= 1 and bool(mm), (th[:1], mm[:1]))
         api.delete('/api/processes/%s' % pid)
 
-    # ----- commands: agent.ping; collect.now; script.run unsupported on Windows -----
+    # ----- commands: agent.ping; collect.now; script.run creation refused for Windows (no script.v1) -----
     s, c = api.post('/api/hosts/%s/commands' % host, {'type': 'agent.ping', 'timeoutSec': 20, 'expiresInSec': 60})
     check('create agent.ping 201', s == 201, (s, c))
     if s == 201:
         fin = wait(lambda: (lambda x: x if x.get('status') in ('SUCCEEDED','FAILED','TIMEOUT') else None)(api.get('/api/commands/%s' % c['id'])[1]), 45, 2)
-        check('agent.ping SUCCEEDED', bool(fin) and fin.get('status') == 'SUCCEEDED' and (fin.get('resultJson') or {}).get('pong') is True, fin)
+        check('agent.ping SUCCEEDED with protocol 1.4', bool(fin) and fin.get('status') == 'SUCCEEDED'
+              and (fin.get('resultJson') or {}).get('pong') is True
+              and (fin.get('resultJson') or {}).get('protocolVersion') == '1.4', fin)
     s, c = api.post('/api/hosts/%s/commands' % host, {'type': 'collect.now', 'params': {'target': 'HOST'}, 'timeoutSec': 20, 'expiresInSec': 60})
     if s == 201:
         fin = wait(lambda: (lambda x: x if x.get('status') in ('SUCCEEDED','FAILED','TIMEOUT') else None)(api.get('/api/commands/%s' % c['id'])[1]), 45, 2)
         check('collect.now SUCCEEDED on Windows', bool(fin) and fin.get('status') == 'SUCCEEDED', fin)
     else: check('collect.now create', False, (s, c))
-    # enable platform script switch + local Windows Agent allowScripts, restart, then verify explicit unsupported failure
+    # enable platform script switch + local Windows Agent allowScripts, restart; Windows 未声明 script.v1，
+    # 平台创建时必须 409 AGENT_UPGRADE_REQUIRED，不能把 script.run 派发给 Windows Agent。
     s, cfg = api.put('/api/system-config/agent_script_enabled', {'value': '1'})
     okcfg = (s == 200)
     set_allow_scripts(True); restart_agent()
     online = wait(lambda: (lambda x: x if x and x[0].get('status') == 'ONLINE' else None)([y for y in (api.get('/api/agents')[1].get('items', []) or []) if y.get('agentId') == AGENT_ID]), 40, 2)
     script = 'echo hi from windows'
     s, c = api.post('/api/hosts/%s/commands' % host, {'type': 'script.run', 'params': {'script': script, 'sha256': hashlib.sha256(script.encode()).hexdigest(), 'interpreter': 'sh'}, 'timeoutSec': 20, 'expiresInSec': 90})
-    if s == 201:
-        fin = wait(lambda: (lambda x: x if x.get('status') in ('SUCCEEDED','FAILED','TIMEOUT') else None)(api.get('/api/commands/%s' % c['id'])[1]), 45, 2)
-        check('Windows script.run explicitly FAILED SCRIPT_UNSUPPORTED_ON_WINDOWS', bool(fin) and fin.get('status') == 'FAILED' and fin.get('resultCode') == 'SCRIPT_UNSUPPORTED_ON_WINDOWS', {k: fin.get(k) for k in ('status','resultCode','resultMessage')} if fin else None)
-    else: check('script.run on Windows create', False, (s, c))
+    check('Windows script.run create rejected 409 AGENT_UPGRADE_REQUIRED (no script.v1 capability)',
+          s == 409 and isinstance(c, dict) and c.get('code') == 'AGENT_UPGRADE_REQUIRED'
+          and 'script.v1' in (c.get('message') or ''), (s, c))
     # restore defaults
     set_allow_scripts(False); restart_agent()
     if okcfg: api.put('/api/system-config/agent_script_enabled', {'value': '0'})
