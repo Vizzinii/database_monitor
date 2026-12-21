@@ -280,13 +280,8 @@ public final class AgentMain {
             // W4 复审 P1-6：Windows 不宣告 Linux-only 能力（script.v1/exec.v2/proc.v1/upgrade.v1），
             // 因此平台不会把脚本/服务控制/自升级任务派给无法执行的 Windows Agent；process.v1(进程监控)/deep.v1 保留。
             boolean windows = HostFacts.isWindows();
-            List<String> caps = new ArrayList<>(AgentProtocol.capabilitiesFor(windows));
-            caps.add("process.v1");
-            caps.add("deep.v1");
-            if (!windows) {
-                caps.add("upgrade.v1");
-            }
-            caps.add("os." + (windows ? "windows" : "linux"));
+            // 能力列表统一由 AgentProtocol.registrationCapabilities(windows) 生成，claim 请求体也使用同一列表。
+            List<String> caps = AgentProtocol.registrationCapabilities(windows);
             body.put("capabilities", caps);
             if (state.installTime != null) {
                 body.put("installTime", state.installTime);

@@ -29,4 +29,4 @@
   - Spring Boot 3.3.5 → 3.5.16、Jackson → 2.22.4、log4j → 2.26.1 后，全量扫描又发现 **Tomcat 10.1.55** 多条 CRITICAL/HIGH → 覆盖 `<tomcat.version>10.1.63</tomcat.version>`；
   - 最终 `osv_scan_result_v4.json`：**49/52 包 0 公告**；残留 3 条都在 Spring 6.2.19（spring-web GHSA-549f-4rpc-3rw9 MODERATE；spring-webmvc GHSA-j9f9-w8pj-32f8 CRITICAL、GHSA-pc63-qcmh-9cmg CRITICAL）——Spring 6.2.x 最新即 6.2.19，修复只在 Spring 7.0.9/Boot 4；本产品无 XsltView/无 Errors.getFieldErrors/SSE 非视图片段渲染，按前置条件不适用。**仍需用户/法务签字接受**（Gate 7 不满足）。
   - 详见 `docs/acceptance/W4-SBOM-CVE与安全报告_20261220.md`、`docs/acceptance/W4-复审整改记录_20261220.md`。
-- 升级后 server JUnit 251/251、Agent Linux 76/6 skip、Windows 76/15 skip，W4.1 38/38、W4.2 21/21、W4.5 38/38、复审 E2E 18/18、自升级 9/9×2 均通过。
+- 升级后 server JUnit 251/251、Agent Linux 77/6 skip、Windows 77/15 skip，W4.1 38/38、W4.2 21/21、W4.5 38/38、复审 E2E 18/18、自升级 9/9×2 均通过。

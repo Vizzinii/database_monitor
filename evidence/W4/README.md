@@ -24,3 +24,4 @@
 - 测试环境：Kylin V10 x86_64 2 vCPU 2.9GB；JDK 17.0.21.1；DM8 5237 (共享) / EXAMDB 5238；新 schema `DEMX_W4`；实例 `/home/demxdev/w4-fresh`，端口 18087。Windows 11 Home 26300 / JDK 17.0.21.1 / 12 logical CPU。
 - 秘密（admin.pass、master.key、meta.pass、enroll.key、sysdba、升级备份）仅在测试机 `/home/demxdev/w4-secrets`（700/600）与宿主机 `~/.dem-lab/w4/`（600），不在仓库/证据中。
 - 复算：见 `docs/acceptance/W4-阶段验收记录_20261220.md` §5；测试脚本 `tests/w4_*.py`。
+- **2026-12-21 二次复审 P3 尾项**：claim 能力列表与注册统一（`AgentProtocol.registrationCapabilities`）；Agent JUnit Linux **77 run/6 skip**、Windows **77 run/15 skip**；server 未改仍 251/251；文档残留字样修正，详见 `docs/acceptance/W4-二次复审尾项整改记录_20261221.md`。发布物 Agent 哈希更新（`SHA256SUMS.txt`）。

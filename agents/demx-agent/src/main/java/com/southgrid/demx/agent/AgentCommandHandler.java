@@ -190,7 +190,9 @@ public final class AgentCommandHandler implements AutoCloseable {
         JsonNode command;
         try {
             Map<String, Object> body = new LinkedHashMap<>();
-            body.put("capabilities", AgentProtocol.CAPABILITIES);
+            // 二次复审 P3-1：claim 请求体与注册/心跳使用同一份“运行期能力”列表（含 OS 过滤与 W4 能力），
+            // 不再直接使用仅含 W1/W2 基础项的 AgentProtocol.CAPABILITIES（服务端仍以注册落库能力为准）。
+            body.put("capabilities", AgentProtocol.registrationCapabilities(HostFacts.isWindows()));
             PlatformClient.Resp r = client.claimCommands(agentId.get(), agentKey.get(), body);
             if (r.status() == 404 || r.status() == 405) {
                 unsupported = true;

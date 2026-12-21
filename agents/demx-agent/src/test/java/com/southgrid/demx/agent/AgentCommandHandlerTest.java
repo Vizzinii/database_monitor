@@ -205,6 +205,25 @@ class AgentCommandHandlerTest {
             }
         }
         assertTrue(hasCommandsCap);
+        // 二次复审 P3-1：claim 请求体的 capabilities 必须与注册时的运行期能力完全一致（同一 helper 生成）。
+        List<String> expectedClaimCaps = AgentProtocol.registrationCapabilities(HostFacts.isWindows());
+        assertEquals(expectedClaimCaps.size(), claim.path("capabilities").size());
+        for (String expected : expectedClaimCaps) {
+            boolean found = false;
+            for (JsonNode c : claim.path("capabilities")) {
+                if (expected.equals(c.asText())) {
+                    found = true;
+                }
+            }
+            assertTrue(found, "claim capabilities missing " + expected);
+        }
+        if (!HostFacts.isWindows()) {
+            assertTrue(claim.path("capabilities").toString().contains("upgrade.v1"));
+            assertTrue(claim.path("capabilities").toString().contains("os.linux"));
+        } else {
+            assertFalse(claim.path("capabilities").toString().contains("script.v1"));
+            assertFalse(claim.path("capabilities").toString().contains("upgrade.v1"));
+        }
     }
 
     @Test

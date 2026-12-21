@@ -1,5 +1,6 @@
 package com.southgrid.demx.agent;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -26,6 +27,29 @@ class W4ReviewTest {
         // 共享常量自身保持不变（Linux 仍宣告）
         assertTrue(AgentProtocol.CAPABILITIES.contains("script.v1"));
         assertTrue(AgentProtocol.CAPABILITIES.contains("proc.v1"));
+    }
+
+    @Test
+    void registrationCapabilitiesAreConsistentForBothOsAndIncludeW4Caps() {
+        List<String> linux = AgentProtocol.registrationCapabilities(false);
+        assertTrue(linux.containsAll(List.of("script.v1", "exec.v2", "proc.v1", "upgrade.v1", "process.v1", "deep.v1")));
+        assertTrue(linux.contains("os.linux"));
+        assertFalse(linux.contains("os.windows"));
+        List<String> win = AgentProtocol.registrationCapabilities(true);
+        assertFalse(win.contains("script.v1"));
+        assertFalse(win.contains("exec.v2"));
+        assertFalse(win.contains("proc.v1"));
+        assertFalse(win.contains("upgrade.v1"));
+        assertTrue(win.containsAll(List.of("process.v1", "deep.v1", "commands.v1", "agent.ping", "os.windows")));
+        assertFalse(win.contains("os.linux"));
+        // capabilitiesFor 仅基础能力（不含 registrationCapabilities 追加的 W4 能力）
+        assertFalse(AgentProtocol.capabilitiesFor(false).contains("upgrade.v1"));
+        assertTrue(linux.containsAll(AgentProtocol.capabilitiesFor(false)));
+        // 注册/claim 同一来源：两次调用结果相同且独立可修改（返回新列表）
+        List<String> again = AgentProtocol.registrationCapabilities(true);
+        assertEquals(win, again);
+        again.add("mutated");
+        assertFalse(AgentProtocol.registrationCapabilities(true).contains("mutated"));
     }
 
     @Test

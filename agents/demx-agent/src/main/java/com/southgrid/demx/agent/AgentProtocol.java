@@ -31,6 +31,22 @@ public final class AgentProtocol {
         return caps;
     }
 
+    /**
+     * 统一的“运行期能力宣告”：注册/心跳与 /agent/commands/claim 请求体必须用同一份列表（二次复审 P3-1）。
+     * 在 capabilitiesFor(windows) 基础上追加 W4 能力：process.v1（进程监控）、deep.v1、upgrade.v1（仅非 Windows）、
+     * os.windows / os.linux。避免注册能力与 claim 请求体能力不一致。
+     */
+    public static List<String> registrationCapabilities(boolean windows) {
+        List<String> caps = new ArrayList<>(capabilitiesFor(windows));
+        caps.add("process.v1");
+        caps.add("deep.v1");
+        if (!windows) {
+            caps.add("upgrade.v1");
+        }
+        caps.add("os." + (windows ? "windows" : "linux"));
+        return caps;
+    }
+
     /** 命令白名单：W1 三个内置命令 + W3 受控 script.run（平台侧 agent_script_enabled 开关 + sha256 校验）。 */
     public static final Set<String> COMMANDS = Set.of("agent.ping", "agent.sync_config", "collect.now", "script.run",
         "process.start", "process.stop", "process.restart");
