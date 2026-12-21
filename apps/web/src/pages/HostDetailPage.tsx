@@ -127,10 +127,10 @@ export default function HostDetailPage() {
             resourceId={host.id}
             testId="host-trends"
             specs={[
-              { metric: 'host.cpu.usage_percent', title: 'CPU使用率趋势', unit: '%', color: '#2f6bff' },
-              { metric: 'host.memory.usage_percent', title: '内存使用率趋势', unit: '%', color: '#f08a24' },
-              { metric: 'host.swap.usage_percent', title: '交换区使用率趋势', unit: '%', color: '#e2a100' },
-              { metric: 'host.load.1m', title: '1分钟平均负载趋势', unit: '', color: '#18a07c' },
+              { metric: 'host.cpu.usage_percent', title: 'CPU使用率趋势', unit: '%', color: 'var(--blue)' },
+              { metric: 'host.memory.usage_percent', title: '内存使用率趋势', unit: '%', color: 'var(--orange)' },
+              { metric: 'host.swap.usage_percent', title: '交换区使用率趋势', unit: '%', color: 'var(--yellow)' },
+              { metric: 'host.load.1m', title: '1分钟平均负载趋势', unit: '', color: 'var(--ok)' },
             ]}
           />
 

@@ -1,0 +1,26 @@
+== baseline HEAD 36aa8c7 + new tests (server) ==
+[ERROR] Tests run: 9, Failures: 3, Errors: 0, Skipped: 0, Time elapsed: 0.147 s <<< FAILURE! -- in com.southgrid.demx.common.TrustedProxyTest
+[ERROR] Tests run: 27, Failures: 3, Errors: 0, Skipped: 0, Time elapsed: 1.558 s <<< FAILURE! -- in com.southgrid.demx.service.AlertEngineTest
+[ERROR] Tests run: 5, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.096 s <<< FAILURE! -- in com.southgrid.demx.service.W3LogicTest
+[ERROR] Tests run: 12, Failures: 3, Errors: 0, Skipped: 0, Time elapsed: 0.358 s <<< FAILURE! -- in com.southgrid.demx.web.AuthFilterTest
+[ERROR] Tests run: 3, Failures: 2, Errors: 0, Skipped: 0, Time elapsed: 0.372 s <<< FAILURE! -- in com.southgrid.demx.web.DemV2ControllerTest
+[ERROR]   TrustedProxyTest.explicitPortInForwardedHostIsUsedBeforeSchemeDefault:135 X-Forwarded-Port 缺失时应从 X-Forwarded-Host 提取显式端口 ==> expected: <8443> but was: <18080>
+[ERROR]   TrustedProxyTest.forwardedPortStillHasHighestPriorityAndInvalidPortFallsThrough:168 非法 X-Forwarded-Port 不应阻断 Host 显式端口解析 ==> expected: <8443> but was: <80>
+[ERROR]   TrustedProxyTest.standardNginxForwardedProtoAndHostWithoutPortDerivesDefaultPort:110 标准 Nginx 只传 X-Forwarded-Proto + X-Forwarded-Host 时应按 https 推 443，不能用反代本地端口 ==> expected: <443> but was: <18080>
+[ERROR]   AlertEngineTest.canViewEventHonorsDomainViewPermissionForHostAndDbEvents:927 无 host.view 时不得展示 HOST 告警 ==> expected: <false> but was: <true>
+[ERROR]   AlertEngineTest.customRoleWithAlertManageButNotSuperAdminCannotWriteIndependentRules:875 Expected com.southgrid.demx.common.ApiException to be thrown, but nothing was thrown.
+[ERROR]   AlertEngineTest.operatorWithAlertManageCannotWriteIndependentRules:855 Expected com.southgrid.demx.common.ApiException to be thrown, but nothing was thrown.
+[ERROR]   AuthFilterTest.forwardedHostExplicitPortIsAcceptedForCsrfOrigin:332 X-Forwarded-Host 的 :8443 应与 Origin 显式端口同源: {"code":"CSRF_INVALID","message":"CSRF 校验失败（缺少/错误令牌或非同一来源）","timestamp":"2026-12-22T00:26:46.750648165+08:00"} ==> expected: not <null>
+[ERROR]   AuthFilterTest.ipv6HostAndOriginAreComparedWithoutBrackets:380 IPv6 字面量带/不带方括号应视为同一主机: {"code":"CSRF_INVALID","message":"CSRF 校验失败（缺少/错误令牌或非同一来源）","timestamp":"2026-12-22T00:26:46.702658435+08:00"} ==> expected: not <null>
+[ERROR]   AuthFilterTest.trustedProxyWithOnlyForwardedProtoAndHostAcceptsSameOriginWrite:313 https 默认 443 应与 Origin 同源并放行 CSRF 写请求: {"code":"CSRF_INVALID","message":"CSRF 校验失败（缺少/错误令牌或非同一来源）","timestamp":"2026-12-22T00:26:46.694294541+08:00"} ==> expected: not <null>
+[ERROR] Tests run: 56, Failures: 12, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+
+== baseline HEAD 36aa8c7 + new tests (agent) ==
+[ERROR] Tests run: 5, Failures: 4, Errors: 0, Skipped: 0, Time elapsed: 0.060 s <<< FAILURE! -- in com.southgrid.demx.agent.AgentSqlGateTest
+[ERROR]   AgentSqlGateTest.commentCannotBypassReadOnlyGate:30->rejected:22 应拒绝: SELECT * FROM T FOR /*x*/ UPDATE ==> expected: not <null>
+[ERROR]   AgentSqlGateTest.executeSqlRejectsBypassBeforeOpeningConnection:77 expected: <true> but was: <false>
+[ERROR]   AgentSqlGateTest.literalsOrQuotedIdentifiersContainingIntoOrForUpdateAreAccepted:53->accepted:17 应放行: SELECT 'insert into x values(1)' AS note FROM DUAL ==> expected: <null> but was: <只读查询不允许 SELECT ... INTO>
+[ERROR]   AgentSqlGateTest.unclosedCommentStringOrIdentifierIsRejected:63->rejected:22 应拒绝: SELECT 1 FROM DUAL /* oops ==> expected: not <null>
+[ERROR] Tests run: 5, Failures: 4, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE

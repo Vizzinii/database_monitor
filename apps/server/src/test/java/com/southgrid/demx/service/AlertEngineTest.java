@@ -4,30 +4,43 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.southgrid.demx.common.ApiException;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.config.DemxProperties;
 import com.southgrid.demx.model.Models.AlertEvent;
 import com.southgrid.demx.model.Models.AlertRule;
 import com.southgrid.demx.model.Models.AlertRuleRequest;
 import com.southgrid.demx.model.Models.AlertState;
+import com.southgrid.demx.model.Models.Host;
 import com.southgrid.demx.model.Models.SampleInput;
 import com.southgrid.demx.store.AgentStore;
 import com.southgrid.demx.store.AlertStore;
 import com.southgrid.demx.store.ConfigStore;
+import com.southgrid.demx.store.IdentityStore;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
@@ -44,6 +57,7 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
 class AlertEngineTest {
     private InMemoryAlertStore store;
     private AlertEngine engine;
+    private AuditService permissionAudit;
     private final LocalDateTime t0 = LocalDateTime.of(2026, 12, 17, 23, 0, 0);
     private long ruleId;
 
@@ -129,7 +143,8 @@ class AlertEngineTest {
                     AlertRule old = rules.get(i);
                     rules.set(i, new AlertRule(r.id(), r.name(), r.targetType(), r.metric(), r.compareOp(),
                         r.thresholdValue(), r.consecutiveTimes(), r.durationSec(), r.severity(), r.enabled(),
-                        r.description(), r.createdAt(), r.updatedAt(), null, old.version() + 1));
+                        r.description(), r.createdAt(), r.updatedAt(), null, old.version() + 1,
+                        old.configId(), old.targetResourceId(), old.templateRuleId()));
                     return 1;
                 }
             }
@@ -283,14 +298,38 @@ class AlertEngineTest {
             0, "CRITICAL", true, "连续 3 次超 80% 告警")).get("id") instanceof Number n ? n.longValue() : 0L;
     }
 
+    @AfterEach
+    void tearDownAuthContext() {
+        AuthContext.clear();
+    }
+
     private AlertEngine newEngine() {
+        return newEngine(null, null);
+    }
+
+    private AlertEngine newEngine(PermissionService permissions, AuditService audit) {
         AgentStore agents = mock(AgentStore.class);
         ConfigStore configs = mock(ConfigStore.class);
         when(agents.findHostById(anyLong())).thenReturn(null);
         when(configs.findDb(anyLong())).thenReturn(null);
         PlatformTransactionManager txm = mock(PlatformTransactionManager.class);
         when(txm.getTransaction(any())).thenReturn(new org.springframework.transaction.support.SimpleTransactionStatus());
-        return new AlertEngine(store, agents, configs, new TimeService(new DemxProperties()), txm);
+        return new AlertEngine(store, agents, configs, new TimeService(new DemxProperties()), txm, permissions, audit);
+    }
+
+    private PermissionService login(boolean superAdmin, List<String> roles, String... perms) {
+        DemxProperties p = new DemxProperties();
+        p.getAuth().setEnabled(true);
+        permissionAudit = mock(AuditService.class);
+        IdentityStore identityStore = mock(IdentityStore.class);
+        when(identityStore.hostExists(anyLong())).thenReturn(true);
+        when(identityStore.dbExists(anyLong())).thenReturn(true);
+        when(identityStore.grantsOfUser(42L)).thenReturn(List.of(new IdentityStore.GrantRow("HOST", 1020L)));
+        PermissionService permissionService = new PermissionService(p, identityStore, permissionAudit);
+        PermissionService.CurrentUser user = new PermissionService.CurrentUser(42L, "operator", "运维员", "ACTIVE",
+            superAdmin, false, Set.of(perms), roles, true);
+        AuthContext.set(new AuthContext.Session(user, 1L, "csrf"));
+        return permissionService;
     }
 
     private List<SampleInput> hostSample(String status, Double value) {
@@ -802,6 +841,97 @@ class AlertEngineTest {
         eval(memSample(10.0), 6);
         assertEquals("ACTIVE", store.findEvent(active.id()).status(), "乱序非命中不得误恢复 ACTIVE");
         assertEquals(1, store.countActive());
+    }
+
+    // ------------------------------------------------------------------ R1.1 独立规则仅超级管理员可写
+
+    @Test
+    void operatorWithAlertManageCannotWriteIndependentRules() {
+        PermissionService perms = login(false, List.of("OPERATOR"), "alert.manage", "alert.view");
+        AlertEngine limited = newEngine(perms, permissionAudit);
+        AlertRuleRequest req = new AlertRuleRequest("操作员独立规则", "HOST", "host.cpu.usage_percent", ">", 80.0, 3,
+            0, "WARN", true, null);
+
+        ApiException created = assertThrows(ApiException.class, () -> limited.createRule(req));
+        assertEquals(HttpStatus.FORBIDDEN, created.status());
+        ApiException updated = assertThrows(ApiException.class, () -> limited.updateRule(ruleId, req));
+        assertEquals(HttpStatus.FORBIDDEN, updated.status());
+        ApiException deleted = assertThrows(ApiException.class, () -> limited.deleteRule(ruleId));
+        assertEquals(HttpStatus.FORBIDDEN, deleted.status());
+
+        verify(permissionAudit, times(3)).denied(eq("alert.manage"), eq("PERMISSION"),
+            eq("alert.manage:admin-only"), anyMap());
+        assertEquals(1, store.listRules().size(), "被拒的写操作不得新增独立规则");
+        assertEquals("主机 CPU 过高", store.findRule(ruleId).name(), "被拒的更新/删除不得改变现有独立规则");
+    }
+
+    @Test
+    void customRoleWithAlertManageButNotSuperAdminCannotWriteIndependentRules() {
+        PermissionService perms = login(false, List.of("ALERT_OPERATOR"), "alert.manage", "alert.view");
+        AlertEngine limited = newEngine(perms, permissionAudit);
+        AlertRuleRequest req = new AlertRuleRequest("自定义角色独立规则", "HOST", "host.cpu.usage_percent", ">", 80.0, 3,
+            0, "WARN", true, null);
+
+        assertThrows(ApiException.class, () -> limited.createRule(req));
+        assertThrows(ApiException.class, () -> limited.updateRule(ruleId, req));
+        assertThrows(ApiException.class, () -> limited.deleteRule(ruleId));
+
+        verify(permissionAudit, times(3)).denied(eq("alert.manage"), eq("PERMISSION"),
+            eq("alert.manage:admin-only"), anyMap());
+        assertEquals(1, store.listRules().size());
+        assertEquals("主机 CPU 过高", store.findRule(ruleId).name());
+    }
+
+    @Test
+    void configuredRuleSyncForOperatorWithAlertManageStaysAllowed() {
+        PermissionService perms = login(false, List.of("OPERATOR"), "alert.manage", "alert.view");
+        AlertEngine limited = newEngine(perms, permissionAudit);
+        Map<String, Object> created = limited.createConfiguredRule(new AlertRuleRequest("配置规则", "HOST",
+            "host.cpu.usage_percent", ">", 80.0, 3, 0, "WARN", true, null), 77L, 1020L, 88L);
+        assertEquals(77L, ((Number) created.get("configId")).longValue(), "配置生成规则仍走普通 alert.manage");
+        long configuredId = ((Number) created.get("id")).longValue();
+        Map<String, Object> updated = limited.updateConfiguredRule(configuredId, new AlertRuleRequest("配置规则-改",
+            "HOST", "host.cpu.usage_percent", ">", 90.0, 3, 0, "WARN", true, null));
+        assertEquals("配置规则-改", updated.get("name"));
+        assertEquals(77L, ((Number) updated.get("configId")).longValue());
+        verify(permissionAudit, never()).denied(anyString(), anyString(), any(), anyMap());
+    }
+
+    // ------------------------------------------------------------------ R1.4 告警可见性受资源域查看权限约束
+
+    @Test
+    void canViewEventHonorsDomainViewPermissionForHostAndDbEvents() {
+        PermissionService perms = mock(PermissionService.class);
+        when(perms.has("alert.view")).thenReturn(true);
+        when(perms.has("host.view")).thenReturn(true);
+        when(perms.has("db.view")).thenReturn(false);
+        when(perms.isSuperAdmin()).thenReturn(false);
+        when(perms.visibleHostIds()).thenReturn(Set.of(1020L));
+        when(perms.visibleDbIds()).thenReturn(Set.of(88L));
+        AgentStore agents = mock(AgentStore.class);
+        when(agents.findHostById(1020L)).thenReturn(new Host(1020L, "agent-1", "host-a", "Linux", "10", "x86_64",
+            4, 1024L, 2048L, "ONLINE", "10.0.0.1", null, null, t0, t0, t0, t0, t0));
+        ConfigStore configs = mock(ConfigStore.class);
+        PlatformTransactionManager txm = mock(PlatformTransactionManager.class);
+        AlertEngine limited = new AlertEngine(store, agents, configs, new TimeService(new DemxProperties()), txm,
+            perms, null);
+
+        AlertEvent hostEv = new AlertEvent(1L, 500L, "HOST", 1020L, "ACTIVE", t0, null, 90.0, 90.0, 3, t0, "msg",
+            t0, t0, "规则", "HOST", "host.cpu.usage_percent", ">", 80.0, "CRITICAL", 0, 3);
+        AlertEvent dbEv = new AlertEvent(2L, 500L, "DB", 88L, "ACTIVE", t0, null, 90.0, 90.0, 3, t0, "msg",
+            t0, t0, "规则", "DB", "db.tps", ">", 80.0, "CRITICAL", 0, 3);
+        assertTrue(limited.canViewEvent(hostEv), "有 host.view + alert.view 可见 HOST 告警");
+        assertFalse(limited.canViewEvent(dbEv), "无 db.view 时即使 DB 在授权范围内也不得展示 DB 告警");
+
+        when(perms.has("host.view")).thenReturn(false);
+        assertFalse(limited.canViewEvent(hostEv), "无 host.view 时不得展示 HOST 告警");
+    }
+
+    @Test
+    void canViewEventWithNullPermissionsDoesNotNpe() {
+        AlertEvent ev = new AlertEvent(1L, 500L, "DB", 88L, "ACTIVE", t0, null, 90.0, 90.0, 3, t0, "msg",
+            t0, t0, "规则", "DB", "db.tps", ">", 80.0, "CRITICAL", 0, 3);
+        assertTrue(engine.canViewEvent(ev));
     }
 
 }

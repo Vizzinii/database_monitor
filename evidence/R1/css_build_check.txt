@@ -1,0 +1,10 @@
+cssFile=index-zTxedInF.css
+plusColonSelectors=[]
+darkRuleFound=true
+darkVars={"bg":"#0d131f","card":"#151e2d","text":"#dbe4f3","subtle":"#1a2435","danger":"#ffb0b2"}
+darkVarCount=28
+colorSchemeLight=true
+cssLength=39249
+semanticRuleDeclarationsChecked=7
+remainingHardcodedLightColors=[]
+darkHasColorScheme=true

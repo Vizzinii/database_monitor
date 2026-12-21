@@ -1,0 +1,4 @@
+sha256=070ce9353f054dda4bc40dbf5c35c9c4570020ec7542c862ea041584cbf06dd4
+started_at=2026-12-22 00:19:16 CST
+jdk=openjdk version "17.0.21.1" 2026-11-17
+port=18088 schema=DEMX_R1 auth=true trustedProxies=127.0.0.1

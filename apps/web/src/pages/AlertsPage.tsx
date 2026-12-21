@@ -74,6 +74,7 @@ export default function AlertsPage() {
           <div className="alert-sum-sep" />
           <div className="alert-sum-item"><div className="alert-sum-num">{active.filter((e) => e.resourceType === 'DB').length}</div><div className="alert-sum-label">数据库告警</div></div>
           <div className="alert-sum-item"><div className="alert-sum-num">{active.filter((e) => e.resourceType === 'HOST').length}</div><div className="alert-sum-label">主机告警</div></div>
+          <div className="alert-sum-item"><div className="alert-sum-num">{active.filter((e) => e.resourceType === 'PROCESS').length}</div><div className="alert-sum-label">进程告警</div></div>
           <div className="toolbar-spacer" />
           <div className="alert-sum-note">规则 {rules.length} 条（启用 {rules.filter((r) => r.enabled).length} 条）</div>
           <button type="button" className="btn btn-primary" onClick={() => navigate('/alerts/rules')} data-testid="goto-rules-btn">管理告警规则</button>

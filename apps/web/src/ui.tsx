@@ -117,7 +117,7 @@ export function ProgressBar({ value, tone = 'blue', height = 4 }: { value: numbe
   );
 }
 
-export function Sparkline({ data, width = 240, height = 48, color = '#2f6bff' }: { data: (number | null)[]; width?: number; height?: number; color?: string }) {
+export function Sparkline({ data, width = 240, height = 48, color = 'var(--blue)' }: { data: (number | null)[]; width?: number; height?: number; color?: string }) {
   const pts = data.filter((d): d is number => d !== null && Number.isFinite(d));
   if (pts.length < 2) return <div className="spark-empty" style={{ width, height }}>暂无趋势</div>;
   const min = Math.min(...pts);

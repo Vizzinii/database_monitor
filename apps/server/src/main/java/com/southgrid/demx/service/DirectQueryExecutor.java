@@ -3,7 +3,7 @@ package com.southgrid.demx.service;
 import com.southgrid.demx.common.ApiException;
 import com.southgrid.demx.common.HostValidator;
 import com.southgrid.demx.common.JdbcParams;
-import com.southgrid.demx.common.SqlScript;
+import com.southgrid.demx.common.SqlReadOnlyGate;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.config.CryptoService;
 import com.southgrid.demx.model.Models.Credential;
@@ -20,7 +20,6 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -37,8 +36,6 @@ public class DirectQueryExecutor {
     private static final Logger log = LoggerFactory.getLogger(DirectQueryExecutor.class);
     public static final int MAX_ROWS_HARD = 2000;
     public static final int MAX_CELL_CHARS = 2000;
-    private static final Pattern READ_ONLY = Pattern.compile("(?is)^\\s*(select|with)\\b");
-    private static final Pattern LEADING_COMMENT = Pattern.compile("(?s)^\\s*(--[^\\n]*(\\n|$)|/\\*.*?\\*/)");
 
     public record QueryResult(boolean ok, List<String> columns, List<List<String>> rows, boolean truncated,
                               long elapsedMs, String errorText) {
@@ -54,37 +51,21 @@ public class DirectQueryExecutor {
         this.times = times;
     }
 
-    /** 去掉前导注释后判断是否为单条只读 SELECT/WITH；不合法抛 400。 */
+    /**
+     * R1.2：统一词法门禁（与 Agent SqlReadOnlyGate 同一规则）——注释替换成空格、字符串/标识符内容遮蔽、
+     * 未闭合拒绝、单条 SELECT/WITH、拒绝 FOR UPDATE 与 SELECT … INTO；返回值是去掉注释后的安全单语句。
+     */
     public static String requireReadOnlySql(String sql, String fieldName) {
-        if (sql == null || sql.isBlank()) {
-            throw ApiException.badRequest((fieldName == null ? "sql" : fieldName) + " 不能为空");
-        }
-        if (sql.length() > 20000) {
-            throw ApiException.badRequest("SQL 文本过长（上限 20000 字符）");
-        }
-        String stripped = sql.trim();
-        for (int i = 0; i < 20; i++) {
-            java.util.regex.Matcher m = LEADING_COMMENT.matcher(stripped);
-            if (!m.find()) {
-                break;
+        SqlReadOnlyGate.Result r = SqlReadOnlyGate.inspect(sql);
+        if (!r.ok()) {
+            String name = fieldName == null ? "sql" : fieldName;
+            String msg = r.error();
+            if ("SQL 不能为空".equals(msg)) {
+                throw ApiException.badRequest(name + " 不能为空");
             }
-            stripped = stripped.substring(m.end()).trim();
+            throw ApiException.badRequest(msg);
         }
-        if (!READ_ONLY.matcher(stripped).find()) {
-            throw ApiException.badRequest("仅允许只读 SELECT/WITH 查询；DML/DDL/存储过程不在 W3 范围");
-        }
-        // W3 审计整改 P1：只读门禁补齐——禁止 FOR UPDATE 与 SELECT ... INTO（否则 SELECT 可改数据/写变量）。
-        if (stripped.matches("(?is).*\\bfor\\s+update\\b.*")) {
-            throw ApiException.badRequest("只读查询不允许 FOR UPDATE");
-        }
-        if (stripped.matches("(?is).*\\binto\\b.*")) {
-            throw ApiException.badRequest("只读查询不允许 SELECT ... INTO");
-        }
-        List<String> statements = SqlScript.split(sql);
-        if (statements.size() != 1) {
-            throw ApiException.badRequest("只允许单条 SQL 语句（检测到 " + statements.size() + " 条）");
-        }
-        return statements.get(0);
+        return r.statement();
     }
 
     public QueryResult query(long dbInstanceId, String sql, int timeoutMs, int maxRows) {

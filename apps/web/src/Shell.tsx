@@ -49,6 +49,8 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // R1.4：主题切换同步 color-scheme，避免浏览器原生控件/滚动条仍按亮色渲染。
+    document.documentElement.style.colorScheme = theme;
     try { window.localStorage.setItem('demx.theme', theme); } catch { /* ignore */ }
   }, [theme]);
 

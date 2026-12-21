@@ -1,0 +1,355 @@
+{
+  "generatedAt": "2026-12-22 00:23:58",
+  "base": "http://127.0.0.1:18088",
+  "passed": 42,
+  "total": 42,
+  "checks": [
+    {
+      "name": "admin.superAdmin",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "roles.createdOrFound",
+      "pass": true,
+      "detail": "{'R1_DBVIEW': 1054, 'R1_HOSTALERT': 1057, 'R1_ALERTMGR': 1061, 'R1_SYSCFG': 1066}"
+    },
+    {
+      "name": "user.r1db.superAdmin=false",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "user.r1host.superAdmin=false",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "user.r1alertmgr.superAdmin=false",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "user.r1syscfg.superAdmin=false",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dashboard.r1db.status200",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "dashboard.r1db.flags",
+      "pass": true,
+      "detail": "{'status': 200, 'canViewHosts': False, 'canViewDatabases': True, 'canViewAlerts': False, 'hostsTotal': 0, 'databasesTotal': 0, 'recentAlertsCount': 0, 'alertsActiveTotal': 0}"
+    },
+    {
+      "name": "dashboard.r1db.unauthorizedDataEmpty",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "overview.r1db.status200",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "overview.r1db.flags",
+      "pass": true,
+      "detail": "{'status': 200, 'canViewHosts': False, 'canViewDatabases': True, 'canViewAlerts': False}"
+    },
+    {
+      "name": "dashboard.r1host.status200",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "dashboard.r1host.flags",
+      "pass": true,
+      "detail": "{'status': 200, 'canViewHosts': True, 'canViewDatabases': False, 'canViewAlerts': True, 'hostsTotal': 0, 'databasesTotal': 0, 'recentAlertsCount': 0, 'alertsActiveTotal': 0}"
+    },
+    {
+      "name": "dashboard.r1host.unauthorizedDataEmpty",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "overview.r1host.status200",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "overview.r1host.flags",
+      "pass": true,
+      "detail": "{'status': 200, 'canViewHosts': True, 'canViewDatabases': False, 'canViewAlerts': True}"
+    },
+    {
+      "name": "dashboard.r1syscfg.status200",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "dashboard.r1syscfg.flags",
+      "pass": true,
+      "detail": "{'status': 200, 'canViewHosts': False, 'canViewDatabases': False, 'canViewAlerts': False, 'hostsTotal': 0, 'databasesTotal': 0, 'recentAlertsCount': 0, 'alertsActiveTotal': 0}"
+    },
+    {
+      "name": "dashboard.r1syscfg.unauthorizedDataEmpty",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "overview.r1syscfg.status200",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "overview.r1syscfg.flags",
+      "pass": true,
+      "detail": "{'status': 200, 'canViewHosts': False, 'canViewDatabases': False, 'canViewAlerts': False}"
+    },
+    {
+      "name": "rule.adminCreate.status201",
+      "pass": true,
+      "detail": "{'status': 201, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "R1.1.alertmgr.create403",
+      "pass": true,
+      "detail": "{'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': None}"
+    },
+    {
+      "name": "R1.1.alertmgr.update403",
+      "pass": true,
+      "detail": "{'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': None}"
+    },
+    {
+      "name": "R1.1.alertmgr.delete403",
+      "pass": true,
+      "detail": "{'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': None}"
+    },
+    {
+      "name": "R1.1.ruleUnchangedAfterDenied",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "R1.1.syscfg.canList",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "R1.1.syscfg.update403",
+      "pass": true,
+      "detail": "{'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 system.config（或对象不在授权范围）', 'successful': None}"
+    },
+    {
+      "name": "R1.1.agentScriptStillZero",
+      "pass": true,
+      "detail": "agent_script_enabled=0"
+    },
+    {
+      "name": "R1.1.v2.encryptPwd",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': 'success', 'successful': True}"
+    },
+    {
+      "name": "R1.1.v2.getToken",
+      "pass": true,
+      "detail": "{'status': 200, 'code': None, 'message': 'success', 'successful': True}"
+    },
+    {
+      "name": "R1.1.v2.viewerMarkHistories403",
+      "pass": true,
+      "detail": "{'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': False}"
+    },
+    {
+      "name": "R1.1.v2.viewerSetAlertEnable403Not404",
+      "pass": true,
+      "detail": "{'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': False}"
+    },
+    {
+      "name": "R1.1.audit.alertManageAdminOnly>=3",
+      "pass": true,
+      "detail": "{'alert.manage': 2, 'alert.manage:admin-only': 6}"
+    },
+    {
+      "name": "R1.1.audit.alertManageMissingPermission>=2",
+      "pass": true,
+      "detail": "{'alert.manage': 2, 'alert.manage:admin-only': 6}"
+    },
+    {
+      "name": "R1.1.audit.systemConfigAdminOnly>=1",
+      "pass": true,
+      "detail": "{'system.config:admin-only': 2}"
+    },
+    {
+      "name": "R1.3.standardNginxSameOriginAccepted",
+      "pass": true,
+      "detail": "{'status': 201, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "R1.3.crossOriginRejected",
+      "pass": true,
+      "detail": "{'status': 403, 'code': 'CSRF_INVALID', 'message': 'CSRF 校验失败（缺少/错误令牌或非同一来源）', 'successful': None}"
+    },
+    {
+      "name": "R1.3.forwardedHostPortSameOriginAccepted",
+      "pass": true,
+      "detail": "{'status': 201, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "R1.3.wrongPortRejected",
+      "pass": true,
+      "detail": "{'status': 403, 'code': 'CSRF_INVALID', 'message': 'CSRF 校验失败（缺少/错误令牌或非同一来源）', 'successful': None}"
+    },
+    {
+      "name": "R1.3.ipv6SameOriginAccepted",
+      "pass": true,
+      "detail": "{'status': 201, 'code': None, 'message': None, 'successful': None}"
+    },
+    {
+      "name": "R1.3.ipv6CrossOriginRejected",
+      "pass": true,
+      "detail": "{'status': 403, 'code': 'CSRF_INVALID', 'message': 'CSRF 校验失败（缺少/错误令牌或非同一来源）', 'successful': None}"
+    }
+  ],
+  "responses": {
+    "dashboard.r1db": {
+      "status": 200,
+      "canViewHosts": false,
+      "canViewDatabases": true,
+      "canViewAlerts": false,
+      "hostsTotal": 0,
+      "databasesTotal": 0,
+      "recentAlertsCount": 0,
+      "alertsActiveTotal": 0
+    },
+    "overview.r1db": {
+      "status": 200,
+      "canViewHosts": false,
+      "canViewDatabases": true,
+      "canViewAlerts": false
+    },
+    "dashboard.r1host": {
+      "status": 200,
+      "canViewHosts": true,
+      "canViewDatabases": false,
+      "canViewAlerts": true,
+      "hostsTotal": 0,
+      "databasesTotal": 0,
+      "recentAlertsCount": 0,
+      "alertsActiveTotal": 0
+    },
+    "overview.r1host": {
+      "status": 200,
+      "canViewHosts": true,
+      "canViewDatabases": false,
+      "canViewAlerts": true
+    },
+    "dashboard.r1syscfg": {
+      "status": 200,
+      "canViewHosts": false,
+      "canViewDatabases": false,
+      "canViewAlerts": false,
+      "hostsTotal": 0,
+      "databasesTotal": 0,
+      "recentAlertsCount": 0,
+      "alertsActiveTotal": 0
+    },
+    "overview.r1syscfg": {
+      "status": 200,
+      "canViewHosts": false,
+      "canViewDatabases": false,
+      "canViewAlerts": false
+    },
+    "r11.alertmgr.create": {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "message": "权限不足：需要 alert.manage（或对象不在授权范围）",
+      "successful": null
+    },
+    "r11.alertmgr.update": {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "message": "权限不足：需要 alert.manage（或对象不在授权范围）",
+      "successful": null
+    },
+    "r11.alertmgr.delete": {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "message": "权限不足：需要 alert.manage（或对象不在授权范围）",
+      "successful": null
+    },
+    "r11.syscfg.update": {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "message": "权限不足：需要 system.config（或对象不在授权范围）",
+      "successful": null
+    },
+    "r11.v2.markAlertHistories": {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "message": "权限不足：需要 alert.manage（或对象不在授权范围）",
+      "successful": false
+    },
+    "r11.v2.setAlertEnable": {
+      "status": 403,
+      "code": "FORBIDDEN",
+      "message": "权限不足：需要 alert.manage（或对象不在授权范围）",
+      "successful": false
+    },
+    "audit.alert_manage_denied": {
+      "status": 200,
+      "total": 8,
+      "byResourceId": {
+        "alert.manage": 2,
+        "alert.manage:admin-only": 6
+      }
+    },
+    "audit.system_config_denied": {
+      "status": 200,
+      "total": 2,
+      "byResourceId": {
+        "system.config:admin-only": 2
+      }
+    },
+    "r13.nginxDefaultPortSameOrigin": {
+      "status": 201,
+      "code": null,
+      "message": null,
+      "successful": null
+    },
+    "r13.crossOriginRejected": {
+      "status": 403,
+      "code": "CSRF_INVALID",
+      "message": "CSRF 校验失败（缺少/错误令牌或非同一来源）",
+      "successful": null
+    },
+    "r13.forwardedHostPortSameOrigin": {
+      "status": 201,
+      "code": null,
+      "message": null,
+      "successful": null
+    },
+    "r13.wrongPortRejected": {
+      "status": 403,
+      "code": "CSRF_INVALID",
+      "message": "CSRF 校验失败（缺少/错误令牌或非同一来源）",
+      "successful": null
+    },
+    "r13.ipv6SameOrigin": {
+      "status": 201,
+      "code": null,
+      "message": null,
+      "successful": null
+    },
+    "r13.ipv6CrossOriginRejected": {
+      "status": 403,
+      "code": "CSRF_INVALID",
+      "message": "CSRF 校验失败（缺少/错误令牌或非同一来源）",
+      "successful": null
+    }
+  }
+}

@@ -193,7 +193,9 @@ public class AuthFilter extends OncePerRequestFilter {
             String expectedScheme = TrustedProxy.scheme(request, trustedCsv);
             String expectedHost = TrustedProxy.hostName(request, trustedCsv);
             int expectedPort = TrustedProxy.port(request, trustedCsv);
-            if (!scheme.equalsIgnoreCase(expectedScheme) || !host.equalsIgnoreCase(expectedHost)) {
+            // R1.3：URI.getHost() 对 IPv6 字面量可能带方括号，而 Forwarded/Host 名称已去括号；比较前统一剥离。
+            if (!scheme.equalsIgnoreCase(expectedScheme)
+                || !stripBrackets(host).equalsIgnoreCase(stripBrackets(expectedHost))) {
                 return false;
             }
             int port = uri.getPort();
@@ -206,6 +208,17 @@ public class AuthFilter extends OncePerRequestFilter {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    static String stripBrackets(String host) {
+        if (host == null) {
+            return null;
+        }
+        String h = host.trim();
+        if (h.length() >= 2 && h.startsWith("[") && h.endsWith("]")) {
+            return h.substring(1, h.length() - 1);
+        }
+        return h;
     }
 
     static String cookieValue(HttpServletRequest request, String name) {

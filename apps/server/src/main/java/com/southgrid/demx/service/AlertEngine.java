@@ -118,6 +118,17 @@ public class AlertEngine {
         if (!permissions.has("alert.view")) {
             return false;
         }
+        // R1.4 / P1-19：告警可见性还受对应资源域查看权限约束——无 db.view 不展示 DB 维度告警数/名称，
+        // 无 host.view 不展示 HOST/PROCESS 维度告警。否则 overview.databases.total=0 而 dbActive>0 自相矛盾。
+        if ("HOST".equals(e.resourceType()) || "PROCESS".equals(e.resourceType())) {
+            if (!permissions.has("host.view")) {
+                return false;
+            }
+        } else if ("DB".equals(e.resourceType())) {
+            if (!permissions.has("db.view")) {
+                return false;
+            }
+        }
         // 复审整改：已删除资源的历史事件仅超级管理员可读（即使受限用户仍持有旧的直授 ID，
         // 也不能通过无筛选列表/活动汇总看到已删资源的告警快照）。
         if (!permissions.isSuperAdmin() && !resourceExists(e.resourceType(), e.resourceId())) {
@@ -212,7 +223,13 @@ public class AlertEngine {
     private Map<String, Object> createRuleInternal(AlertRuleRequest req, Long configId, Long targetResourceId,
                                                     Long templateRuleId) {
         if (permissions != null) {
-            permissions.require("alert.manage");
+            if (configId == null) {
+                // R1.1：独立规则是全域生效配置，只持 alert.manage 的非超管角色不得新建。
+                permissions.requireSuperAdmin("alert.manage");
+            } else {
+                // 告警配置生成的规则仍按既有 alert.manage 语义同步。
+                permissions.require("alert.manage");
+            }
         }
         LocalDateTime now = times.now();
         AlertRule rule = validate(req, null, now);
@@ -268,6 +285,10 @@ public class AlertEngine {
                 throw ApiException.conflict("CONFIG_RULE_READONLY",
                     "该规则由告警配置 #" + existing.configId() + " 管理，请通过告警配置修改或停用");
             }
+            if (checkPermission && permissions != null && existing.configId() == null) {
+                // R1.1：独立规则修改仅超级管理员可做；配置生成规则仍走现有配置同步路径。
+                permissions.requireSuperAdmin("alert.manage");
+            }
             AlertRule rule = validate(req, existing, now);
             AlertRule saved = new AlertRule(id, rule.name(), rule.targetType(), rule.metric(), rule.compareOp(),
                 rule.thresholdValue(), rule.consecutiveTimes(), rule.durationSec(), rule.severity(), rule.enabled(),
@@ -310,6 +331,10 @@ public class AlertEngine {
             if (existing.configId() != null) {
                 throw ApiException.conflict("CONFIG_RULE_READONLY",
                     "该规则由告警配置 #" + existing.configId() + " 管理，请通过告警配置停用或删除");
+            }
+            if (permissions != null) {
+                // R1.1：仅独立规则可经此路径删除，且必须超级管理员；配置规则仍为 409。
+                permissions.requireSuperAdmin("alert.manage");
             }
             alerts.resolveActiveEventsForRule(id, now, "规则已删除，活动事件关闭");
             alerts.deleteStatesForRule(id);

@@ -133,10 +133,10 @@ export default function DatabaseDetailPage() {
               resourceId={db.id}
               testId="db-trends"
               specs={[
-                { metric: 'db.tps', title: 'TPS 趋势', unit: '/s', color: '#2f6bff' },
-                { metric: 'db.qps', title: 'QPS 趋势', unit: '/s', color: '#18a07c' },
-                { metric: 'db.sessions.total', title: '会话总数趋势', unit: '', color: '#f08a24' },
-                { metric: 'db.tablespace.usage_percent', title: '表空间总体使用率趋势', unit: '%', color: '#7a58d9' },
+                { metric: 'db.tps', title: 'TPS 趋势', unit: '/s', color: 'var(--blue)' },
+                { metric: 'db.qps', title: 'QPS 趋势', unit: '/s', color: 'var(--ok)' },
+                { metric: 'db.sessions.total', title: '会话总数趋势', unit: '', color: 'var(--orange)' },
+                { metric: 'db.tablespace.usage_percent', title: '表空间总体使用率趋势', unit: '%', color: 'var(--purple)' },
               ]}
             />
           </>

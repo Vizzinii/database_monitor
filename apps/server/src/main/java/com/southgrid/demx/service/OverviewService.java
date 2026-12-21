@@ -137,7 +137,9 @@ public class OverviewService {
         int n = Math.max(1, Math.min(limit, 50));
         Map<String, Map<String, Object>> groups = new LinkedHashMap<>();
         for (AlertEvent e : alertStore.listActiveEvents()) {
-            if (!permissions.canAccess("alert.view", e.resourceType(), e.resourceId())) {
+            // R1.4 / P1-19：统一走 AlertEngine 的可见性判断（含 alert.view、域权限、对象范围、
+            // 已删资源仅超管）；permissions == null（后台/测试）时 canViewEvent 内部已放行，不再 NPE。
+            if (!alerts.canViewEvent(e)) {
                 continue;
             }
             String key = e.resourceType() + ":" + e.resourceId();

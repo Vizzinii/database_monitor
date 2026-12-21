@@ -1,0 +1,5 @@
+2026-12-22T00:19:19.900+08:00  INFO 1725726 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V001__init.sql (39 statements)
+2026-12-22T00:19:19.920+08:00  INFO 1725726 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V002__stage2_alerts.sql (4 statements)
+2026-12-22T00:19:19.948+08:00  INFO 1725726 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V003__db_last_report.sql (3 statements)
+2026-12-22T00:19:20.100+08:00  INFO 1725726 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V004__w1_identity_audit.sql (51 statements)
+2026-12-22T00:19:20.130+08:00  INFO 1725726 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V005__w1_resource_groups.sql (6 statements)

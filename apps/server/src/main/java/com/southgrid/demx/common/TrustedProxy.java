@@ -120,7 +120,7 @@ public final class TrustedProxy {
     public static int port(HttpServletRequest request, String trustedCsv) {
         if (isTrusted(request, trustedCsv)) {
             String v = firstValue(request.getHeader("X-Forwarded-Port"));
-            if (v != null && v.length() <= 5 && v.matches("[0-9]{1,5}")) {
+            if (v != null && v.matches("[0-9]{1,5}")) {
                 try {
                     int p = Integer.parseInt(v);
                     if (p >= 1 && p <= 65535) {
@@ -130,7 +130,56 @@ public final class TrustedProxy {
                     // fall through
                 }
             }
+            // R1.3 ②：标准反代常只在 X-Forwarded-Host 带显式端口（含 [::1]:8443）
+            String forwardedHost = firstValue(request.getHeader("X-Forwarded-Host"));
+            if (forwardedHost != null && forwardedHost.length() <= 255) {
+                Integer hp = explicitPort(forwardedHost);
+                if (hp != null) {
+                    return hp;
+                }
+            }
+            // R1.3 ③：可信代理设置了 Forwarded-Proto 或 Forwarded-Host 但未指定端口 → 按协议默认端口
+            String proto = firstValue(request.getHeader("X-Forwarded-Proto"));
+            boolean hasProto = proto != null && ("http".equalsIgnoreCase(proto) || "https".equalsIgnoreCase(proto));
+            if (forwardedHost != null || hasProto) {
+                return "https".equalsIgnoreCase(scheme(request, trustedCsv)) ? 443 : 80;
+            }
         }
+        // R1.3 ④：直连/无转发头才回退容器本地端口
         return request.getServerPort();
+    }
+
+    /** 从 Host 值取显式 :port（仅数字 1-65535）；支持 "[::1]:8443" 与 "name:8443"。 */
+    static Integer explicitPort(String host) {
+        if (host == null || host.isEmpty()) {
+            return null;
+        }
+        String portPart = null;
+        if (host.startsWith("[")) {
+            int close = host.indexOf(']');
+            if (close <= 1) {
+                return null;
+            }
+            if (close + 1 < host.length()) {
+                if (host.charAt(close + 1) != ':') {
+                    return null;
+                }
+                portPart = host.substring(close + 2);
+            }
+        } else {
+            int colon = host.lastIndexOf(':');
+            if (colon > 0 && host.indexOf(':') == colon) {
+                portPart = host.substring(colon + 1);
+            }
+        }
+        if (portPart == null || !portPart.matches("[0-9]{1,5}")) {
+            return null;
+        }
+        try {
+            int p = Integer.parseInt(portPart);
+            return p >= 1 && p <= 65535 ? p : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

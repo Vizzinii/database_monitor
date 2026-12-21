@@ -1,0 +1,53 @@
+PASS admin.superAdmin
+admin ready, permissions=22
+PASS roles.createdOrFound | {'R1_DBVIEW': 1054, 'R1_HOSTALERT': 1057, 'R1_ALERTMGR': 1061, 'R1_SYSCFG': 1066}
+user r1db id=1069 finalPassword=set
+user r1host id=1075 finalPassword=set
+user r1alertmgr id=1081 finalPassword=set
+user r1syscfg id=1087 finalPassword=set
+PASS user.r1db.superAdmin=false
+r1db roles=['R1_DBVIEW'] perms=['db.view']
+PASS user.r1host.superAdmin=false
+r1host roles=['R1_HOSTALERT'] perms=['host.view', 'alert.view']
+PASS user.r1alertmgr.superAdmin=false
+r1alertmgr roles=['R1_ALERTMGR'] perms=['host.view', 'alert.view', 'alert.manage']
+PASS user.r1syscfg.superAdmin=false
+r1syscfg roles=['R1_SYSCFG'] perms=['system.config']
+PASS dashboard.r1db.status200 | {'status': 200, 'code': None, 'message': None, 'successful': None}
+PASS dashboard.r1db.flags | {'status': 200, 'canViewHosts': False, 'canViewDatabases': True, 'canViewAlerts': False, 'hostsTotal': 0, 'databasesTotal': 0, 'recentAlertsCount': 0, 'alertsActiveTotal': 0}
+PASS dashboard.r1db.unauthorizedDataEmpty
+PASS overview.r1db.status200 | {'status': 200, 'code': None, 'message': None, 'successful': None}
+PASS overview.r1db.flags | {'status': 200, 'canViewHosts': False, 'canViewDatabases': True, 'canViewAlerts': False}
+PASS dashboard.r1host.status200 | {'status': 200, 'code': None, 'message': None, 'successful': None}
+PASS dashboard.r1host.flags | {'status': 200, 'canViewHosts': True, 'canViewDatabases': False, 'canViewAlerts': True, 'hostsTotal': 0, 'databasesTotal': 0, 'recentAlertsCount': 0, 'alertsActiveTotal': 0}
+PASS dashboard.r1host.unauthorizedDataEmpty
+PASS overview.r1host.status200 | {'status': 200, 'code': None, 'message': None, 'successful': None}
+PASS overview.r1host.flags | {'status': 200, 'canViewHosts': True, 'canViewDatabases': False, 'canViewAlerts': True}
+PASS dashboard.r1syscfg.status200 | {'status': 200, 'code': None, 'message': None, 'successful': None}
+PASS dashboard.r1syscfg.flags | {'status': 200, 'canViewHosts': False, 'canViewDatabases': False, 'canViewAlerts': False, 'hostsTotal': 0, 'databasesTotal': 0, 'recentAlertsCount': 0, 'alertsActiveTotal': 0}
+PASS dashboard.r1syscfg.unauthorizedDataEmpty
+PASS overview.r1syscfg.status200 | {'status': 200, 'code': None, 'message': None, 'successful': None}
+PASS overview.r1syscfg.flags | {'status': 200, 'canViewHosts': False, 'canViewDatabases': False, 'canViewAlerts': False}
+PASS rule.adminCreate.status201 | {'status': 201, 'code': None, 'message': None, 'successful': None}
+rule_id=1143
+PASS R1.1.alertmgr.create403 | {'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': None}
+PASS R1.1.alertmgr.update403 | {'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': None}
+PASS R1.1.alertmgr.delete403 | {'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': None}
+PASS R1.1.ruleUnchangedAfterDenied | {'status': 200, 'code': None, 'message': None, 'successful': None}
+PASS R1.1.syscfg.canList | {'status': 200, 'code': None, 'message': None, 'successful': None}
+PASS R1.1.syscfg.update403 | {'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 system.config（或对象不在授权范围）', 'successful': None}
+PASS R1.1.agentScriptStillZero | agent_script_enabled=0
+PASS R1.1.v2.encryptPwd | {'status': 200, 'code': None, 'message': 'success', 'successful': True}
+PASS R1.1.v2.getToken | {'status': 200, 'code': None, 'message': 'success', 'successful': True}
+PASS R1.1.v2.viewerMarkHistories403 | {'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': False}
+PASS R1.1.v2.viewerSetAlertEnable403Not404 | {'status': 403, 'code': 'FORBIDDEN', 'message': '权限不足：需要 alert.manage（或对象不在授权范围）', 'successful': False}
+PASS R1.1.audit.alertManageAdminOnly>=3 | {'alert.manage': 2, 'alert.manage:admin-only': 6}
+PASS R1.1.audit.alertManageMissingPermission>=2 | {'alert.manage': 2, 'alert.manage:admin-only': 6}
+PASS R1.1.audit.systemConfigAdminOnly>=1 | {'system.config:admin-only': 2}
+PASS R1.3.standardNginxSameOriginAccepted | {'status': 201, 'code': None, 'message': None, 'successful': None}
+PASS R1.3.crossOriginRejected | {'status': 403, 'code': 'CSRF_INVALID', 'message': 'CSRF 校验失败（缺少/错误令牌或非同一来源）', 'successful': None}
+PASS R1.3.forwardedHostPortSameOriginAccepted | {'status': 201, 'code': None, 'message': None, 'successful': None}
+PASS R1.3.wrongPortRejected | {'status': 403, 'code': 'CSRF_INVALID', 'message': 'CSRF 校验失败（缺少/错误令牌或非同一来源）', 'successful': None}
+PASS R1.3.ipv6SameOriginAccepted | {'status': 201, 'code': None, 'message': None, 'successful': None}
+PASS R1.3.ipv6CrossOriginRejected | {'status': 403, 'code': 'CSRF_INVALID', 'message': 'CSRF 校验失败（缺少/错误令牌或非同一来源）', 'successful': None}
+SUMMARY passed=42/42

@@ -298,7 +298,9 @@ public class SystemConfigService implements ApplicationRunner {
 
     public Map<String, Object> update(String key, SystemConfigUpdateRequest req) {
         if (permissions != null) {
-            permissions.require("system.config");
+            // R1.1：系统配置可改 Agent 脚本/进程开关、service_key 与令牌 TTL 等全域安全参数；
+            // 仅持 system.config 权限点的非超管角色不得修改（先权限点再超管，均 403+DENIED）。
+            permissions.requireSuperAdmin("system.config");
         }
         if (key == null || !DEFAULTS.containsKey(key)) {
             throw ApiException.notFound("配置项不存在: " + key);

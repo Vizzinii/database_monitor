@@ -1048,6 +1048,8 @@ public class DemV2Controller {
             }
             case "getAlertConfig" -> alertConfigView(alertPlatform.getConfig(requiredLong(p, "id")), channelTypes());
             case "setAlertEnable" -> {
+                // R1.1：写动作先鉴权，不能因配置不存在先返回 404 而泄露存在性/绕过审计。
+                permissions.require(PermissionCatalog.ALERT_MANAGE);
                 long id = requiredLong(p, "id");
                 Boolean enable = boolParam(p, "enable");
                 if (enable == null) {
@@ -1058,6 +1060,8 @@ public class DemV2Controller {
                 yield alertConfigView(alertPlatform.getConfig(id), channelTypes());
             }
             case "markAlertHistories" -> {
+                // R1.1：即使事件已关闭会 0 条变更，也必须先校验 alert.manage（403+DENIED）。
+                permissions.require(PermissionCatalog.ALERT_MANAGE);
                 List<Long> ids = requiredIds(p, "ids", 100);
                 int changed = 0;
                 for (Long id : ids) {

@@ -280,4 +280,112 @@ class AuthFilterTest {
         assertNotNull(chain.getRequest());
         verify(auth, never()).validate(anyString());
     }
+
+    // ------------------------------------------------------------------ R1.3 反代端口 / IPv6 同源
+
+    private AuthFilter proxyFilter(String trustedProxies) {
+        props.getAuth().setTrustedProxies(trustedProxies);
+        return new AuthFilter(auth, new ObjectMapper(), new TimeService(props), audit, props);
+    }
+
+    private MockHttpServletRequest writeThroughProxy(String proto, String forwardedHost, String origin,
+                                                     String expectedCookie, int serverPort) {
+        MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/alert-rules");
+        req.setRemoteAddr("127.0.0.1");
+        req.setServerPort(serverPort);
+        req.addHeader("X-Forwarded-Proto", proto);
+        req.addHeader("X-Forwarded-Host", forwardedHost);
+        req.addHeader("Origin", origin);
+        req.setCookies(new Cookie("DEMX_SESSION", TOKEN), new Cookie("DEMX_CSRF", expectedCookie));
+        req.addHeader("X-CSRF-Token", expectedCookie);
+        return req;
+    }
+
+    @Test
+    void trustedProxyWithOnlyForwardedProtoAndHostAcceptsSameOriginWrite() throws Exception {
+        AuthFilter proxied = proxyFilter("127.0.0.1");
+        // 标准 Nginx：只设置 X-Forwarded-Proto + X-Forwarded-Host，无 X-Forwarded-Port
+        MockHttpServletRequest https = writeThroughProxy("https", "dem.example.com",
+            "https://dem.example.com", CSRF, 18080);
+        MockHttpServletResponse httpsRes = new MockHttpServletResponse();
+        MockFilterChain httpsChain = new MockFilterChain();
+        proxied.doFilter(https, httpsRes, httpsChain);
+        assertNotNull(httpsChain.getRequest(), "https 默认 443 应与 Origin 同源并放行 CSRF 写请求: "
+            + httpsRes.getContentAsString());
+
+        MockHttpServletRequest http = writeThroughProxy("http", "dem.example.com",
+            "http://dem.example.com", CSRF, 18080);
+        MockHttpServletResponse httpRes = new MockHttpServletResponse();
+        MockFilterChain httpChain = new MockFilterChain();
+        proxied.doFilter(http, httpRes, httpChain);
+        assertNotNull(httpChain.getRequest(), "http 默认 80 应同源放行: " + httpRes.getContentAsString());
+    }
+
+    @Test
+    void forwardedHostExplicitPortIsAcceptedForCsrfOrigin() throws Exception {
+        AuthFilter proxied = proxyFilter("127.0.0.1");
+        MockHttpServletRequest withPort = writeThroughProxy("https", "dem.example.com:8443",
+            "https://dem.example.com:8443", CSRF, 18080);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        proxied.doFilter(withPort, res, chain);
+        assertNotNull(chain.getRequest(), "X-Forwarded-Host 的 :8443 应与 Origin 显式端口同源: "
+            + res.getContentAsString());
+
+        MockHttpServletRequest wrongPort = writeThroughProxy("https", "dem.example.com:8443",
+            "https://dem.example.com:9443", CSRF, 18080);
+        MockHttpServletResponse wrongRes = new MockHttpServletResponse();
+        MockFilterChain wrongChain = new MockFilterChain();
+        proxied.doFilter(wrongPort, wrongRes, wrongChain);
+        assertEquals(403, wrongRes.getStatus(), "端口不同必须拒绝");
+        assertNull(wrongChain.getRequest());
+
+        MockHttpServletRequest omittedOriginPort = writeThroughProxy("https", "dem.example.com:8443",
+            "https://dem.example.com", CSRF, 18080);
+        MockHttpServletResponse omittedRes = new MockHttpServletResponse();
+        MockFilterChain omittedChain = new MockFilterChain();
+        proxied.doFilter(omittedOriginPort, omittedRes, omittedChain);
+        assertEquals(403, omittedRes.getStatus(), "Origin 省略端口=443，与转发 8443 不同源必须拒绝");
+        assertNull(omittedChain.getRequest());
+    }
+
+    @Test
+    void crossOriginAndCrossPortAreStillRejectedThroughTrustedProxy() throws Exception {
+        AuthFilter proxied = proxyFilter("127.0.0.1");
+        MockHttpServletRequest evil = writeThroughProxy("https", "dem.example.com",
+            "https://evil.example", CSRF, 18080);
+        MockHttpServletResponse evilRes = new MockHttpServletResponse();
+        MockFilterChain evilChain = new MockFilterChain();
+        proxied.doFilter(evil, evilRes, evilChain);
+        assertEquals(403, evilRes.getStatus(), "跨源必须拒绝");
+        assertNull(evilChain.getRequest());
+
+        MockHttpServletRequest otherPort = writeThroughProxy("https", "dem.example.com",
+            "https://dem.example.com:8443", CSRF, 18080);
+        MockHttpServletResponse otherPortRes = new MockHttpServletResponse();
+        MockFilterChain otherPortChain = new MockFilterChain();
+        proxied.doFilter(otherPort, otherPortRes, otherPortChain);
+        assertEquals(403, otherPortRes.getStatus(), "默认 443 与 Origin 8443 不同源必须拒绝");
+        assertNull(otherPortChain.getRequest());
+    }
+
+    @Test
+    void ipv6HostAndOriginAreComparedWithoutBrackets() throws Exception {
+        AuthFilter proxied = proxyFilter("127.0.0.1");
+        MockHttpServletRequest same = writeThroughProxy("https", "[::1]:8443",
+            "https://[::1]:8443", CSRF, 18080);
+        MockHttpServletResponse sameRes = new MockHttpServletResponse();
+        MockFilterChain sameChain = new MockFilterChain();
+        proxied.doFilter(same, sameRes, sameChain);
+        assertNotNull(sameChain.getRequest(), "IPv6 字面量带/不带方括号应视为同一主机: "
+            + sameRes.getContentAsString());
+
+        MockHttpServletRequest cross = writeThroughProxy("https", "[::1]:8443",
+            "https://[::2]:8443", CSRF, 18080);
+        MockHttpServletResponse crossRes = new MockHttpServletResponse();
+        MockFilterChain crossChain = new MockFilterChain();
+        proxied.doFilter(cross, crossRes, crossChain);
+        assertEquals(403, crossRes.getStatus(), "IPv6 跨源必须拒绝");
+        assertNull(crossChain.getRequest());
+    }
 }

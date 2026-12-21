@@ -28,13 +28,13 @@ final class CustomMonitorExecutor {
     static Execution executeSql(DbCollector.DbTarget target, String sql, int timeoutMs, long startedAt) {
         long t0 = System.currentTimeMillis();
         String s = sql == null ? "" : sql.trim();
-        // W3 审计整改 P0-3：与平台 DirectQueryExecutor 对齐——去掉前导注释后再判断，单条 SELECT/WITH，
-        // 并拒绝 FOR UPDATE / SELECT ... INTO（此前 startsWith("--") 直接放行可被注释绕过）。
-        String gateError = readOnlyGate(s);
-        if (gateError != null) {
-            return new Execution("FAILED", null, null, gateError, System.currentTimeMillis() - t0);
+        // R1.2：与服务端同一套词法门禁（注释替换为空格、字面量/标识符遮蔽、未闭合拒绝、单条只读）。
+        SqlReadOnlyGate.Result gate = SqlReadOnlyGate.inspect(s);
+        if (!gate.ok()) {
+            return new Execution("FAILED", null, null, gate.error(), System.currentTimeMillis() - t0);
         }
-        s = stripLeadingComments(s);
+        // 实际执行去掉注释后的安全单语句（保留原始字面量），不是只拿 setReadOnly 兜底。
+        s = gate.statement();
         try {
             Class.forName("dm.jdbc.driver.DmDriver");
             DriverManager.setLoginTimeout(5);
@@ -83,119 +83,15 @@ final class CustomMonitorExecutor {
         }
     }
 
-    /** 去掉前导 SQL 注释（-- 行注释、块注释）。 */
-    static String stripLeadingComments(String sql) {
-        String s = sql == null ? "" : sql.trim();
-        for (int i = 0; i < 20; i++) {
-            if (s.startsWith("--")) {
-                int nl = s.indexOf('\n');
-                if (nl < 0) {
-                    return "";
-                }
-                s = s.substring(nl + 1).trim();
-            } else if (s.startsWith("/*")) {
-                int e = s.indexOf("*/");
-                if (e < 0) {
-                    return "";
-                }
-                s = s.substring(e + 2).trim();
-            } else {
-                break;
-            }
-        }
-        return s;
-    }
-
-    /** 返回校验错误文本；null 表示通过（仅单条只读 SELECT/WITH，不含 FOR UPDATE / INTO）。 */
+    /** 返回校验错误文本；null 表示通过（与服务端 DirectQueryExecutor 使用同一词法规则）。 */
     static String readOnlyGate(String sql) {
-        if (sql == null || sql.isBlank()) {
-            return "SQL 不能为空";
-        }
-        String s = stripLeadingComments(sql);
-        if (s.isEmpty()) {
-            return "SQL 不能为空";
-        }
-        String lower = s.toLowerCase(java.util.Locale.ROOT);
-        if (!(lower.startsWith("select") || lower.startsWith("with"))) {
-            return "仅允许只读 SELECT/WITH 查询";
-        }
-        if (lower.matches("(?s).*\\bfor\\s+update\\b.*")) {
-            return "只读查询不允许 FOR UPDATE";
-        }
-        if (lower.matches("(?s).*\\binto\\b.*")) {
-            return "只读查询不允许 SELECT ... INTO";
-        }
-        if (hasMultipleStatements(s)) {
-            return "只允许单条 SQL 语句";
-        }
-        return null;
+        SqlReadOnlyGate.Result r = SqlReadOnlyGate.inspect(sql);
+        return r.ok() ? null : r.error();
     }
 
-    /** 引号感知的简单语句计数：忽略 '-' '-' 行注释与 '/*' 块注释中的分号；多于 1 条非空语句为违规。 */
+    /** 引号/注释感知的语句计数（与 inspect 同一词法规则）。 */
     static boolean hasMultipleStatements(String s) {
-        int count = 0;
-        boolean has = false;
-        boolean single = false;
-        boolean dquote = false;
-        boolean lineComment = false;
-        boolean blockComment = false;
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            char n = i + 1 < s.length() ? s.charAt(i + 1) : 0;
-            if (lineComment) {
-                if (c == '\n') {
-                    lineComment = false;
-                }
-                continue;
-            }
-            if (blockComment) {
-                if (c == '*' && n == '/') {
-                    blockComment = false;
-                    i++;
-                }
-                continue;
-            }
-            if (!single && !dquote) {
-                if (c == '-' && n == '-') {
-                    lineComment = true;
-                    i++;
-                    continue;
-                }
-                if (c == '/' && n == '*') {
-                    blockComment = true;
-                    i++;
-                    continue;
-                }
-            }
-            if (c == '\'' && !dquote) {
-                if (single && n == '\'') { // SQL 转义 ''
-                    i++;
-                    continue;
-                }
-                single = !single;
-                has = true;
-                continue;
-            }
-            if (c == '"' && !single) {
-                dquote = !dquote;
-                has = true;
-                continue;
-            }
-            if (c == ';' && !single && !dquote) {
-                if (has) {
-                    count++;
-                }
-                has = false;
-                continue;
-            }
-            if (!Character.isWhitespace(c)) {
-                has = true;
-            }
-        }
-        if (has) {
-            count++;
-        }
-        return count > 1;
+        return SqlReadOnlyGate.hasMultipleStatements(s);
     }
 
     /** 脚本执行（自定义监控 SCRIPT）：委托 ScriptExecutor（argv 无 shell 拼接）；超时杀进程树；stdout 上限 3000 字符。 */

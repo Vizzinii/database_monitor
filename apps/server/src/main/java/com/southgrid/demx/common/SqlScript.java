@@ -3,7 +3,11 @@ package com.southgrid.demx.common;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 极简 SQL 脚本切分：忽略 -- 行注释与 /* * / 块注释，按引号外的分号切分。 */
+/**
+ * 极简 SQL 脚本切分：忽略 -- 行注释与 / * * / 块注释，按引号外的分号切分。
+ * R1.2：注释替换成一个空格（不能直接删除，否则 {@code FOR/*x*}{@code /UPDATE} 会粘成一个词绕过门禁）；
+ * 单引号字符串与双引号标识符中的分号、{@code ''}/{@code ""} 转义保持原样。
+ */
 public final class SqlScript {
     private SqlScript() {
     }
@@ -25,6 +29,7 @@ public final class SqlScript {
             if (inLineComment) {
                 if (c == '\n') {
                     inLineComment = false;
+                    current.append('\n');
                 }
                 continue;
             }
@@ -38,11 +43,13 @@ public final class SqlScript {
             if (!inSingle && !inDouble) {
                 if (c == '-' && next == '-') {
                     inLineComment = true;
+                    current.append(' ');
                     i++;
                     continue;
                 }
                 if (c == '/' && next == '*') {
                     inBlockComment = true;
+                    current.append(' ');
                     i++;
                     continue;
                 }
@@ -58,6 +65,11 @@ public final class SqlScript {
                 continue;
             }
             if (c == '"' && !inSingle) {
+                if (inDouble && next == '"') {
+                    current.append(c).append(next);
+                    i++;
+                    continue;
+                }
                 inDouble = !inDouble;
                 current.append(c);
                 continue;

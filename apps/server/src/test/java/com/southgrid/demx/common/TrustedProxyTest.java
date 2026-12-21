@@ -95,4 +95,97 @@ class TrustedProxyTest {
         assertEquals("http", TrustedProxy.scheme(req, trusted));
         assertEquals(80, TrustedProxy.port(req, trusted));
     }
+
+    // ------------------------------------------------------------------ R1.3 标准反代端口优先级 / IPv6
+
+    @Test
+    void standardNginxForwardedProtoAndHostWithoutPortDerivesDefaultPort() {
+        MockHttpServletRequest https = new MockHttpServletRequest();
+        https.setRemoteAddr("127.0.0.1");
+        https.setServerPort(18080);
+        https.addHeader("X-Forwarded-Proto", "https");
+        https.addHeader("X-Forwarded-Host", "dem.example.com");
+        assertEquals("https", TrustedProxy.scheme(https, "127.0.0.1"));
+        assertEquals("dem.example.com", TrustedProxy.hostName(https, "127.0.0.1"));
+        assertEquals(443, TrustedProxy.port(https, "127.0.0.1"),
+            "标准 Nginx 只传 X-Forwarded-Proto + X-Forwarded-Host 时应按 https 推 443，不能用反代本地端口");
+
+        MockHttpServletRequest http = new MockHttpServletRequest();
+        http.setRemoteAddr("127.0.0.1");
+        http.setServerPort(18080);
+        http.addHeader("X-Forwarded-Proto", "http");
+        http.addHeader("X-Forwarded-Host", "dem.example.com");
+        assertEquals(80, TrustedProxy.port(http, "127.0.0.1"));
+        // 仅 Host 转发头也应推导默认端口（scheme 取 request.getScheme()=http）
+        MockHttpServletRequest hostOnly = new MockHttpServletRequest();
+        hostOnly.setRemoteAddr("127.0.0.1");
+        hostOnly.setServerPort(18080);
+        hostOnly.addHeader("X-Forwarded-Host", "dem.example.com");
+        assertEquals(80, TrustedProxy.port(hostOnly, "127.0.0.1"));
+    }
+
+    @Test
+    void explicitPortInForwardedHostIsUsedBeforeSchemeDefault() {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.setRemoteAddr("127.0.0.1");
+        req.setServerPort(18080);
+        req.addHeader("X-Forwarded-Proto", "https");
+        req.addHeader("X-Forwarded-Host", "dem.example.com:8443");
+        assertEquals("dem.example.com", TrustedProxy.hostName(req, "127.0.0.1"));
+        assertEquals(8443, TrustedProxy.port(req, "127.0.0.1"),
+            "X-Forwarded-Port 缺失时应从 X-Forwarded-Host 提取显式端口");
+
+        MockHttpServletRequest ipv6 = new MockHttpServletRequest();
+        ipv6.setRemoteAddr("127.0.0.1");
+        ipv6.addHeader("X-Forwarded-Proto", "https");
+        ipv6.addHeader("X-Forwarded-Host", "[::1]:8443");
+        assertEquals("::1", TrustedProxy.hostName(ipv6, "127.0.0.1"));
+        assertEquals(8443, TrustedProxy.port(ipv6, "127.0.0.1"),
+            "IPv6 转发主机的方括号端口必须解析");
+
+        MockHttpServletRequest ipv6NoPort = new MockHttpServletRequest();
+        ipv6NoPort.setRemoteAddr("127.0.0.1");
+        ipv6NoPort.addHeader("X-Forwarded-Proto", "https");
+        ipv6NoPort.addHeader("X-Forwarded-Host", "[::1]");
+        assertEquals("::1", TrustedProxy.hostName(ipv6NoPort, "127.0.0.1"));
+        assertEquals(443, TrustedProxy.port(ipv6NoPort, "127.0.0.1"));
+    }
+
+    @Test
+    void forwardedPortStillHasHighestPriorityAndInvalidPortFallsThrough() {
+        MockHttpServletRequest explicit = new MockHttpServletRequest();
+        explicit.setRemoteAddr("127.0.0.1");
+        explicit.addHeader("X-Forwarded-Proto", "https");
+        explicit.addHeader("X-Forwarded-Host", "dem.example.com:8443");
+        explicit.addHeader("X-Forwarded-Port", "9443");
+        assertEquals(9443, TrustedProxy.port(explicit, "127.0.0.1"), "合法 X-Forwarded-Port 优先级最高");
+
+        MockHttpServletRequest invalid = new MockHttpServletRequest();
+        invalid.setRemoteAddr("127.0.0.1");
+        invalid.addHeader("X-Forwarded-Proto", "https");
+        invalid.addHeader("X-Forwarded-Host", "dem.example.com:8443");
+        invalid.addHeader("X-Forwarded-Port", "notaport");
+        assertEquals(8443, TrustedProxy.port(invalid, "127.0.0.1"),
+            "非法 X-Forwarded-Port 不应阻断 Host 显式端口解析");
+
+        MockHttpServletRequest invalidAndNoHostPort = new MockHttpServletRequest();
+        invalidAndNoHostPort.setRemoteAddr("127.0.0.1");
+        invalidAndNoHostPort.setServerPort(18080);
+        invalidAndNoHostPort.addHeader("X-Forwarded-Proto", "https");
+        invalidAndNoHostPort.addHeader("X-Forwarded-Host", "dem.example.com");
+        invalidAndNoHostPort.addHeader("X-Forwarded-Port", "70000");
+        assertEquals(443, TrustedProxy.port(invalidAndNoHostPort, "127.0.0.1"));
+    }
+
+    @Test
+    void portFromForwardedHostIsIgnoredFromUntrustedSource() {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.setRemoteAddr("203.0.113.9");
+        req.setServerPort(18080);
+        req.addHeader("X-Forwarded-Proto", "https");
+        req.addHeader("X-Forwarded-Host", "evil.example:8443");
+        assertEquals(18080, TrustedProxy.port(req, "127.0.0.1"),
+            "不可信来源的转发主机/端口不得影响端口推导");
+        assertEquals(18080, TrustedProxy.port(req, ""));
+    }
 }

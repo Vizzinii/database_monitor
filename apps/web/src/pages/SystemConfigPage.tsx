@@ -10,7 +10,7 @@ import { SystemTabs } from './SystemTabs';
 /** 系统管理 → 系统配置最小页（对齐 W0-A 03-system-config-servicekey.png 的列：配置项 / 属性值 / 默认值 / 描述）。 */
 export default function SystemConfigPage() {
   const toast = useToast();
-  const { markUpdated, reloadConfig } = useShell();
+  const { markUpdated, reloadConfig, me } = useShell();
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<SystemConfigItem | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(null);
@@ -94,7 +94,7 @@ export default function SystemConfigPage() {
                         <td>{c.masked ? '******' : (c.defaultValue || '—')}</td>
                         <td className="small">{c.description || '—'}</td>
                         <td>{c.masked ? '—' : fmtTime(c.updatedAt)}</td>
-                        <td>{c.editable ? <button type="button" className="link-btn" onClick={() => setEditing(c)} data-testid={`config-edit-${c.configKey}`}>修改</button> : <span className="muted">只读</span>}</td>
+                        <td>{c.editable && me.superAdmin ? <button type="button" className="link-btn" onClick={() => setEditing(c)} data-testid={`config-edit-${c.configKey}`}>修改</button> : <span className="muted">{c.editable ? '仅超级管理员' : '只读'}</span>}</td>
                       </tr>
                     ))}
                   </React.Fragment>

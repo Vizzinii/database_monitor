@@ -20,6 +20,17 @@ export default function DashboardPage() {
   useRefreshOnTick(reload);
   const ov = data?.ov; const map = data?.map;
   const nodes = (map?.nodes || []).filter((n) => !typeFilter || n.resourceType === typeFilter);
+  // R1.4 / P1-19：按域权限标志渲染；未授权类别不渲染（不显示假 0）。旧响应缺少标志时按有权限处理。
+  const canHost = ov ? ov.canViewHosts !== false : false;
+  const canDb = ov ? ov.canViewDatabases !== false : false;
+  const canAlert = ov ? ov.canViewAlerts !== false : false;
+  const alertTypeParts = canAlert
+    ? [
+      canHost ? `主机 ${ov!.alerts.hostActive}` : null,
+      canDb ? `数据库 ${ov!.alerts.dbActive}` : null,
+      canHost ? `进程 ${ov!.alerts.processActive ?? 0}` : null,
+    ].filter(Boolean).join(' · ')
+    : '';
 
   const nodeTone = (n: ResourceMapNode) => {
     if (n.activeAlerts > 0) return 'err';
@@ -52,27 +63,27 @@ export default function DashboardPage() {
             <section className="card w2-card" data-testid="dashboard-overview">
               <div className="card-title">基础大盘 · 资源总览</div>
               <div className="w2-stat-row" style={{ marginTop: 10 }}>
-                <div className="w2-stat" onClick={() => navigate('/hosts')}>
+                {canHost && <div className="w2-stat" onClick={() => navigate('/hosts')} data-testid="dashboard-host-card">
                   <div className="w2-stat-label">主机</div><div className="w2-stat-num">{ov.hosts.total}</div>
-                  <div className="small muted">正常 {ov.hosts.normal} · 告警 {ov.hosts.warning} · 未知 {ov.hosts.unknown}</div>
-                </div>
-                <div className="w2-stat" onClick={() => navigate('/databases')}>
+                  <div className="small muted">正常 {ov.hosts.normal} · 告警 {ov.hosts.warning} · 离线 {ov.hosts.offline} · 未知 {ov.hosts.unknown}</div>
+                </div>}
+                {canDb && <div className="w2-stat" onClick={() => navigate('/databases')} data-testid="dashboard-db-card">
                   <div className="w2-stat-label">数据库</div><div className="w2-stat-num">{ov.databases.total}</div>
-                  <div className="small muted">正常 {ov.databases.normal} · 告警 {ov.databases.warning} · 停止 {ov.databases.stopped}</div>
-                </div>
-                <div className="w2-stat" onClick={() => navigate('/processes')}>
+                  <div className="small muted">正常 {ov.databases.normal} · 告警 {ov.databases.warning} · 停止 {ov.databases.stopped} · 禁用 {ov.databases.disabled} · 未知 {ov.databases.unknown}</div>
+                </div>}
+                {canHost && <div className="w2-stat" onClick={() => navigate('/processes')} data-testid="dashboard-process-card">
                   <div className="w2-stat-label">受管进程</div><div className="w2-stat-num">{ov.processes.total}</div>
                   <div className="small muted">运行 {ov.processes.running} · 未运行 {ov.processes.stopped} · 未知 {ov.processes.unknown}</div>
-                </div>
-                <div className="w2-stat" onClick={() => navigate('/alerts')}>
+                </div>}
+                {canAlert && <div className="w2-stat" onClick={() => navigate('/alerts')} data-testid="dashboard-alert-card">
                   <div className="w2-stat-label">未恢复告警</div><div className="w2-stat-num">{ov.alerts.activeTotal}</div>
-                  <div className="small muted">主机 {ov.alerts.hostActive} · 数据库 {ov.alerts.dbActive} · 进程 {ov.alerts.processActive ?? 0}</div>
-                </div>
+                  <div className="small muted">{alertTypeParts || '当前账号无资源域告警查看权限'}</div>
+                </div>}
               </div>
             </section>
 
             <div className="w2-grid" style={{ marginTop: 12 }}>
-              <section className="card w2-card" data-testid="dashboard-top-alerts">
+              {canAlert && <section className="card w2-card" data-testid="dashboard-top-alerts">
                 <div className="card-title">告警 TOP 对象（未恢复）</div>
                 {(data?.top || []).length === 0 ? <EmptyState>暂无未恢复告警</EmptyState> : (
                   <table className="table">
@@ -86,7 +97,7 @@ export default function DashboardPage() {
                       </tr>))}</tbody>
                   </table>
                 )}
-              </section>
+              </section>}
 
               <section className="card w2-card" data-testid="dashboard-resource-map">
                 <div className="card-title">资源云点图</div>
@@ -126,14 +137,14 @@ export default function DashboardPage() {
                 </div>
                 <TrendSection resourceType={selected.resourceType} resourceId={selected.resourceId} testId="dashboard-trend"
                   specs={selected.resourceType === 'HOST' ? [
-                    { metric: 'host.cpu.usage_percent', title: 'CPU 使用率', unit: '%', color: '#2f6bff' },
-                    { metric: 'host.memory.usage_percent', title: '内存使用率', unit: '%', color: '#18a07c' },
+                    { metric: 'host.cpu.usage_percent', title: 'CPU 使用率', unit: '%', color: 'var(--blue)' },
+                    { metric: 'host.memory.usage_percent', title: '内存使用率', unit: '%', color: 'var(--ok)' },
                   ] : selected.resourceType === 'PROCESS' ? [
-                    { metric: 'process.cpu.usage_percent', title: '进程 CPU 使用率', unit: '%', color: '#2f6bff' },
-                    { metric: 'process.memory.usage_percent', title: '进程内存占用率', unit: '%', color: '#18a07c' },
+                    { metric: 'process.cpu.usage_percent', title: '进程 CPU 使用率', unit: '%', color: 'var(--blue)' },
+                    { metric: 'process.memory.usage_percent', title: '进程内存占用率', unit: '%', color: 'var(--ok)' },
                   ] : [
-                    { metric: 'db.sessions.total', title: '会话总数', unit: '', color: '#2f6bff' },
-                    { metric: 'db.qps', title: 'QPS', unit: '/s', color: '#18a07c' },
+                    { metric: 'db.sessions.total', title: '会话总数', unit: '', color: 'var(--blue)' },
+                    { metric: 'db.qps', title: 'QPS', unit: '/s', color: 'var(--ok)' },
                   ]} />
               </section>
             )}

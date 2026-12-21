@@ -149,12 +149,16 @@ export interface HealthRow {
 
 export interface DashboardData {
   generatedAt: string;
-  hosts: { total: number; normal: number; warning: number; unknown: number };
+  hosts: { total: number; normal: number; warning: number; offline?: number; unknown: number };
   databases: { total: number; normal: number; warning: number; stopped: number; disabled: number; unknown: number };
-  alerts: { activeTotal: number; bySeverity: Record<string, number>; hostActive: number; dbActive: number };
+  alerts: { activeTotal: number; bySeverity: Record<string, number>; hostActive: number; dbActive: number; processActive?: number };
   recentAlerts: AlertEvent[];
   /** KI-03（W1）：全部 ACTIVE 告警总数，与 alerts.activeTotal 一致；旧字段 recentAlertTotal 已移除。 */
   activeAlertTotal?: number;
+  /** R1.4 / P0-4：按域权限返回的查看标志，无权域返回空数据，前端不得显示假 0。 */
+  canViewHosts?: boolean;
+  canViewDatabases?: boolean;
+  canViewAlerts?: boolean;
 }
 
 export interface SystemConfigItem {
