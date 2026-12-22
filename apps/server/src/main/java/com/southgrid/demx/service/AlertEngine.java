@@ -839,6 +839,25 @@ public class AlertEngine {
         return summary;
     }
 
+    /**
+     * R3.2 / P1-6：一次遍历活动事件按资源计数（与 {@link #countActive} 同样的可见性过滤），
+     * 供 OverviewService 轻量批量聚合使用，避免对每台主机/库/进程各扫一遍全表。
+     */
+    public Map<String, Map<Long, Integer>> activeCountsByResource() {
+        Map<String, Map<Long, Integer>> out = new LinkedHashMap<>();
+        for (AlertEvent e : alerts.listActiveEvents()) {
+            if (!canViewEvent(e)) {
+                continue;
+            }
+            if (permissions != null && !permissions.has("alert.view")) {
+                continue;
+            }
+            out.computeIfAbsent(e.resourceType(), k -> new LinkedHashMap<>())
+                .merge(e.resourceId(), 1, Integer::sum);
+        }
+        return out;
+    }
+
     public String resourceLabel(String resourceType, long resourceId, boolean forLog) {
         if ("HOST".equals(resourceType)) {
             Host h = agents.findHostById(resourceId);

@@ -13,7 +13,9 @@ spring:
     password: ${DEMX_META_PASSWORD:}
     driver-class-name: dm.jdbc.driver.DmDriver
     hikari:
-      maximum-pool-size: 6
+      # R3.3：连接池由 6 提升至 16（可用 DEMX_DB_POOL_MAX 按机器内存覆写）；审计写入已改为独立单线程，
+      # 不再在业务事务线程里 REQUIRES_NEW 抢第二条连接。
+      maximum-pool-size: ${DEMX_DB_POOL_MAX:16}
       minimum-idle: 1
       connection-timeout: 5000
       validation-timeout: 3000
@@ -28,7 +30,8 @@ spring:
   task:
     scheduling:
       pool:
-        size: 2
+        # R3.1：调度线程只做轻量触发，长 I/O 交给 W2Scheduler/W3Scheduler 的专用有界线程池。
+        size: 6
 
 server:
   port: ${DEMX_PORT:18080}

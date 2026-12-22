@@ -164,19 +164,33 @@ public class NotifyStore {
     }
 
     public void markSent(long id, LocalDateTime now, long durationMs) {
+        // R3.1：只允许把当前仍由本派发者持有的 SENDING 记录标记为 SENT，避免迟到结果覆写已被重置的记录。
         jdbc.update("UPDATE NOTIFY_RECORD SET STATUS='SENT', SENT_AT=?, DURATION_MS=?, LAST_ERROR=NULL, "
-            + "NEXT_ATTEMPT_AT=? WHERE ID=?", Rows.ts(now), durationMs, Rows.ts(now), id);
+            + "NEXT_ATTEMPT_AT=? WHERE ID=? AND STATUS='SENDING'", Rows.ts(now), durationMs, Rows.ts(now), id);
     }
 
     public void markRetry(long id, String status, LocalDateTime nextAt, String error) {
-        jdbc.update("UPDATE NOTIFY_RECORD SET STATUS=?, NEXT_ATTEMPT_AT=?, LAST_ERROR=? WHERE ID=?",
+        // R3.1：WHERE 加 AND STATUS='SENDING'：并发/迟到写入不能覆盖已被重置或已终结的记录。
+        jdbc.update("UPDATE NOTIFY_RECORD SET STATUS=?, NEXT_ATTEMPT_AT=?, LAST_ERROR=? WHERE ID=? AND STATUS='SENDING'",
             status, Rows.ts(nextAt), error == null ? null : (error.length() > 2000 ? error.substring(0, 2000) : error),
             id);
     }
 
+    /**
+     * R3.1：租约到期的 SENDING 记录若 ATTEMPTS 已 >= maxAttempts，直接收割为 FAILED（不再 claim 使 attempts+1 重发）。
+     * 条件更新保证与并发派发者/人工重试不会互相覆写。返回受影响行数（1=已收割）。
+     */
+    public int failExpiredSending(long id, LocalDateTime now, int maxAttempts, String error) {
+        return jdbc.update("UPDATE NOTIFY_RECORD SET STATUS='FAILED', NEXT_ATTEMPT_AT=?, LAST_ERROR=? "
+                + "WHERE ID=? AND STATUS='SENDING' AND ATTEMPTS >= ?",
+            Rows.ts(now), error == null ? null : (error.length() > 2000 ? error.substring(0, 2000) : error),
+            id, maxAttempts);
+    }
+
     public int resetForRetry(long id, LocalDateTime now) {
+        // R3.1：只允许手工重试 FAILED 记录（SENDING 在途禁止重置，避免并发重复发送）。
         return jdbc.update("UPDATE NOTIFY_RECORD SET STATUS='PENDING', ATTEMPTS=0, NEXT_ATTEMPT_AT=?, "
-            + "LAST_ERROR=NULL, SENT_AT=NULL WHERE ID=? AND STATUS <> 'SENT'",
+            + "LAST_ERROR=NULL, SENT_AT=NULL WHERE ID=? AND STATUS='FAILED'",
             Rows.ts(now), id);
     }
 

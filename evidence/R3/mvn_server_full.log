@@ -1,0 +1,426 @@
+[INFO] Scanning for projects...
+[WARNING]
+[WARNING] Some problems were encountered while building the effective model for com.southgrid.demx:southgrid-dem-server:jar:0.1.0
+[WARNING] 'dependencies.dependency.systemPath' for com.dameng:DmJdbcDriver8:jar should not point at files within the project directory, ${project.basedir}/../../libs/DmJdbcDriver.jar will be unresolvable by dependent projects @ line 48, column 25
+[WARNING]
+[WARNING] It is highly recommended to fix these problems because they threaten the stability of your build.
+[WARNING]
+[WARNING] For this reason, future Maven versions might no longer support building such malformed projects.
+[WARNING]
+[INFO]
+[INFO] --------------< com.southgrid.demx:southgrid-dem-server >---------------
+[INFO] Building SouthGrid DEMX Platform 0.1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ southgrid-dem-server ---
+[INFO] Copying 2 resources from src/main/resources to target/classes
+[INFO] Copying 20 resources from ../../deploy/db/migrations to target/classes/db/migrations
+[INFO] Copying 3 resources from ../web/dist to target/classes/static
+[INFO]
+[INFO] --- compiler:3.14.1:compile (default-compile) @ southgrid-dem-server ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 116 source files with javac [debug parameters release 17] to target/classes
+[INFO] /home/demxdev/w4-lead/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java: /home/demxdev/w4-lead/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java uses or overrides a deprecated API.
+[INFO] /home/demxdev/w4-lead/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java: Recompile with -Xlint:deprecation for details.
+[INFO] /home/demxdev/w4-lead/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java: /home/demxdev/w4-lead/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java uses unchecked or unsafe operations.
+[INFO] /home/demxdev/w4-lead/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java: Recompile with -Xlint:unchecked for details.
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ southgrid-dem-server ---
+[INFO] skip non existing resourceDirectory /home/demxdev/w4-lead/apps/server/src/test/resources
+[INFO]
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ southgrid-dem-server ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 47 source files with javac [debug parameters release 17] to target/test-classes
+[INFO] /home/demxdev/w4-lead/apps/server/src/test/java/com/southgrid/demx/service/R3HardeningTest.java: Some input files use unchecked or unsafe operations.
+[INFO] /home/demxdev/w4-lead/apps/server/src/test/java/com/southgrid/demx/service/R3HardeningTest.java: Recompile with -Xlint:unchecked for details.
+[INFO]
+[INFO] --- surefire:3.5.6:test (default-test) @ southgrid-dem-server ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.southgrid.demx.common.CommonUtilitiesTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.059 s -- in com.southgrid.demx.common.CommonUtilitiesTest
+[INFO] Running com.southgrid.demx.common.HostValidatorTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in com.southgrid.demx.common.HostValidatorTest
+[INFO] Running com.southgrid.demx.common.JdbcParamsTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.049 s -- in com.southgrid.demx.common.JdbcParamsTest
+[INFO] Running com.southgrid.demx.common.SqlReadOnlyGateTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.042 s -- in com.southgrid.demx.common.SqlReadOnlyGateTest
+[INFO] Running com.southgrid.demx.common.TimeWindowW4Test
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.southgrid.demx.common.TimeWindowW4Test
+[INFO] Running com.southgrid.demx.common.TrustedProxyTest
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.099 s -- in com.southgrid.demx.common.TrustedProxyTest
+[INFO] Running com.southgrid.demx.config.CryptoServiceTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.065 s -- in com.southgrid.demx.config.CryptoServiceTest
+[INFO] Running com.southgrid.demx.config.PurposeCryptoAndMigratorTest
+13:18:47.236 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=AGENT_NODE purpose=agent-key rowsChecked=0 migrated=0
+13:18:47.238 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=DB_CREDENTIAL purpose=db-credential rowsChecked=0 migrated=0
+13:18:47.238 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=PROBE_TASK purpose=probe-task rowsChecked=0 migrated=0
+13:18:47.239 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=NOTIFY_CHANNEL purpose=notify-channel rowsChecked=1 migrated=1
+13:18:47.239 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=AGENT_NODE purpose=agent-key rowsChecked=0 migrated=0
+13:18:47.239 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=DB_CREDENTIAL purpose=db-credential rowsChecked=0 migrated=0
+13:18:47.239 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=PROBE_TASK purpose=probe-task rowsChecked=0 migrated=0
+13:18:47.241 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=AGENT_NODE purpose=agent-key rowsChecked=0 migrated=0
+13:18:47.241 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=DB_CREDENTIAL purpose=db-credential rowsChecked=2 migrated=1
+13:18:47.241 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=PROBE_TASK purpose=probe-task rowsChecked=0 migrated=0
+13:18:47.241 [main] INFO com.southgrid.demx.bootstrap.CryptoDomainMigrator -- Crypto domain migration: table=NOTIFY_CHANNEL purpose=notify-channel rowsChecked=0 migrated=0
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.southgrid.demx.config.PurposeCryptoAndMigratorTest
+[INFO] Running com.southgrid.demx.model.MetricCatalogTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.southgrid.demx.model.MetricCatalogTest
+[INFO] Running com.southgrid.demx.service.AgentCommandServiceTest
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.236 s -- in com.southgrid.demx.service.AgentCommandServiceTest
+[INFO] Running com.southgrid.demx.service.AgentUpgradeServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.088 s -- in com.southgrid.demx.service.AgentUpgradeServiceTest
+[INFO] Running com.southgrid.demx.service.AlertEngineTest
+13:18:48.731 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.744 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.748 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=95.0 consecutive=3
+13:18:48.751 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=W2 乱序规则 resource=HOST[1020] host-a value=91.0 consecutive=2
+13:18:48.759 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.762 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.763 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert resolved: ruleId=5000 resource=HOST:1020 value=5.0 after=180s
+13:18:48.766 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=主机内存过高 resource=HOST[1020] host-a value=90.0 consecutive=1
+13:18:48.769 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.771 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert resolved: ruleId=5000 resource=HOST:1020 value=1.0 after=180s
+13:18:48.791 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.795 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=W2 缺失语义 resource=HOST[1020] host-a value=90.0 consecutive=1
+13:18:48.873 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.875 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.878 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=会话数 >= 10 resource=DB[1036] db-a value=10.0 consecutive=1
+13:18:48.878 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert resolved: ruleId=5001 resource=DB:1036 value=9.0 after=60s
+13:18:48.881 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=配置规则·内存 resource=HOST[1020] host-a value=91.0 consecutive=1
+13:18:48.885 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.885 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert resolved: ruleId=5000 resource=HOST:1020 value=10.0 after=60s
+13:18:48.885 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=92.0 consecutive=3
+13:18:48.888 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=W2 连续3次规则 resource=HOST[1020] host-a value=92.0 consecutive=3
+13:18:48.889 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=W2 连续3次规则 resource=HOST[1020] host-a value=98.0 consecutive=3
+13:18:48.892 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=W2 持续120s规则 resource=HOST[1020] host-a value=92.0 consecutive=3
+13:18:48.893 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=W2 持续120s规则 resource=HOST[1020] host-a value=96.0 consecutive=3
+13:18:48.901 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.903 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=W2 单次规则 resource=HOST[1020] host-a value=90.0 consecutive=1
+13:18:48.904 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=W2 单次规则 resource=HOST[1020] host-a value=94.0 consecutive=1
+13:18:48.906 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.908 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.921 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=主机 CPU 过高 resource=HOST[1020] host-a value=87.0 consecutive=3
+13:18:48.921 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5001 rule=CPU 持续 5 分钟 resource=HOST[1020] host-a value=87.0 consecutive=3
+[INFO] Tests run: 27, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.333 s -- in com.southgrid.demx.service.AlertEngineTest
+[INFO] Running com.southgrid.demx.service.AuditServiceTest
+13:18:49.200 [main] ERROR com.southgrid.demx.service.AuditService -- audit queue full (capacity=2): audit record dropped total=1 action=r3.full.3 result=SUCCESS
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.492 s -- in com.southgrid.demx.service.AuditServiceTest
+[INFO] Running com.southgrid.demx.service.AuthServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.922 s -- in com.southgrid.demx.service.AuthServiceTest
+[INFO] Running com.southgrid.demx.service.DirectDbTesterSecurityTest
+13:18:51.441 [main] INFO com.southgrid.demx.service.DirectDbTester -- Direct db test host=127.0.0.1:1 user=u success=false latencyMs=1069 reason=Communication error | ConnectException: Connection refused
+13:18:52.446 [main] INFO com.southgrid.demx.service.DirectDbTester -- Direct db test host=127.0.0.1:1 user=SYSDBA success=false latencyMs=1000 reason=Communication error | ConnectException: Connection refused
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.109 s -- in com.southgrid.demx.service.DirectDbTesterSecurityTest
+[INFO] Running com.southgrid.demx.service.DirectDbTesterTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.southgrid.demx.service.DirectDbTesterTest
+[INFO] Running com.southgrid.demx.service.LatestMetricsReplayTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.099 s -- in com.southgrid.demx.service.LatestMetricsReplayTest
+[INFO] Running com.southgrid.demx.service.LoginRateLimiterCapacityTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.075 s -- in com.southgrid.demx.service.LoginRateLimiterCapacityTest
+[INFO] Running com.southgrid.demx.service.MetricQueryTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.032 s -- in com.southgrid.demx.service.MetricQueryTest
+[INFO] Running com.southgrid.demx.service.RollupJobTest
+13:19:07.944 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=rollup-scheduler:kylin10:1938146:00bc790b rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.944 [main] INFO com.southgrid.demx.service.RollupScheduler -- metrics_rollup tick: rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.944 [main] ERROR com.southgrid.demx.service.RollupScheduler -- metrics_retention tick failed: simulated retention failure
+java.lang.IllegalStateException: simulated retention failure
+	at com.southgrid.demx.service.RollupJobTest$2.run(RollupJobTest.java:444)
+	at com.southgrid.demx.service.RollupScheduler.tick(RollupScheduler.java:52)
+	at org.junit.jupiter.api.AssertDoesNotThrow.assertDoesNotThrow(AssertDoesNotThrow.java:49)
+	at org.junit.jupiter.api.AssertDoesNotThrow.assertDoesNotThrow(AssertDoesNotThrow.java:36)
+	at org.junit.jupiter.api.Assertions.assertDoesNotThrow(Assertions.java:3199)
+	at com.southgrid.demx.service.RollupJobTest.scheduler_swallowsRetentionFailure_andStillRunsRollup(RollupJobTest.java:448)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:775)
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:479)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:60)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:131)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:161)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:152)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:91)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:112)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:94)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:106)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:64)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:45)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:37)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:93)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:87)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$7(TestMethodTestDescriptor.java:216)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:212)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:137)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:69)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:156)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:35)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:57)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:54)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:201)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:170)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:94)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:59)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:142)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:58)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:103)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:85)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47)
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39)
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25)
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+13:19:07.947 [main] INFO com.southgrid.demx.service.RollupRetentionService -- metrics_retention skipped: lease is held by another owner (at 2026-12-19T10:03:00+08:00)
+13:19:07.955 [main] INFO com.southgrid.demx.service.RollupRetentionService -- metrics_retention run done: owner=me deletedRollupRows=4 byGranularity={5m=2, 1h=1, 12h=1} deletedRawRows=2 at 2026-12-19T10:03:00+08:00
+13:19:07.955 [main] INFO com.southgrid.demx.service.RollupRetentionService -- metrics_retention run done: owner=me deletedRollupRows=1 byGranularity={5m=1, 1h=0, 12h=0} deletedRawRows=1 at 2026-12-19T10:03:00+08:00
+13:19:07.955 [main] INFO com.southgrid.demx.service.RollupRetentionService -- metrics_retention run done: owner=me deletedRollupRows=0 byGranularity={5m=0, 1h=0, 12h=0} deletedRawRows=0 at 2026-12-19T10:03:00+08:00
+13:19:07.956 [main] WARN com.southgrid.demx.service.RollupRetentionService -- metrics_retention: metric_5m_retention_days <= 0, skip 5m cleanup (misconfiguration guard)
+13:19:07.956 [main] INFO com.southgrid.demx.service.RollupRetentionService -- metrics_retention run done: owner=me deletedRollupRows=0 byGranularity={5m=0, 1h=0, 12h=0} deletedRawRows=0 at 2026-12-19T10:03:00+08:00
+13:19:07.957 [main] ERROR com.southgrid.demx.service.RollupScheduler -- metrics_rollup tick failed: simulated rollup failure
+java.lang.IllegalStateException: simulated rollup failure
+	at com.southgrid.demx.service.RollupJobTest$1.runAll(RollupJobTest.java:426)
+	at com.southgrid.demx.service.RollupScheduler.tick(RollupScheduler.java:41)
+	at org.junit.jupiter.api.AssertDoesNotThrow.assertDoesNotThrow(AssertDoesNotThrow.java:49)
+	at org.junit.jupiter.api.AssertDoesNotThrow.assertDoesNotThrow(AssertDoesNotThrow.java:40)
+	at org.junit.jupiter.api.Assertions.assertDoesNotThrow(Assertions.java:3218)
+	at com.southgrid.demx.service.RollupJobTest.scheduler_swallowsRollupFailure_andStillRunsRetention(RollupJobTest.java:431)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:775)
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:479)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:60)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:131)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:161)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:152)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:91)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:112)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:94)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:106)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:64)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:45)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:37)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:93)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:87)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$7(TestMethodTestDescriptor.java:216)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:212)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:137)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:69)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:156)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:41)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$6(NodeTestTask.java:160)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$8(NodeTestTask.java:146)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:137)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$9(NodeTestTask.java:144)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:73)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:143)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:100)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:35)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:57)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:54)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:201)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:170)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:94)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:59)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:142)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:58)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:103)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:85)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47)
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$1(InterceptingLauncher.java:39)
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25)
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:38)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:47)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithoutCancellationToken(LauncherAdapter.java:60)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:52)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+13:19:07.957 [main] INFO com.southgrid.demx.service.RollupRetentionService -- metrics_retention run done: owner=rollup-scheduler:kylin10:1938146:6460ba08 deletedRollupRows=0 byGranularity={5m=0, 1h=0, 12h=0} deletedRawRows=0 at 2026-12-19T10:03:00+08:00
+13:19:07.957 [main] INFO com.southgrid.demx.service.RollupScheduler -- metrics_retention tick: deletedRollupRows=0 deletedRawRows=0 byGranularity={5m=0, 1h=0, 12h=0} at 2026-12-19T10:03:00+08:00
+13:19:07.958 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=4 byGranularity={5m=2, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.959 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-B-0 rowsWritten=4 byGranularity={5m=2, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.960 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-B-1 rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.960 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-B-2 rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.960 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-B-3 rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.961 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-B-4 rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.961 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-final rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.967 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=15 byGranularity={5m=6, 1h=6, 12h=3} at 2026-12-19T10:03:00+08:00
+13:19:07.967 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=9 byGranularity={5m=3, 1h=3, 12h=3} at 2026-12-19T10:03:00+08:00
+13:19:07.968 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.970 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=4 byGranularity={5m=2, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.970 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.970 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.970 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.970 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.971 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.971 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.971 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.972 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.972 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.972 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.974 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup skipped: lease is held by another owner (at 2026-12-19T10:03:00+08:00)
+13:19:07.974 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-B rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:04:01+08:00
+13:19:07.975 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=7 byGranularity={5m=5, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.975 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.975 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=2 byGranularity={5m=0, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:07.976 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=4 byGranularity={5m=1, 1h=2, 12h=1} at 2026-12-19T10:03:00+08:00
+[INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 15.30 s -- in com.southgrid.demx.service.RollupJobTest
+[INFO] Running com.southgrid.demx.service.NotificationServiceTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.425 s -- in com.southgrid.demx.service.NotificationServiceTest
+[INFO] Running com.southgrid.demx.service.PasswordHasherTest
+13:19:08.874 [main] WARN org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder -- Encoded password does not look like BCrypt
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.473 s -- in com.southgrid.demx.service.PasswordHasherTest
+[INFO] Running com.southgrid.demx.service.PermissionServiceTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.southgrid.demx.service.PermissionServiceTest
+[INFO] Running com.southgrid.demx.service.PlatformServiceHostNetworkTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in com.southgrid.demx.service.PlatformServiceHostNetworkTest
+[INFO] Running com.southgrid.demx.service.R1DashboardAccessTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.114 s -- in com.southgrid.demx.service.R1DashboardAccessTest
+[INFO] Running com.southgrid.demx.service.R2AlertConcurrencyTest
+13:19:09.037 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=CPU 高 resource=HOST[1020] host-a value=92.0 consecutive=3
+13:19:09.130 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert triggered: ruleId=5000 rule=CPU 高 resource=HOST[1020] host-a value=92.0 consecutive=3
+13:19:09.132 [main] INFO com.southgrid.demx.service.AlertEngine -- Alert resolved: ruleId=5000 resource=HOST:1020 value=10.0 after=60s
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.102 s -- in com.southgrid.demx.service.R2AlertConcurrencyTest
+[INFO] Running com.southgrid.demx.service.R2CommandBatchLifecycleTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.161 s -- in com.southgrid.demx.service.R2CommandBatchLifecycleTest
+[INFO] Running com.southgrid.demx.service.R3BaselineRedTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.329 s -- in com.southgrid.demx.service.R3BaselineRedTest
+[INFO] Running com.southgrid.demx.service.R3EventStreamTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.140 s -- in com.southgrid.demx.service.R3EventStreamTest
+[INFO] Running com.southgrid.demx.service.R3HardeningTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.158 s -- in com.southgrid.demx.service.R3HardeningTest
+[INFO] Running com.southgrid.demx.service.R3OverviewBatchTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.southgrid.demx.service.R3OverviewBatchTest
+[INFO] Running com.southgrid.demx.service.R3SchedulerNotificationTest
+13:19:09.990 [main] INFO com.southgrid.demx.service.InspectionService -- scheduled inspection skipped: slots busy planId=1
+13:19:10.260 [main] INFO com.southgrid.demx.service.NotificationService -- notify dispatch: claimed=2 sent=2 failed=0 retried=0
+13:19:10.261 [main] INFO com.southgrid.demx.service.NotificationService -- notify dispatch: claimed=1 sent=1 failed=0 retried=0
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.325 s -- in com.southgrid.demx.service.R3SchedulerNotificationTest
+[INFO] Running com.southgrid.demx.service.RollupDirtyPropagationTest
+13:19:10.270 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=4 byGranularity={5m=2, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.270 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup dirty range 2026-12-19T09:00 ~ 2026-12-19T09:00 changed during recompute; keep it for next round
+13:19:10.271 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.271 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.272 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=14 byGranularity={5m=12, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.273 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=6 byGranularity={5m=4, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.273 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=6 byGranularity={5m=4, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.274 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=6 byGranularity={5m=4, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.275 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=6 byGranularity={5m=4, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.275 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=6 byGranularity={5m=4, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.276 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=4 byGranularity={5m=2, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.277 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=4 byGranularity={5m=2, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+13:19:10.278 [main] INFO com.southgrid.demx.service.RollupService -- metrics_rollup run done: owner=owner-A rowsWritten=3 byGranularity={5m=1, 1h=1, 12h=1} at 2026-12-19T10:03:00+08:00
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in com.southgrid.demx.service.RollupDirtyPropagationTest
+[INFO] Running com.southgrid.demx.service.RollupMathTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.southgrid.demx.service.RollupMathTest
+[INFO] Running com.southgrid.demx.service.SystemConfigServiceTest
+13:19:10.299 [main] INFO com.southgrid.demx.service.SystemConfigService -- mf_invalid_time updated to 600s (applies to agent probe offline check and liveness scheduler)
+13:19:10.302 [main] INFO com.southgrid.demx.service.SystemConfigService -- System config service_key re-sealed to AAD-bound ciphertext (value not logged)
+13:19:10.303 [main] INFO com.southgrid.demx.service.SystemConfigService -- System config defaults seeded: 21 missing keys inserted (values=defaults)
+13:19:10.304 [main] INFO com.southgrid.demx.service.SystemConfigService -- System config updated: key=service_key (value hidden)
+13:19:10.306 [main] ERROR com.southgrid.demx.service.SystemConfigService -- service_key bootstrap failed: db down
+13:19:10.307 [main] INFO com.southgrid.demx.service.SystemConfigService -- System config service_key migrated to encrypted-at-rest (value not logged)
+13:19:10.308 [main] INFO com.southgrid.demx.service.SystemConfigService -- System config defaults seeded: 21 missing keys inserted (values=defaults)
+13:19:10.317 [main] INFO com.southgrid.demx.service.SystemConfigService -- System config defaults seeded: 21 missing keys inserted (values=defaults)
+13:19:10.319 [main] INFO com.southgrid.demx.service.SystemConfigService -- System config defaults seeded: 21 missing keys inserted (values=defaults)
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in com.southgrid.demx.service.SystemConfigServiceTest
+[INFO] Running com.southgrid.demx.service.W2ReviewFixesTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.182 s -- in com.southgrid.demx.service.W2ReviewFixesTest
+[INFO] Running com.southgrid.demx.service.W3LogicTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.southgrid.demx.service.W3LogicTest
+[INFO] Running com.southgrid.demx.service.W3RemediationTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.077 s -- in com.southgrid.demx.service.W3RemediationTest
+[INFO] Running com.southgrid.demx.service.W4IngestStatsTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.southgrid.demx.service.W4IngestStatsTest
+[INFO] Running com.southgrid.demx.service.W4LateIngestTest
+13:19:10.678 [main] INFO com.southgrid.demx.service.AgentService -- Late batch alert evaluation skipped: agent=agent-1 batchId=h-err delayMs=7200000 horizonSec=600
+13:19:10.683 [main] INFO com.southgrid.demx.service.AgentService -- Late batch alert evaluation skipped: agent=agent-1 batchId=l-replay delayMs=3600000 horizonSec=600
+13:19:10.684 [main] INFO com.southgrid.demx.service.AgentService -- Late batch alert evaluation skipped: agent=agent-1 batchId=l-1 delayMs=3600000 horizonSec=600
+13:19:10.704 [main] INFO com.southgrid.demx.service.AgentService -- Late batch alert evaluation skipped: agent=agent-1 batchId=d-1 delayMs=3600000 horizonSec=600
+13:19:10.705 [main] INFO com.southgrid.demx.service.AgentService -- Duplicate batch ignored: agent=agent-1 batchId=d-1 duplicateCount=1
+13:19:10.713 [main] INFO com.southgrid.demx.service.AgentService -- Late batch alert evaluation skipped: agent=agent-1 batchId=db-e delayMs=7200000 horizonSec=600
+13:19:10.713 [main] INFO com.southgrid.demx.service.AgentService -- Late batch alert evaluation skipped: agent=agent-1 batchId=db-ok-old delayMs=7200000 horizonSec=600
+13:19:10.719 [main] INFO com.southgrid.demx.service.AgentService -- Late batch alert evaluation skipped: agent=agent-1 batchId=b-near delayMs=604680000 horizonSec=600
+[INFO] Tests run: 13, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.069 s -- in com.southgrid.demx.service.W4LateIngestTest
+[INFO] Running com.southgrid.demx.service.W4MigrationSqlTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in com.southgrid.demx.service.W4MigrationSqlTest
+[INFO] Running com.southgrid.demx.service.W4ProcessVisibilityTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.southgrid.demx.service.W4ProcessVisibilityTest
+[INFO] Running com.southgrid.demx.service.W4RetentionTest
+13:19:10.779 [main] INFO com.southgrid.demx.service.W3RetentionService -- W3 retention purge: customRuns=2500 inspectRuns=0 inspectResults=0 reportRows=0 files=0 filesFailed=0 filesSkipped=0 batchRuns=1000 days=30/30/30
+13:19:10.789 [main] WARN com.southgrid.demx.service.W3RetentionService -- W4.6 retention: skip non-platform report path reportId=5
+13:19:10.789 [main] INFO com.southgrid.demx.service.W3RetentionService -- W3 retention purge: customRuns=4 inspectRuns=2 inspectResults=2 reportRows=2 files=1 filesFailed=0 filesSkipped=1 batchRuns=6 days=30/30/30
+13:19:10.953 [main] WARN com.southgrid.demx.service.BatchService -- batch run scoped scan capped at 50 pages (taskId=null); result may be incomplete
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.217 s -- in com.southgrid.demx.service.W4RetentionTest
+[INFO] Running com.southgrid.demx.web.AuthFilterTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.082 s -- in com.southgrid.demx.web.AuthFilterTest
+[INFO] Running com.southgrid.demx.web.DemV2ControllerTest

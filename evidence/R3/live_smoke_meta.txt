@@ -1,0 +1,4 @@
+R3 live smoke on 8K DM8 instance 5248 (G1 DEMXW8), schema reused: DEMX_W8R2 (R2 test schema, no business rows)
+jar sha256: 080cc9b3b48dcd23e495330755cecafb56fedb23bf5dffc752f517bca2d185d3
+endpoint: http://127.0.0.1:18090 (loopback only)
+date: 2026-12-22T13:25:01+08:00

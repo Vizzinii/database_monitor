@@ -14,6 +14,7 @@ import com.southgrid.demx.store.NotifyStore.ChannelRow;
 import com.southgrid.demx.store.NotifyStore.RecordRow;
 import java.net.InetAddress;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -22,6 +23,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -41,6 +45,11 @@ public class NotificationService {
     public static final String PURPOSE = CryptoService.PURPOSE_NOTIFY_CHANNEL;
     private static final String SECRET_MASK = "******";
     public static final Set<String> TYPES = Set.of("SMTP", "WEBHOOK");
+    /** R3.4：通知 payload 的 UTF-8 字节上限（V021 后为 CLOB，仍限制单条消息大小）。 */
+    static final int MAX_PAYLOAD_BYTES = 7800;
+    /** R3.4：渠道配置密文长度上限（超限返回 400 而非 500）。 */
+    static final int MAX_CONFIG_ENC_CHARS = 3900;
+    private static final Pattern RAW_URL = Pattern.compile("(?i)https?://[^\\s'\"<>]+");
     public record DispatchResult(int claimed, int sent, int failed, int retried) {
     }
 
@@ -124,16 +133,62 @@ public class NotificationService {
         p.put("occurredAt", times.isoNow());
         try {
             String s = json.writeValueAsString(p);
-            if (s.length() > 7900) {
-                Map<String, Object> small = new LinkedHashMap<>(p);
-                small.put("message", e.message() == null ? null
-                    : (e.message().length() > 500 ? e.message().substring(0, 500) : e.message()));
-                s = json.writeValueAsString(small);
+            if (utf8Length(s) <= MAX_PAYLOAD_BYTES) {
+                return s;
             }
-            return s.length() > 8000 ? s.substring(0, 8000) : s;
+            // R3.4：结构化截断（先截 message），而不是把 JSON 字符串按字符硬切导致非法 JSON。
+            String fitted = fitPayloadWithMessage(p, e.message() == null ? "" : e.message());
+            if (fitted != null) {
+                return fitted;
+            }
+            Map<String, Object> minimal = new LinkedHashMap<>();
+            minimal.put("type", "demx.alert");
+            minimal.put("transition", transition);
+            minimal.put("eventId", e.id());
+            minimal.put("ruleId", e.ruleId());
+            minimal.put("severity", e.severity());
+            minimal.put("resourceType", e.resourceType());
+            minimal.put("resourceId", e.resourceId());
+            minimal.put("status", e.status());
+            minimal.put("occurredAt", p.get("occurredAt"));
+            return json.writeValueAsString(minimal);
         } catch (Exception ex) {
             return "{\"type\":\"demx.alert\",\"eventId\":" + e.id() + ",\"transition\":\"" + transition + "\"}";
         }
+    }
+
+    private static int utf8Length(String s) {
+        return s == null ? 0 : s.getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    /** 在 message 上做二分（按 code point，避免截断代理对），使整体序列化后 UTF-8 字节 <= MAX_PAYLOAD_BYTES。 */
+    private String fitPayloadWithMessage(Map<String, Object> p, String message) throws Exception {
+        p.put("message", null);
+        if (utf8Length(json.writeValueAsString(p)) > MAX_PAYLOAD_BYTES) {
+            return null;
+        }
+        int total = message.codePointCount(0, message.length());
+        int lo = 0;
+        int hi = total;
+        String best = null;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            String cut = message.substring(0, message.offsetByCodePoints(0, mid));
+            p.put("message", cut);
+            String s = json.writeValueAsString(p);
+            if (utf8Length(s) <= MAX_PAYLOAD_BYTES) {
+                best = s;
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        if (best == null) {
+            p.put("message", null);
+            String s = json.writeValueAsString(p);
+            return utf8Length(s) <= MAX_PAYLOAD_BYTES ? s : null;
+        }
+        return best;
     }
 
     // ------------------------------------------------------------------ channel CRUD
@@ -171,7 +226,7 @@ public class NotificationService {
         }
         String type = normalizeType(req.type());
         Map<String, Object> cfg = normalizeConfig(type, req.config(), null);
-        String enc = seal(cfg);
+        String enc = sealForStore(cfg);
         long id = store.nextId();
         NotificationService.CurrentInfo me = currentInfo();
         store.insertChannel(id, name, type, enc, req.enabled() == null || req.enabled(), me.userId,
@@ -208,7 +263,7 @@ public class NotificationService {
         Map<String, Object> cfg = normalizeConfig(type, req.config(), old == null ? (type.equals(existing.type())
             ? open(existing.configEnc()) : null) : old);
         boolean enabled = req.enabled() == null ? existing.enabled() : req.enabled();
-        store.updateChannel(id, name, type, seal(cfg), enabled, times.now());
+        store.updateChannel(id, name, type, sealForStore(cfg), enabled, times.now());
         auditSuccess("notify.channel.update", id, Map.of("name", name, "type", type, "enabled", enabled));
         return getChannel(id);
     }
@@ -261,7 +316,7 @@ public class NotificationService {
         boolean ok = res.ok();
         long rid = store.nextId();
         store.insertRecord(rid, null, ch.id(), "TEST", ok ? "SENT" : "FAILED", 1, now,
-            res.error() == null ? null : res.error().length() > 2000 ? res.error().substring(0, 2000) : res.error(),
+            sanitizeError(res.error()),
             now, ok ? now : null, res.durationMs(), "test:" + rid, body);
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("channelId", ch.id());
@@ -275,7 +330,7 @@ public class NotificationService {
             }
         }
         Map<String, Object> out = new LinkedHashMap<>(detail);
-        out.put("message", ok ? "测试通知发送成功" : res.error());
+        out.put("message", ok ? "测试通知发送成功" : sanitizeError(res.error()));
         out.put("durationMs", res.durationMs());
         out.put("recordId", rid);
         return out;
@@ -302,7 +357,8 @@ public class NotificationService {
      */
     private boolean recordVisible(RecordRow r) {
         if (r.eventId() == null) {
-            return true;
+            // R3.4 / P1-11：TEST 记录（eventId=null，来自超级管理员 testChannel）含错误信息，仅超管可见。
+            return permissions.isSuperAdmin();
         }
         AlertEvent ev = alertStore.findEvent(r.eventId());
         if (ev == null) {
@@ -336,6 +392,10 @@ public class NotificationService {
         if ("SENT".equals(r.status())) {
             throw ApiException.conflict("NOTIFY_ALREADY_SENT", "通知已发送成功，无需重试");
         }
+        if (!"FAILED".equals(r.status())) {
+            // R3.1：outbox 手工重试只允许 FAILED；SENDING 在途/ PENDING 待发都不能重置，避免并发重复发送。
+            throw ApiException.conflict("NOTIFY_RETRY_CONFLICT", "仅 FAILED 状态的通知可手动重试，当前状态: " + r.status());
+        }
         int n = store.resetForRetry(id, times.now());
         if (n != 1) {
             throw ApiException.conflict("NOTIFY_RETRY_CONFLICT", "通知记录状态已变化，请刷新后重试");
@@ -354,6 +414,14 @@ public class NotificationService {
      * 领取使用条件 UPDATE（PENDING 或已到期租约的 SENDING -> SENDING，attempts+1），发送失败按指数退避。
      */
     public DispatchResult dispatchDue(int maxRecords) {
+        return dispatchDue(maxRecords, null);
+    }
+
+    /**
+     * R3.1：领取到期记录并发送。每处理完一条记录后调用 keepGoing（调度器用来续租 notify_dispatch）；
+     * 返回 false 表示租约已丢失，立即停止本轮。
+     */
+    public DispatchResult dispatchDue(int maxRecords, BooleanSupplier keepGoing) {
         LocalDateTime now = times.now();
         int maxAttempts = Math.max(1, configs.systemConfigInt("notify_max_attempts", 5));
         int baseSec = Math.max(1, configs.systemConfigInt("notify_retry_base_sec", 30));
@@ -361,46 +429,70 @@ public class NotificationService {
         int sent = 0;
         int failed = 0;
         int retried = 0;
+        boolean keep = true;
         for (Long id : store.dueRecordIds(now, maxRecords)) {
-            LocalDateTime claimNow = times.now();
-            if (store.claimRecord(id, claimNow, claimNow.plusSeconds(90)) != 1) {
-                continue;
+            if (!keep) {
+                break;
             }
-            claimed++;
-            RecordRow r = store.findRecord(id);
-            if (r == null) {
-                continue;
-            }
-            ChannelRow ch = store.findChannel(r.channelId());
-            if (ch == null) {
-                store.markRetry(id, "FAILED", claimNow, "通知渠道已删除");
-                failed++;
-                continue;
-            }
-            if (!ch.enabled()) {
-                store.markRetry(id, "FAILED", claimNow, "通知渠道已停用");
-                failed++;
-                continue;
-            }
-            NotificationSender.SendResult res;
             try {
-                Map<String, Object> cfg = open(ch.configEnc());
-                res = sender.send(ch.type(), cfg, r.payloadJson());
-            } catch (RuntimeException e) {
-                res = new NotificationSender.SendResult(false,
-                    e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "配置读取失败" : e.getMessage()), 0);
-            }
-            LocalDateTime done = times.now();
-            if (res.ok()) {
-                store.markSent(id, done, res.durationMs());
-                sent++;
-            } else if (r.attempts() >= maxAttempts) {
-                store.markRetry(id, "FAILED", done, res.error());
-                failed++;
-            } else {
-                int backoff = Math.min(3600, baseSec * (1 << Math.min(10, Math.max(0, r.attempts() - 1))));
-                store.markRetry(id, "PENDING", done.plusSeconds(backoff), res.error());
-                retried++;
+                RecordRow due = store.findRecord(id);
+                if (due == null) {
+                    continue;
+                }
+                if ("SENDING".equals(due.status()) && due.attempts() >= maxAttempts) {
+                    // R3.1：租约到期且最后一次尝试已用尽 → 直接收割 FAILED，不再 claim（不再 attempts+1 重发）。
+                    int n = store.failExpiredSending(id, times.now(), maxAttempts,
+                        "发送租约到期且已达最大尝试次数 " + maxAttempts + "，判定失败");
+                    if (n == 1) {
+                        failed++;
+                    }
+                    continue;
+                }
+                LocalDateTime claimNow = times.now();
+                if (store.claimRecord(id, claimNow, claimNow.plusSeconds(90)) != 1) {
+                    continue;
+                }
+                claimed++;
+                RecordRow r = store.findRecord(id);
+                if (r == null) {
+                    continue;
+                }
+                ChannelRow ch = store.findChannel(r.channelId());
+                if (ch == null) {
+                    store.markRetry(id, "FAILED", claimNow, "通知渠道已删除");
+                    failed++;
+                    continue;
+                }
+                if (!ch.enabled()) {
+                    store.markRetry(id, "FAILED", claimNow, "通知渠道已停用");
+                    failed++;
+                    continue;
+                }
+                NotificationSender.SendResult res;
+                try {
+                    Map<String, Object> cfg = open(ch.configEnc());
+                    res = sender.send(ch.type(), cfg, r.payloadJson());
+                } catch (RuntimeException e) {
+                    res = new NotificationSender.SendResult(false,
+                        e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "配置读取失败" : e.getMessage()), 0);
+                }
+                LocalDateTime done = times.now();
+                if (res.ok()) {
+                    store.markSent(id, done, res.durationMs());
+                    sent++;
+                } else if (r.attempts() >= maxAttempts) {
+                    store.markRetry(id, "FAILED", done, sanitizeError(res.error()));
+                    failed++;
+                } else {
+                    int backoff = Math.min(3600, baseSec * (1 << Math.min(10, Math.max(0, r.attempts() - 1))));
+                    store.markRetry(id, "PENDING", done.plusSeconds(backoff), sanitizeError(res.error()));
+                    retried++;
+                }
+            } finally {
+                // 每处理完一条（含提前 continue 的分支）续租；返回 false 则下一轮循环开头停止。
+                if (keepGoing != null && !keepGoing.getAsBoolean()) {
+                    keep = false;
+                }
             }
         }
         if (claimed > 0) {
@@ -428,6 +520,31 @@ public class NotificationService {
         }
     }
 
+    /** R3.4：保存前校验加密后 configEnc 长度 <= 3900，超限返回 400 而不是等着数据库报 500。 */
+    private String sealForStore(Map<String, Object> cfg) {
+        String enc = seal(cfg);
+        if (enc == null || enc.length() > MAX_CONFIG_ENC_CHARS) {
+            throw ApiException.badRequest("NOTIFY_CONFIG_TOO_LARGE",
+                "通知渠道配置过大：加密后长度超过上限 " + MAX_CONFIG_ENC_CHARS);
+        }
+        return enc;
+    }
+
+    /** R3.4：落库错误信息前，把其中出现的 http(s) URL 统一掩码（去掉 query/path token）。 */
+    static String sanitizeError(String error) {
+        if (error == null || error.isEmpty()) {
+            return error;
+        }
+        Matcher m = RAW_URL.matcher(error);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            m.appendReplacement(sb, Matcher.quoteReplacement(maskUrl(m.group())));
+        }
+        m.appendTail(sb);
+        String out = sb.toString();
+        return out.length() > 2000 ? out.substring(0, 2000) : out;
+    }
+
     private Map<String, Object> normalizeConfig(String type, Map<String, Object> input,
                                                  Map<String, Object> old) {
         Map<String, Object> src = new LinkedHashMap<>();
@@ -438,6 +555,10 @@ public class NotificationService {
             for (Map.Entry<String, Object> e : input.entrySet()) {
                 Object v = e.getValue();
                 if (v == null) {
+                    continue;
+                }
+                // R3.4：显式控制标志 clearHeaders=true 表示清空原有 headers（与“未提供 headers 保留旧值”区分）。
+                if ("clearHeaders".equals(e.getKey())) {
                     continue;
                 }
                 if ((e.getKey().equals("password") || e.getKey().equals("secret")) && SECRET_MASK.equals(v)) {
@@ -452,6 +573,9 @@ public class NotificationService {
                     continue;
                 }
                 src.put(e.getKey(), v);
+            }
+            if (Boolean.TRUE.equals(input.get("clearHeaders"))) {
+                src.put("headers", new LinkedHashMap<String, Object>());
             }
         }
         boolean allowPrivate = bool(src.get("allowPrivate"));
@@ -625,15 +749,28 @@ public class NotificationService {
         return m;
     }
 
-    private static String maskUrl(String url) {
+    /**
+     * R3.4 / P1-11：只保留 scheme://host[:port]/第一段路径/***，不再暴露 80 字符 path token 或 query。
+     * 第一段本身若很长（超过 24 字符）也截断，避免把“单段 token”整体泄露。
+     */
+    static String maskUrl(String url) {
         try {
             URI u = URI.create(url);
-            String path = u.getRawPath() == null ? "" : u.getRawPath();
-            if (path.length() > 80) {
-                path = path.substring(0, 80) + "…";
+            String scheme = u.getScheme();
+            String host = u.getHost();
+            if (scheme == null || host == null) {
+                return "***";
             }
-            return u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "") + path
-                + (u.getQuery() != null ? "?***" : "");
+            String path = u.getRawPath() == null ? "" : u.getRawPath();
+            String first = "";
+            if (path.startsWith("/") && path.length() > 1) {
+                int slash = path.indexOf('/', 1);
+                first = slash > 0 ? path.substring(0, slash) : path;
+                if (first.length() > 24) {
+                    first = first.substring(0, 24) + "…";
+                }
+            }
+            return scheme + "://" + host + (u.getPort() > 0 ? ":" + u.getPort() : "") + first + "/***";
         } catch (RuntimeException e) {
             return "***";
         }

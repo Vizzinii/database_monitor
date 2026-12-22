@@ -39,6 +39,8 @@ public class DeepSnapshotService {
     public static final Set<String> KINDS = Set.of("SQL_STAT", "SQL_DETAIL", "INI", "INSTANCE_LOG", "BACKUP", "JOB");
     public static final Map<String, Integer> MAX_ROWS = Map.of("SQL_STAT", 100, "SQL_DETAIL", 100, "INI", 1200,
         "INSTANCE_LOG", 300, "BACKUP", 200, "JOB", 100);
+    /** R3.4：单批深度快照总估算字节上限 16MB。 */
+    static final long MAX_BATCH_BYTES = 16L * 1024 * 1024;
 
     private final DeepSnapshotStore store;
     private final ConfigStore configs;
@@ -75,12 +77,33 @@ public class DeepSnapshotService {
         if (batch.snapshots().size() > 60) {
             throw ApiException.badRequest("快照数量超过单批上限 60");
         }
+        // R3.4：写库前先做单批总估算字节上限校验（与事务内统计保持一致；超限整批拒绝，不留半批写入）。
+        long estimatedBytes = 0L;
+        for (DeepSnapshotRequest s : batch.snapshots()) {
+            if (s == null) {
+                continue;
+            }
+            List<Map<String, Object>> rows = s.rows() == null ? List.of() : s.rows();
+            if ("ERROR".equalsIgnoreCase(s.status() == null ? "OK" : s.status().trim())) {
+                rows = List.of();
+            }
+            try {
+                estimatedBytes += json.writeValueAsString(rows)
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            } catch (Exception ignored) {
+                // 序列化错误留给事务内主路径给出明确 400
+            }
+            if (estimatedBytes > MAX_BATCH_BYTES) {
+                throw ApiException.badRequest("SNAPSHOT_BATCH_TOO_LARGE", "单批深度快照总大小超过上限 16MB");
+            }
+        }
         Set<Long> dbIds = new java.util.HashSet<>();
         for (DbInstance d : configs.listDbsByHost(host.id())) {
             dbIds.add(d.id());
         }
         LocalDateTime now = times.now();
         int[] acceptedBox = {0};
+        long[] totalBytes = {0L};
         // P1-6：整批在一个事务里校验+入库；任一条非法 → 整批回滚（不会半批落库后返回 400）。
         tx.executeWithoutResult(txStatus -> {
         for (DeepSnapshotRequest s : batch.snapshots()) {
@@ -129,6 +152,10 @@ public class DeepSnapshotService {
             }
             if (data.length() > 4_000_000) {
                 throw ApiException.badRequest("单条快照数据过大（>4MB）");
+            }
+            totalBytes[0] += data.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+            if (totalBytes[0] > MAX_BATCH_BYTES) {
+                throw ApiException.badRequest("SNAPSHOT_BATCH_TOO_LARGE", "单批深度快照总大小超过上限 16MB");
             }
             String errorText = s.error() == null ? null : (s.error().length() > 1900 ? s.error().substring(0, 1900)
                 : s.error());
@@ -185,7 +212,8 @@ public class DeepSnapshotService {
         requireDb("db.view", dbId);
         List<Map<String, Object>> out = new ArrayList<>();
         for (String kind : List.of("SQL_STAT", "SQL_DETAIL", "INI", "INSTANCE_LOG", "BACKUP", "JOB")) {
-            SnapshotRow s = store.latest(dbId, kind);
+            // R3.4：summarize 只用元信息，不再 SELECT DATA_JSON CLOB。
+            SnapshotRow s = store.latestMeta(dbId, kind);
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("kind", kind);
             m.put("hasData", s != null);
@@ -207,7 +235,7 @@ public class DeepSnapshotService {
             throw ApiException.badRequest("kind 必须为 " + KINDS);
         }
         List<Map<String, Object>> out = new ArrayList<>();
-        for (SnapshotRow s : store.history(dbId, k, limit)) {
+        for (SnapshotRow s : store.historyMeta(dbId, k, limit)) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", s.id());
             m.put("kind", s.kind());

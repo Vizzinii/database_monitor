@@ -1,0 +1,234 @@
+[INFO] Scanning for projects...
+[WARNING]
+[WARNING] Some problems were encountered while building the effective model for com.southgrid.demx:southgrid-dem-server:jar:0.1.0
+[WARNING] 'dependencies.dependency.systemPath' for com.dameng:DmJdbcDriver8:jar should not point at files within the project directory, ${project.basedir}/../../libs/DmJdbcDriver.jar will be unresolvable by dependent projects @ line 48, column 25
+[WARNING]
+[WARNING] It is highly recommended to fix these problems because they threaten the stability of your build.
+[WARNING]
+[WARNING] For this reason, future Maven versions might no longer support building such malformed projects.
+[WARNING]
+[INFO]
+[INFO] --------------< com.southgrid.demx:southgrid-dem-server >---------------
+[INFO] Building SouthGrid DEMX Platform 0.1.0
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO]
+[INFO] --- resources:3.3.1:resources (default-resources) @ southgrid-dem-server ---
+[INFO] Copying 2 resources from src/main/resources to target/classes
+[INFO] Copying 20 resources from ../../deploy/db/migrations to target/classes/db/migrations
+[INFO] skip non existing resourceDirectory /home/demxdev/w4-r3base/apps/server/../web/dist
+[INFO]
+[INFO] --- compiler:3.14.1:compile (default-compile) @ southgrid-dem-server ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 116 source files with javac [debug parameters release 17] to target/classes
+[INFO] /home/demxdev/w4-r3base/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java: /home/demxdev/w4-r3base/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java uses or overrides a deprecated API.
+[INFO] /home/demxdev/w4-r3base/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java: Recompile with -Xlint:deprecation for details.
+[INFO] /home/demxdev/w4-r3base/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java: /home/demxdev/w4-r3base/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java uses unchecked or unsafe operations.
+[INFO] /home/demxdev/w4-r3base/apps/server/src/main/java/com/southgrid/demx/web/DemV2Controller.java: Recompile with -Xlint:unchecked for details.
+[INFO]
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ southgrid-dem-server ---
+[INFO] skip non existing resourceDirectory /home/demxdev/w4-r3base/apps/server/src/test/resources
+[INFO]
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ southgrid-dem-server ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 43 source files with javac [debug parameters release 17] to target/test-classes
+[INFO] /home/demxdev/w4-r3base/apps/server/src/test/java/com/southgrid/demx/web/W4ApiContractTest.java: /home/demxdev/w4-r3base/apps/server/src/test/java/com/southgrid/demx/web/W4ApiContractTest.java uses unchecked or unsafe operations.
+[INFO] /home/demxdev/w4-r3base/apps/server/src/test/java/com/southgrid/demx/web/W4ApiContractTest.java: Recompile with -Xlint:unchecked for details.
+[INFO]
+[INFO] --- surefire:3.5.6:test (default-test) @ southgrid-dem-server ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO]
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.southgrid.demx.service.R3BaselineRedTest
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[ERROR] Tests run: 8, Failures: 8, Errors: 0, Skipped: 0, Time elapsed: 2.001 s <<< FAILURE! -- in com.southgrid.demx.service.R3BaselineRedTest
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.findDuePlanIdsMustApplyLimit -- Time elapsed: 0.867 s <<< FAILURE!
+Argument(s) are different! Wanted:
+jdbcTemplate.queryForList(
+    <Capturing argument: String>,
+    class java.lang.Long,
+    <any>,
+    <any>
+);
+-> at org.springframework.jdbc.core.JdbcTemplate.queryForList(JdbcTemplate.java:944)
+Actual invocations have different arguments:
+jdbcTemplate.queryForList(
+    "SELECT ID FROM INSPECT_PLAN WHERE ENABLED = 1 AND NEXT_RUN_AT IS NOT NULL AND NEXT_RUN_AT <= ? ORDER BY NEXT_RUN_AT",
+    class java.lang.Long,
+    2026-12-22 13:00:00.0
+);
+-> at com.southgrid.demx.store.InspectStore.findDuePlanIds(InspectStore.java:194)
+
+	at org.springframework.jdbc.core.JdbcTemplate.queryForList(JdbcTemplate.java:944)
+	at com.southgrid.demx.service.R3BaselineRedTest.findDuePlanIdsMustApplyLimit(R3BaselineRedTest.java:82)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.ssrfGuardMustBlockNewlyListedReservedRanges -- Time elapsed: 0.016 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: SSRF 应拒绝保留网段: 0.1.2.3 ==> Expected java.lang.IllegalArgumentException to be thrown, but nothing was thrown.
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:152)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:73)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:39)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3153)
+	at com.southgrid.demx.service.R3BaselineRedTest.ssrfGuardMustBlockNewlyListedReservedRanges(R3BaselineRedTest.java:90)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.maskUrlMustNotExposePathToken -- Time elapsed: 0.045 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <https://hooks.example.com/hook/***> but was: <https://hooks.example.com/hook/secret-token-123?***>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertEquals.failNotEqual(AssertEquals.java:197)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:182)
+	at org.junit.jupiter.api.AssertEquals.assertEquals(AssertEquals.java:177)
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1145)
+	at com.southgrid.demx.service.R3BaselineRedTest.maskUrlMustNotExposePathToken(R3BaselineRedTest.java:140)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.summaryMustUseMetadataOnlyQuery -- Time elapsed: 0.196 s <<< FAILURE!
+org.mockito.exceptions.verification.NeverWantedButInvoked:
+
+deepSnapshotStore.latest(
+    <any long>,
+    <any string>
+);
+Never wanted here:
+-> at com.southgrid.demx.store.DeepSnapshotStore.latest(DeepSnapshotStore.java:42)
+But invoked here:
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, SQL_STAT]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, SQL_DETAIL]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, INI]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, INSTANCE_LOG]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, BACKUP]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, JOB]
+
+	at com.southgrid.demx.store.DeepSnapshotStore.latest(DeepSnapshotStore.java:42)
+	at com.southgrid.demx.service.R3BaselineRedTest.summaryMustUseMetadataOnlyQuery(R3BaselineRedTest.java:131)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.notifyStoreWritesMustBeGuardedBySendingStatus -- Time elapsed: 0.006 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: markSent 必须限定 SENDING ==> expected: <true> but was: <false>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertTrue.failNotTrue(AssertTrue.java:63)
+	at org.junit.jupiter.api.AssertTrue.assertTrue(AssertTrue.java:36)
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:214)
+	at com.southgrid.demx.service.R3BaselineRedTest.notifyStoreWritesMustBeGuardedBySendingStatus(R3BaselineRedTest.java:70)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.successAuditInsideTransactionMustNotWriteSynchronously -- Time elapsed: 0.043 s <<< FAILURE!
+org.mockito.exceptions.verification.NeverWantedButInvoked:
+
+auditStore.insert(<any>);
+Never wanted here:
+-> at com.southgrid.demx.store.AuditStore.insert(AuditStore.java:56)
+But invoked here:
+-> at com.southgrid.demx.service.AuditService.write(AuditService.java:150) with arguments: [NewAudit[eventTime=2026-12-22T13:15:35, actorUserId=null, actorName=system, action=r3.red, result=SUCCESS, resourceType=HOST, resourceId=1, detailJson={"k":"v"}, requestId=null, clientIp=null]]
+
+	at com.southgrid.demx.store.AuditStore.insert(AuditStore.java:56)
+	at com.southgrid.demx.service.R3BaselineRedTest.successAuditInsideTransactionMustNotWriteSynchronously(R3BaselineRedTest.java:167)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.deepSnapshotBatchOver16MbMustBeRejected -- Time elapsed: 0.506 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 单批总大小 >16MB 必须被拒绝 ==> Expected com.southgrid.demx.common.ApiException to be thrown, but nothing was thrown.
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:152)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:73)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:39)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3153)
+	at com.southgrid.demx.service.R3BaselineRedTest.deepSnapshotBatchOver16MbMustBeRejected(R3BaselineRedTest.java:118)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.testRecordsMustBeInvisibleToNonSuperAdmin -- Time elapsed: 0.184 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: TEST 记录只能超管可见 ==> expected: <true> but was: <false>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:151)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:132)
+	at org.junit.jupiter.api.AssertTrue.failNotTrue(AssertTrue.java:63)
+	at org.junit.jupiter.api.AssertTrue.assertTrue(AssertTrue.java:36)
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:214)
+	at com.southgrid.demx.service.R3BaselineRedTest.testRecordsMustBeInvisibleToNonSuperAdmin(R3BaselineRedTest.java:156)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:569)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1511)
+
+[INFO]
+[INFO] Results:
+[INFO]
+[ERROR] Failures:
+[ERROR]   R3BaselineRedTest.deepSnapshotBatchOver16MbMustBeRejected:118 单批总大小 >16MB 必须被拒绝 ==> Expected com.southgrid.demx.common.ApiException to be thrown, but nothing was thrown.
+[ERROR]   R3BaselineRedTest.findDuePlanIdsMustApplyLimit:82
+Argument(s) are different! Wanted:
+jdbcTemplate.queryForList(
+    <Capturing argument: String>,
+    class java.lang.Long,
+    <any>,
+    <any>
+);
+-> at org.springframework.jdbc.core.JdbcTemplate.queryForList(JdbcTemplate.java:944)
+Actual invocations have different arguments:
+jdbcTemplate.queryForList(
+    "SELECT ID FROM INSPECT_PLAN WHERE ENABLED = 1 AND NEXT_RUN_AT IS NOT NULL AND NEXT_RUN_AT <= ? ORDER BY NEXT_RUN_AT",
+    class java.lang.Long,
+    2026-12-22 13:00:00.0
+);
+-> at com.southgrid.demx.store.InspectStore.findDuePlanIds(InspectStore.java:194)
+
+[ERROR]   R3BaselineRedTest.maskUrlMustNotExposePathToken:140 expected: <https://hooks.example.com/hook/***> but was: <https://hooks.example.com/hook/secret-token-123?***>
+[ERROR]   R3BaselineRedTest.notifyStoreWritesMustBeGuardedBySendingStatus:70 markSent 必须限定 SENDING ==> expected: <true> but was: <false>
+[ERROR]   R3BaselineRedTest.ssrfGuardMustBlockNewlyListedReservedRanges:90 SSRF 应拒绝保留网段: 0.1.2.3 ==> Expected java.lang.IllegalArgumentException to be thrown, but nothing was thrown.
+[ERROR]   R3BaselineRedTest.successAuditInsideTransactionMustNotWriteSynchronously:167
+auditStore.insert(<any>);
+Never wanted here:
+-> at com.southgrid.demx.store.AuditStore.insert(AuditStore.java:56)
+But invoked here:
+-> at com.southgrid.demx.service.AuditService.write(AuditService.java:150) with arguments: [NewAudit[eventTime=2026-12-22T13:15:35, actorUserId=null, actorName=system, action=r3.red, result=SUCCESS, resourceType=HOST, resourceId=1, detailJson={"k":"v"}, requestId=null, clientIp=null]]
+
+[ERROR]   R3BaselineRedTest.summaryMustUseMetadataOnlyQuery:131
+deepSnapshotStore.latest(
+    <any long>,
+    <any string>
+);
+Never wanted here:
+-> at com.southgrid.demx.store.DeepSnapshotStore.latest(DeepSnapshotStore.java:42)
+But invoked here:
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, SQL_STAT]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, SQL_DETAIL]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, INI]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, INSTANCE_LOG]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, BACKUP]
+-> at com.southgrid.demx.service.DeepSnapshotService.summarize(DeepSnapshotService.java:188) with arguments: [20, JOB]
+
+[ERROR]   R3BaselineRedTest.testRecordsMustBeInvisibleToNonSuperAdmin:156 TEST 记录只能超管可见 ==> expected: <true> but was: <false>
+[INFO]
+[ERROR] Tests run: 8, Failures: 8, Errors: 0, Skipped: 0
+[INFO]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  9.622 s
+[INFO] Finished at: 2026-12-22T13:15:36+08:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.6:test (default-test) on project southgrid-dem-server: There are test failures.
+[ERROR]
+[ERROR] See /home/demxdev/w4-r3base/apps/server/target/surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR]
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR]
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException

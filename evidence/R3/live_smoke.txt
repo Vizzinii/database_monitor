@@ -1,0 +1,13 @@
+login 200 mustChange True
+change-password 200 {"changed":true,"reloginRequired":true}
+relogin 200
+superAdmin True mustChange False
+overview 200
+overview.counts {"hosts": {"total": 0, "normal": 0, "warning": 0, "offline": 0, "unknown": 0}, "databases": {"total": 0, "normal": 0, "warning": 0, "stopped": 0, "disabled": 0, "unknown": 0}, "processes": {"total": 0, "running": 0, "stopped": 0, "unknown": 0}, "activeAlertTotal": 0, "canViewHosts": true, "canViewDatabases": true, "canViewAlerts": true}
+lists 200 0 200 0 200 0
+status 200
+auditQueue {"capacity": 4096, "queueDepth": 0, "enqueued": 7, "written": 7, "dropped": 0, "failed": 0, "writerAlive": true}
+auditQueue2 {"capacity": 4096, "queueDepth": 0, "enqueued": 7, "written": 7, "dropped": 0, "failed": 0, "writerAlive": true}
+auditLogs 200 5
+resourceMap 200 0
+pwAudit 200 0

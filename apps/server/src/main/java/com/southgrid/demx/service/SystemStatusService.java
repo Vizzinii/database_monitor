@@ -26,6 +26,13 @@ public class SystemStatusService {
     private final TimeService times;
     private final DemxProperties props;
     private final long startedAt = System.currentTimeMillis();
+    /** R3.3：审计异步队列统计（可选项，旧单测无此依赖时为 null）。 */
+    private AuditService auditService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuditService(AuditService auditService) {
+        this.auditService = auditService;
+    }
 
     public SystemStatusService(JdbcTemplate jdbc, PermissionService permissions, TimeService times,
                                DemxProperties props) {
@@ -198,6 +205,9 @@ public class SystemStatusService {
             storage.put("error", "无法读取存储使用情况");
         }
         out.put("storage", storage);
+        if (auditService != null) {
+            out.put("auditQueue", auditService.statistics());
+        }
         return out;
     }
 

@@ -2,9 +2,11 @@ package com.southgrid.demx.service;
 
 import com.southgrid.demx.common.ApiException;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -19,6 +21,11 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <p>W2 审批整改 P0-5：每次 tick 通过 {@link AuthService#validateSessionById(long)} 复验会话
  * （已登出/已过期/账号禁用 → 立即 complete 并移除），并用最新权限重建 AuthContext；
  * 限制全局与单会话的 SSE 连接数；subscribe() 只给新订阅者发首帧，不调用全量 tick、不污染请求线程 AuthContext。</p>
+ *
+ * <p>R3.2 / P1-6：连接上限改为同步计数器原子占位（subs 本身不再用于计数）；subscribe() 先发 hello + 初始快照，
+ * 成功后才加入订阅表（避免与 tick 并发重推）；初始发送失败会 complete() 释放异步上下文；
+ * tick 捕获 RuntimeException 时立即移除并 complete() 死连接；lastSig 为 volatile。
+ * （SseEmitter.send 本身已由 Spring 的 ReentrantLock 串行化，不以此为改造理由。）</p>
  */
 @Service
 public class EventStreamService {
@@ -33,6 +40,8 @@ public class EventStreamService {
         volatile AuthContext.Session session;
         final long expiresAt;
         volatile String lastSig = "";
+        /** R3.2：是否仍占用一个连接配额（避免重复释放）。 */
+        final AtomicBoolean counted = new AtomicBoolean(true);
 
         Sub(SseEmitter emitter, AuthContext.Session session, long expiresAt) {
             this.emitter = emitter;
@@ -42,12 +51,21 @@ public class EventStreamService {
     }
 
     private final CopyOnWriteArrayList<Sub> subs = new CopyOnWriteArrayList<>();
+    /** R3.2：连接上限原子计数（由 lock 保护）。 */
+    private final Object connectionLock = new Object();
+    private final Map<Long, Integer> perSessionConnections = new HashMap<>();
+    private int totalConnections = 0;
     private final OverviewService overview;
     private final AuthService auth;
 
     public EventStreamService(OverviewService overview, AuthService auth) {
         this.overview = overview;
         this.auth = auth;
+    }
+
+    /** 工厂方法（测试可覆写返回会抛异常的 SseEmitter）。 */
+    protected SseEmitter createEmitter(long timeoutMs) {
+        return new SseEmitter(timeoutMs);
     }
 
     public SseEmitter subscribe() {
@@ -59,38 +77,64 @@ public class EventStreamService {
             session = new AuthContext.Session(PermissionService.syntheticAdmin(), 0L, null);
         }
         long sessionId = session.sessionId();
-        int perSession = 0;
-        for (Sub s : subs) {
-            if (s.session != null && s.session.sessionId() == sessionId) {
-                perSession++;
+        synchronized (connectionLock) {
+            int perSession = perSessionConnections.getOrDefault(sessionId, 0);
+            if (totalConnections >= MAX_GLOBAL_CONNECTIONS || perSession >= MAX_PER_SESSION_CONNECTIONS) {
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "SSE_LIMIT",
+                    "SSE 连接数已达上限（全局 " + MAX_GLOBAL_CONNECTIONS + " / 单会话 " + MAX_PER_SESSION_CONNECTIONS + "）");
             }
+            totalConnections++;
+            perSessionConnections.put(sessionId, perSession + 1);
         }
-        if (subs.size() >= MAX_GLOBAL_CONNECTIONS || perSession >= MAX_PER_SESSION_CONNECTIONS) {
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "SSE_LIMIT",
-                "SSE 连接数已达上限（全局 " + MAX_GLOBAL_CONNECTIONS + " / 单会话 " + MAX_PER_SESSION_CONNECTIONS + "）");
-        }
-        SseEmitter emitter = new SseEmitter(MAX_LIFETIME_MS);
+        SseEmitter emitter = createEmitter(MAX_LIFETIME_MS);
         Sub sub = new Sub(emitter, session, System.currentTimeMillis() + MAX_LIFETIME_MS);
-        subs.add(sub);
-        emitter.onCompletion(() -> subs.remove(sub));
+        // R3.2：回调先注册（即使初始发送失败/客户端已断开也能释放配额）；removeSub 对尚未入表的 sub 是幂等的。
+        emitter.onCompletion(() -> removeSub(sub));
         emitter.onTimeout(() -> {
-            subs.remove(sub);
+            removeSub(sub);
             try {
                 emitter.complete();
             } catch (RuntimeException ignored) {
             }
         });
-        emitter.onError(e -> subs.remove(sub));
+        emitter.onError(e -> removeSub(sub));
         try {
+            // R3.2：先发 hello 与初始快照，成功后才加入订阅表（避免与 tick 并发重推同一订阅者）。
             emitter.send(SseEmitter.event().name("hello").data(Map.of("intervalMs", 3000, "reconnect", true)));
             snapshotAndSend(sub);
-        } catch (IOException e) {
-            subs.remove(sub);
-        } catch (RuntimeException e) {
-            subs.remove(sub);
-            log.debug("SSE initial snapshot skipped: {}", e.getMessage());
+        } catch (IOException | RuntimeException e) {
+            // 初始发送失败：释放配额，并 complete() 释放 Servlet 异步上下文（不留半开连接）。
+            releaseConnection(sub);
+            try {
+                emitter.complete();
+            } catch (RuntimeException ignored) {
+            }
+            log.debug("SSE initial snapshot failed: {}", e.getMessage());
+            return emitter;
         }
+        subs.add(sub);
         return emitter;
+    }
+
+    private void removeSub(Sub sub) {
+        subs.remove(sub);
+        releaseConnection(sub);
+    }
+
+    private void releaseConnection(Sub sub) {
+        if (sub == null || !sub.counted.compareAndSet(true, false)) {
+            return;
+        }
+        synchronized (connectionLock) {
+            totalConnections = Math.max(0, totalConnections - 1);
+            long sid = sub.session == null ? 0L : sub.session.sessionId();
+            Integer n = perSessionConnections.get(sid);
+            if (n == null || n <= 1) {
+                perSessionConnections.remove(sid);
+            } else {
+                perSessionConnections.put(sid, n - 1);
+            }
+        }
     }
 
     public int subscriberCount() {
@@ -104,7 +148,7 @@ public class EventStreamService {
             for (Sub sub : subs) {
                 long now = System.currentTimeMillis();
                 if (now > sub.expiresAt) {
-                    subs.remove(sub);
+                    removeSub(sub);
                     try {
                         sub.emitter.complete();
                     } catch (RuntimeException ignored) {
@@ -115,7 +159,7 @@ public class EventStreamService {
                     AuthService.Authenticated authed = auth.validateSessionById(sub.session.sessionId());
                     if (authed == null) {
                         // 会话已撤销/过期，或用户被禁用：立即断开，不再推送。
-                        subs.remove(sub);
+                        removeSub(sub);
                         try {
                             sub.emitter.complete();
                         } catch (RuntimeException ignored) {
@@ -133,13 +177,20 @@ public class EventStreamService {
                     sub.emitter.send(SseEmitter.event().comment("keepalive"));
                     snapshotAndSend(sub);
                 } catch (IOException e) {
-                    subs.remove(sub);
+                    removeSub(sub);
                     try {
                         sub.emitter.complete();
                     } catch (RuntimeException ignored) {
                     }
                 } catch (RuntimeException e) {
-                    log.debug("SSE snapshot skipped: {}", e.getMessage());
+                    // R3.2：Spring 可能抛 IllegalStateException（emitter 已完成）等 RuntimeException，
+                    // 之前只记日志不移除，死连接会滞留到 5 分钟上限并每 tick 继续占名额。
+                    removeSub(sub);
+                    try {
+                        sub.emitter.complete();
+                    } catch (RuntimeException ignored) {
+                    }
+                    log.debug("SSE subscriber removed after snapshot failure: {}", e.getMessage());
                 } finally {
                     if (outer == null) {
                         AuthContext.clear();

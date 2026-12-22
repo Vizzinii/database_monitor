@@ -4,10 +4,17 @@ import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.store.InspectStore;
 import com.southgrid.demx.store.OpsStore;
 import com.southgrid.demx.store.ProbeStore;
+import jakarta.annotation.PreDestroy;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -19,10 +26,14 @@ import org.springframework.stereotype.Component;
 /**
  * W3 后台调度：联机巡检到期执行（JobLease inspection_schedule）、W3 记录保留清理
  * （JobLease w3_retention）、启动恢复中断的 RUNNING 运行、记录后台任务执行历史。
+ * R3.1：@Scheduled 方法只做轻量触发，巡检与保留清理分别在专用有界线程池（inspectExecutor /
+ * w3RetentionExecutor）中执行，同一任务不重叠触发；@PreDestroy 优雅关闭。
  */
 @Component
 public class W3Scheduler implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(W3Scheduler.class);
+    static final int EXECUTOR_QUEUE_CAPACITY = 8;
+    private static final long SHUTDOWN_WAIT_SECONDS = 20;
     private final InspectionService inspections;
     private final OpsStore ops;
     private final W3RetentionService retention;
@@ -31,12 +42,27 @@ public class W3Scheduler implements ApplicationRunner {
     private final TimeService times;
     private final JdbcTemplate jdbc;
     private final String owner = JobLeaseService.instanceOwner("w3-scheduler");
+    /** R3.1：巡检定时期专用有界线程池（长 I/O 不占调度线程）。 */
+    private final ThreadPoolExecutor inspectExecutor = bounded("inspect-worker");
+    /** R3.1：W3 记录保留清理专用有界线程池。 */
+    private final ThreadPoolExecutor w3RetentionExecutor = bounded("w3-retention-worker");
+    private final AtomicBoolean inspectInFlight = new AtomicBoolean(false);
+    private final AtomicBoolean retentionInFlight = new AtomicBoolean(false);
     /** R2.3：可选依赖（旧单测直接 new 时可为 null）；用于清理过期探针任务。 */
     private ProbeStore probes;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setProbeStore(ProbeStore probes) {
         this.probes = probes;
+    }
+
+    private static ThreadPoolExecutor bounded(String name) {
+        return new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(EXECUTOR_QUEUE_CAPACITY), r -> {
+                Thread t = new Thread(r, name);
+                t.setDaemon(true);
+                return t;
+            }, new ThreadPoolExecutor.AbortPolicy());
     }
 
     public W3Scheduler(InspectionService inspections, OpsStore ops, W3RetentionService retention,
@@ -82,6 +108,25 @@ public class W3Scheduler implements ApplicationRunner {
     @Scheduled(initialDelayString = "${demx.w3.inspection-initial-delay-ms:20000}",
         fixedDelayString = "${demx.w3.inspection-fixed-delay-ms:15000}")
     public void runDueInspections() {
+        if (!inspectInFlight.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            inspectExecutor.execute(() -> {
+                try {
+                    runDueInspectionsTask();
+                } finally {
+                    inspectInFlight.set(false);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            inspectInFlight.set(false);
+            log.warn("inspect executor saturated; trigger skipped");
+        }
+    }
+
+    /** 实际到期巡检执行（在 inspectExecutor 线程中执行）。 */
+    void runDueInspectionsTask() {
         LocalDateTime started = times.now().truncatedTo(ChronoUnit.SECONDS);
         if (!leases.tryAcquire("inspection_schedule", owner, 60000L)) {
             return;
@@ -100,6 +145,8 @@ public class W3Scheduler implements ApplicationRunner {
                     lastError = "planId=" + planId + " " + e.getMessage();
                     log.warn("scheduled inspection failed planId={}: {}", planId, e.getMessage());
                 }
+                // 长巡检期间续租调度租约（每处理完一个计划），避免被其它实例抢走。
+                leases.renew("inspection_schedule", owner, 60000L);
             }
             // W3 审计整改 P0-4：空跑（无到期计划且无错误）不写 JOB_RUN_LOG，避免每 15s 一行无限膨胀。
             if (ran > 0 || lastError != null) {
@@ -119,6 +166,25 @@ public class W3Scheduler implements ApplicationRunner {
     @Scheduled(initialDelayString = "${demx.w3.retention-initial-delay-ms:70000}",
         fixedDelayString = "${demx.w3.retention-fixed-delay-ms:600000}")
     public void purgeW3Runs() {
+        if (!retentionInFlight.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            w3RetentionExecutor.execute(() -> {
+                try {
+                    purgeW3RunsTask();
+                } finally {
+                    retentionInFlight.set(false);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            retentionInFlight.set(false);
+            log.warn("w3 retention executor saturated; trigger skipped");
+        }
+    }
+
+    /** 实际 W3 保留清理（在 w3RetentionExecutor 线程中执行）。 */
+    void purgeW3RunsTask() {
         LocalDateTime started = times.now().truncatedTo(ChronoUnit.SECONDS);
         if (!leases.tryAcquire("w3_retention", owner, 120000L)) {
             return;
@@ -173,5 +239,39 @@ public class W3Scheduler implements ApplicationRunner {
 
     private static long longOf(Object o) {
         return o instanceof Number n ? n.longValue() : 0L;
+    }
+
+    /** R3.1：@PreDestroy 优雅关闭专用线程池：先等当前任务结束，超时再中断。 */
+    @PreDestroy
+    public void shutdown() {
+        shutdownPool(inspectExecutor, "inspect-worker");
+        shutdownPool(w3RetentionExecutor, "w3-retention-worker");
+    }
+
+    private static void shutdownPool(ExecutorService pool, String name) {
+        pool.shutdown();
+        try {
+            if (!pool.awaitTermination(SHUTDOWN_WAIT_SECONDS, TimeUnit.SECONDS)) {
+                pool.shutdownNow();
+                log.warn("{} executor did not terminate within {}s; interrupted", name, SHUTDOWN_WAIT_SECONDS);
+            }
+        } catch (InterruptedException e) {
+            pool.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** 测试访问：专用巡检线程池。 */
+    ThreadPoolExecutor inspectExecutor() {
+        return inspectExecutor;
+    }
+
+    /** 测试访问：专用保留清理线程池。 */
+    ThreadPoolExecutor w3RetentionExecutor() {
+        return w3RetentionExecutor;
+    }
+
+    boolean isInspectInFlight() {
+        return inspectInFlight.get();
     }
 }

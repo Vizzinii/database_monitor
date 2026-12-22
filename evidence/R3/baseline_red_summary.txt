@@ -1,0 +1,18 @@
+[ERROR] Tests run: 8, Failures: 8, Errors: 0, Skipped: 0, Time elapsed: 2.001 s <<< FAILURE! -- in com.southgrid.demx.service.R3BaselineRedTest
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.findDuePlanIdsMustApplyLimit -- Time elapsed: 0.867 s <<< FAILURE!
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.ssrfGuardMustBlockNewlyListedReservedRanges -- Time elapsed: 0.016 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: SSRF 应拒绝保留网段: 0.1.2.3 ==> Expected java.lang.IllegalArgumentException to be thrown, but nothing was thrown.
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.maskUrlMustNotExposePathToken -- Time elapsed: 0.045 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <https://hooks.example.com/hook/***> but was: <https://hooks.example.com/hook/secret-token-123?***>
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.summaryMustUseMetadataOnlyQuery -- Time elapsed: 0.196 s <<< FAILURE!
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.notifyStoreWritesMustBeGuardedBySendingStatus -- Time elapsed: 0.006 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: markSent 必须限定 SENDING ==> expected: <true> but was: <false>
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.successAuditInsideTransactionMustNotWriteSynchronously -- Time elapsed: 0.043 s <<< FAILURE!
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.deepSnapshotBatchOver16MbMustBeRejected -- Time elapsed: 0.506 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 单批总大小 >16MB 必须被拒绝 ==> Expected com.southgrid.demx.common.ApiException to be thrown, but nothing was thrown.
+[ERROR] com.southgrid.demx.service.R3BaselineRedTest.testRecordsMustBeInvisibleToNonSuperAdmin -- Time elapsed: 0.184 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: TEST 记录只能超管可见 ==> expected: <true> but was: <false>
+[ERROR]   R3BaselineRedTest.maskUrlMustNotExposePathToken:140 expected: <https://hooks.example.com/hook/***> but was: <https://hooks.example.com/hook/secret-token-123?***>
+[ERROR]   R3BaselineRedTest.notifyStoreWritesMustBeGuardedBySendingStatus:70 markSent 必须限定 SENDING ==> expected: <true> but was: <false>
+[ERROR]   R3BaselineRedTest.testRecordsMustBeInvisibleToNonSuperAdmin:156 TEST 记录只能超管可见 ==> expected: <true> but was: <false>
+[INFO] BUILD FAILURE

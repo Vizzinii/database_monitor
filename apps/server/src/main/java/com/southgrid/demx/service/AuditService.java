@@ -6,6 +6,8 @@ import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.common.WebRequestContext;
 import com.southgrid.demx.config.DemxProperties;
 import com.southgrid.demx.store.AuditStore;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import java.lang.reflect.Array;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -16,9 +18,16 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * W1.2 审计服务（跨模块固定签名，见 docs/design/W1-实现契约_20261218.md §2）。
@@ -65,12 +74,42 @@ public class AuditService {
     private final ObjectMapper json;
     private final TimeService times;
     private final DemxProperties props;
+    /** R3.3：有界审计队列（满则丢弃 + 计数，不阻塞业务线程）。 */
+    public static final int DEFAULT_QUEUE_CAPACITY = 4096;
+    private static final long SHUTDOWN_DRAIN_TIMEOUT_MS = 5000;
+    private final BlockingQueue<AuditStore.NewAudit> queue;
+    private final AtomicLong enqueued = new AtomicLong();
+    private final AtomicLong written = new AtomicLong();
+    private final AtomicLong dropped = new AtomicLong();
+    private final AtomicLong failed = new AtomicLong();
+    private final AtomicBoolean closing = new AtomicBoolean(false);
+    private volatile Thread writerThread;
+    private volatile long shutdownDrainTimeoutMs = SHUTDOWN_DRAIN_TIMEOUT_MS;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public AuditService(AuditStore store, ObjectMapper json, TimeService times, DemxProperties props) {
+        this(store, json, times, props, DEFAULT_QUEUE_CAPACITY);
+    }
+
+    /** 测试用：可指定队列容量。 */
+    AuditService(AuditStore store, ObjectMapper json, TimeService times, DemxProperties props, int queueCapacity) {
         this.store = store;
         this.json = json;
         this.times = times;
         this.props = props;
+        this.queue = new ArrayBlockingQueue<>(Math.max(1, queueCapacity));
+    }
+
+    /** R3.3：Spring 启动单线程 audit-writer 消费者。手工 new 的单测不会自动起线程。 */
+    @PostConstruct
+    public void startWriter() {
+        if (writerThread != null) {
+            return;
+        }
+        Thread t = new Thread(this::writerLoop, "audit-writer");
+        t.setDaemon(true);
+        writerThread = t;
+        t.start();
     }
 
     // ------------------------------------------------------------------ 固定 API
@@ -147,11 +186,136 @@ public class AuditService {
                 detailJson(detail),
                 meta == null ? null : cut(meta.requestId(), 64),
                 meta == null ? null : cut(meta.clientIp(), 64));
-            store.insert(row);
+            // R3.3：不再在业务线程里同步 REQUIRES_NEW 写审计；事务活跃时注册 afterCompletion，提交/回滚后入队。
+            enqueue(row, normalizedResult);
         } catch (RuntimeException e) {
             // 审计故障不改变业务结果；不打印 detail，避免任何敏感值经日志泄漏。
             log.error("audit write failed action={} result={} resourceType={} cause={}", action, result, resourceType,
                 e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    /** R3.3：按事务完成时机入队；SUCCESS 仅提交后入队，FAILURE/DENIED 提交或回滚都保留。 */
+    private void enqueue(AuditStore.NewAudit row, String normalizedResult) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()
+            && TransactionSynchronizationManager.isSynchronizationActive()) {
+            try {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        try {
+                            if (RESULT_SUCCESS.equals(normalizedResult)) {
+                                if (status == TransactionSynchronization.STATUS_COMMITTED) {
+                                    offer(row);
+                                }
+                            } else {
+                                // FAILURE/DENIED：无论外层提交还是回滚都必须留下审计记录。
+                                offer(row);
+                            }
+                        } catch (RuntimeException e) {
+                            log.error("audit enqueue after completion failed action={} result={} cause={}",
+                                row.action(), row.result(), e.getClass().getSimpleName());
+                        }
+                    }
+                });
+            } catch (RuntimeException e) {
+                // 注册同步失败时回退直接入队（不漏审计，也不让异常影响业务）。
+                offer(row);
+            }
+            return;
+        }
+        offer(row);
+    }
+
+    private void offer(AuditStore.NewAudit row) {
+        if (!queue.offer(row)) {
+            long n = dropped.incrementAndGet();
+            log.error("audit queue full (capacity={}): audit record dropped total={} action={} result={}",
+                queue.size() + queue.remainingCapacity(), n, row.action(), row.result());
+            return;
+        }
+        enqueued.incrementAndGet();
+    }
+
+    private void writerLoop() {
+        while (true) {
+            try {
+                AuditStore.NewAudit row = queue.poll(200, TimeUnit.MILLISECONDS);
+                if (row != null) {
+                    try {
+                        store.insert(row);
+                        written.incrementAndGet();
+                    } catch (RuntimeException e) {
+                        failed.incrementAndGet();
+                        log.error("audit write failed action={} result={} resourceType={} cause={}", row.action(),
+                            row.result(), row.resourceType(), e.getClass().getSimpleName() + ": " + e.getMessage());
+                    }
+                    continue;
+                }
+                if (closing.get()) {
+                    return;
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /** 队列/写入统计（暴露到 /api/system/status）。 */
+    public Map<String, Object> statistics() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("capacity", queue.size() + queue.remainingCapacity());
+        m.put("queueDepth", queue.size());
+        m.put("enqueued", enqueued.get());
+        m.put("written", written.get());
+        m.put("dropped", dropped.get());
+        m.put("failed", failed.get());
+        Thread t = writerThread;
+        m.put("writerAlive", t != null && t.isAlive());
+        return m;
+    }
+
+    /** 测试用：调整优雅关闭的排空等待超时（默认 5s）。 */
+    void setShutdownDrainTimeoutMs(long ms) {
+        this.shutdownDrainTimeoutMs = Math.max(1, ms);
+    }
+
+    /**
+     * R3.3：@PreDestroy 等待队列排空并优雅结束 audit-writer；最多等 shutdownDrainTimeoutMs，
+     * 不无限阻塞关闭过程；超时则中断线程并记录剩余数量。
+     */
+    @PreDestroy
+    public void shutdown() {
+        closing.set(true);
+        Thread t = writerThread;
+        if (t == null) {
+            return;
+        }
+        long deadline = System.currentTimeMillis() + shutdownDrainTimeoutMs;
+        while (!queue.isEmpty() && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        if (!queue.isEmpty()) {
+            log.warn("audit queue not drained within {}ms; remaining={}", shutdownDrainTimeoutMs, queue.size());
+        }
+        try {
+            t.join(Math.max(1, deadline - System.currentTimeMillis()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (t.isAlive()) {
+            t.interrupt();
+            try {
+                t.join(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

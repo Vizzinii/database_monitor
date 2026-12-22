@@ -487,15 +487,25 @@ public class InspectionService {
             return null;
         }
         long targetId = ((Number) p.get("targetId")).longValue();
-        return runInternal(p, "SCHEDULE", targetId);
+        // R3.1：全局槽位忙时直接跳过（不抛 429），调度器本轮不记 FAILURE，下一 tick 再试。
+        if (!runSlots.tryAcquire()) {
+            log.info("scheduled inspection skipped: slots busy planId={}", planId);
+            return null;
+        }
+        return runAcquired(p, "SCHEDULE", targetId);
     }
 
     private Map<String, Object> runInternal(Map<String, Object> plan, String trigger, long targetId) {
-        long runId = store.nextId();
-        LocalDateTime now = now(times);
         if (!runSlots.tryAcquire()) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "TOO_MANY_RUNS", "同时执行的巡检已达上限，请稍后再试");
         }
+        return runAcquired(plan, trigger, targetId);
+    }
+
+    /** 调用方已持有 runSlots（tryAcquire 成功）；本方法在任何退出路径 finally 中释放。 */
+    private Map<String, Object> runAcquired(Map<String, Object> plan, String trigger, long targetId) {
+        long runId = store.nextId();
+        LocalDateTime now = now(times);
         boolean claimed = false;
         try {
             if (plan != null) {

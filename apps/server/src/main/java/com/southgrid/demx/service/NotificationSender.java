@@ -3,6 +3,7 @@ package com.southgrid.demx.service;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.net.InetSocketAddress;
@@ -53,6 +54,7 @@ public class NotificationSender {
             return new SendResult(true, null, System.currentTimeMillis() - start);
         } catch (Exception e) {
             String msg = e.getClass().getSimpleName() + ": " + (e.getMessage() == null ? "发送失败" : e.getMessage());
+            msg = NotificationService.sanitizeError(msg);
             return new SendResult(false, msg.length() > 1900 ? msg.substring(0, 1900) : msg,
                 System.currentTimeMillis() - start);
         }
@@ -198,7 +200,8 @@ public class NotificationSender {
         try {
             for (InetAddress a : InetAddress.getAllByName(host)) {
                 if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isLinkLocalAddress()
-                    || a.isSiteLocalAddress() || a.isMulticastAddress() || isUniqueLocal(a) || isCgnat(a)) {
+                    || a.isSiteLocalAddress() || a.isMulticastAddress() || isUniqueLocal(a) || isCgnat(a)
+                    || isReservedForSsrf(a)) {
                     throw new IllegalArgumentException("SSRF_GUARD: 目标主机属于本机/内网地址；如确认为受信任内网通知目标，"
                         + "请在渠道配置显式开启 allowPrivate");
                 }
@@ -218,6 +221,59 @@ public class NotificationSender {
     private static boolean isCgnat(InetAddress a) {
         byte[] b = a.getAddress();
         return b.length == 4 && (b[0] & 0xff) == 100 && (b[1] & 0xc0) == 64;
+    }
+
+    /**
+     * R3.4 / P1-11：补齐 SSRF 保留网段（按字节位运算判断）：0.0.0.0/8、198.18.0.0/15、240.0.0.0/4、
+     * IPv4-compatible ::/96、IPv4-translated ::ffff:0:0:0/96、NAT64 64:ff9b::/96。
+     */
+    static boolean isReservedForSsrf(InetAddress a) {
+        byte[] b = a.getAddress();
+        if (b.length == 4) {
+            int b0 = b[0] & 0xff;
+            int b1 = b[1] & 0xff;
+            if (b0 == 0) {
+                return true; // 0.0.0.0/8（isAnyLocalAddress 只覆盖 0.0.0.0）
+            }
+            if (b0 == 198 && (b1 & 0xfe) == 18) {
+                return true; // 198.18.0.0/15 基准测试网段
+            }
+            if ((b0 & 0xf0) == 240) {
+                return true; // 240.0.0.0/4 保留 + 广播
+            }
+            return false;
+        }
+        if (b.length != 16) {
+            return false;
+        }
+        boolean first12Zero = true;
+        for (int i = 0; i < 12; i++) {
+            if (b[i] != 0) {
+                first12Zero = false;
+                break;
+            }
+        }
+        if (first12Zero) {
+            return true; // IPv4-compatible ::/96（:: 与 ::1 已由 isAnyLocalAddress/isLoopbackAddress 覆盖）
+        }
+        if (b[0] == 0 && b[1] == 0 && b[2] == 0 && b[3] == 0 && b[4] == 0 && b[5] == 0 && b[6] == 0
+            && b[7] == 0 && (b[8] & 0xff) == 0xff && (b[9] & 0xff) == 0xff && b[10] == 0 && b[11] == 0) {
+            return true; // IPv4-translated ::ffff:0:0:0/96（IPv4-mapped 由 JDK 归一化为 Inet4Address）
+        }
+        // NAT64 64:ff9b::/96
+        if ((b[0] & 0xff) == 0x00 && (b[1] & 0xff) == 0x64 && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b) {
+            boolean restZero = true;
+            for (int i = 4; i < 12; i++) {
+                if (b[i] != 0) {
+                    restZero = false;
+                    break;
+                }
+            }
+            if (restZero) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean bool(Object v) {
@@ -314,13 +370,23 @@ public class NotificationSender {
         }
         b.method(method, HttpRequest.BodyPublishers.ofString(payloadJson == null ? "" : payloadJson,
             StandardCharsets.UTF_8));
-        HttpResponse<String> resp = client.send(b.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (resp.statusCode() < 200 || resp.statusCode() >= 300) {
-            String body = resp.body() == null ? "" : resp.body();
-            if (body.length() > 200) {
-                body = body.substring(0, 200);
+        // R3.4 / P1-11：不再把任意大小的响应体整段读进堆（原 ofString 无上限）。最多读 8192 字节即关闭流。
+        HttpResponse<InputStream> resp = client.send(b.build(), HttpResponse.BodyHandlers.ofInputStream());
+        int status = resp.statusCode();
+        String body = "";
+        try (InputStream in = resp.body()) {
+            if (in != null) {
+                byte[] buf = in.readNBytes(8192);
+                if (status < 200 || status >= 300) {
+                    body = new String(buf, StandardCharsets.UTF_8);
+                    if (body.length() > 200) {
+                        body = body.substring(0, 200);
+                    }
+                }
             }
-            throw new IllegalStateException("Webhook 返回 HTTP " + resp.statusCode() + " " + body);
+        }
+        if (status < 200 || status >= 300) {
+            throw new IllegalStateException("Webhook 返回 HTTP " + status + " " + body);
         }
     }
 

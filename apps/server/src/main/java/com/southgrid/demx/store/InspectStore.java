@@ -191,8 +191,11 @@ public class InspectStore {
     }
 
     public List<Long> findDuePlanIds(LocalDateTime now, int limit) {
-        return jdbc.queryForList("SELECT ID FROM INSPECT_PLAN WHERE ENABLED = 1 AND NEXT_RUN_AT IS NOT NULL "
-            + "AND NEXT_RUN_AT <= ? ORDER BY NEXT_RUN_AT", Long.class, Rows.ts(now));
+        // R3.1：之前完全忽略 limit（每次把全部到期计划读进内存）。ROWNUM 放在内层排序之后。
+        int n = Math.max(1, Math.min(limit, 500));
+        return jdbc.queryForList("SELECT ID FROM (SELECT ID FROM INSPECT_PLAN WHERE ENABLED = 1 "
+            + "AND NEXT_RUN_AT IS NOT NULL AND NEXT_RUN_AT <= ? ORDER BY NEXT_RUN_AT, ID) T WHERE ROWNUM <= ?",
+            Long.class, Rows.ts(now), n);
     }
 
     /** 条件抢占：只有 RUNNING_RUN_ID 为空时成功（同计划不并发重入）。 */
