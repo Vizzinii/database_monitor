@@ -99,6 +99,14 @@ public final class MetricCatalog {
         INFO.put(metric, new String[] {label, unit, targetType});
     }
 
+    /** 明确为纯文本/枚举型、不能做数值阈值比较的指标（R2.1：AlertEngine 与 AlertPlatformService 共用）。 */
+    private static final Set<String> TEXT_METRICS = Set.of("db.instance.mode", "db.instance.version", "db.archive.mode");
+
+    /** R2.1：是否可作为数值/布尔阈值比较的指标（未知指标返回 false）。db.instance.open 等布尔指标为 true。 */
+    public static boolean isNumeric(String metric) {
+        return metric != null && familyOf(metric) != null && !TEXT_METRICS.contains(metric);
+    }
+
     private MetricCatalog() {
     }
 

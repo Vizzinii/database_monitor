@@ -100,9 +100,15 @@ public class RollupRetentionService {
                 LocalDateTime cutoff = now.minusDays(days);
                 int rows = 0;
                 for (int i = 0; i < maxBatches; i++) {
+                    // R2.2：deleteRollupBucketsBefore 返回删除的“行数”（≤ batch 个桶），不能用 n<batch 判断已无过期桶；
+                    // 只有一行都没删（n==0）才说明该粒度过期数据已清完。每批续租。
+                    if (!leases.renew(JOB_NAME, who, leaseMs)) {
+                        log.warn("metrics_retention lease lost before {} batch {}; stop this round", g.code(), i);
+                        break;
+                    }
                     int n = store.deleteRollupBucketsBefore(g.code(), cutoff, batch);
                     rows += n;
-                    if (n < batch) {
+                    if (n == 0) {
                         break;
                     }
                 }
@@ -118,6 +124,10 @@ public class RollupRetentionService {
             } else {
                 LocalDateTime rawCutoff = now.minusDays(rawDays);
                 for (int i = 0; i < maxBatches; i++) {
+                    if (!leases.renew(JOB_NAME, who, leaseMs)) {
+                        log.warn("metrics_retention lease lost before raw batch {}; stop this round", i);
+                        break;
+                    }
                     int n = store.deleteRawBefore(rawCutoff, batch);
                     deletedRawRows += n;
                     if (n < batch) {

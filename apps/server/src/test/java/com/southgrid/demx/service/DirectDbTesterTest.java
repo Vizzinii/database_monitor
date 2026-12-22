@@ -103,9 +103,23 @@ class DirectDbTesterTest {
 
     @Test
     void jdbcUrlInjectsDefaultSocketTimeoutWhenAbsent() {
-        assertEquals("jdbc:dm://127.0.0.1:5238?socketTimeout=30000", DirectDbTester.jdbcUrl("127.0.0.1", 5238, null));
-        assertEquals("jdbc:dm://127.0.0.1:5238?socketTimeout=5000", DirectDbTester.jdbcUrl("127.0.0.1", 5238, "socketTimeout=5000"));
-        assertEquals("jdbc:dm://127.0.0.1:5238?loginMode=1&socketTimeout=30000",
+        // R2.3：超时改由 URL 的 connectTimeout/socketTimeout 传入（去掉全局 setLoginTimeout）。
+        assertEquals("jdbc:dm://127.0.0.1:5238?connectTimeout=10000&socketTimeout=30000",
+            DirectDbTester.jdbcUrl("127.0.0.1", 5238, null));
+        assertEquals("jdbc:dm://127.0.0.1:5238?socketTimeout=5000&connectTimeout=10000",
+            DirectDbTester.jdbcUrl("127.0.0.1", 5238, "socketTimeout=5000"));
+        assertEquals("jdbc:dm://127.0.0.1:5238?loginMode=1&connectTimeout=10000&socketTimeout=30000",
             DirectDbTester.jdbcUrl("127.0.0.1", 5238, "loginMode=1"));
     }
+
+    @Test
+    void jdbcUrlCapsOversizedConnectAndSocketTimeouts() {
+        assertEquals("jdbc:dm://127.0.0.1:5238?connectTimeout=10000&socketTimeout=30000",
+            DirectDbTester.jdbcUrl("127.0.0.1", 5238, "connectTimeout=999999&socketTimeout=3600000"));
+        assertEquals("jdbc:dm://127.0.0.1:5238?connectTimeout=5000&socketTimeout=20000",
+            DirectDbTester.jdbcUrl("127.0.0.1", 5238, "connectTimeout=5000&socketTimeout=20000"));
+        assertEquals("jdbc:dm://127.0.0.1:5238?socketTimeout=1000&connectTimeout=10000",
+            DirectDbTester.jdbcUrl("127.0.0.1", 5238, "socketTimeout=1000"));
+    }
+
 }

@@ -146,6 +146,17 @@ public class IngestStore {
         return jdbc.query(sql.toString(), IngestStore::mapSample, args.toArray());
     }
 
+    /**
+     * R2.2：某资源最近样本，按 COLLECTED_AT DESC, ID DESC（采集时间优先，而非写入/ID 倒序）。
+     * 离线补传的旧样本不会成为“最新”；调用方按 metric 去重取首条即最新值。
+     */
+    public List<MetricSample> listLatestSamples(String resourceType, long resourceId, int limit) {
+        int n = Math.max(1, Math.min(limit, 1000));
+        String sql = "SELECT * FROM (SELECT " + SAMPLE_COLS + " FROM METRIC_SAMPLE WHERE RESOURCE_TYPE=? "
+            + "AND RESOURCE_ID=? ORDER BY COLLECTED_AT DESC, ID DESC) T WHERE ROWNUM <= " + n;
+        return jdbc.query(sql, IngestStore::mapSample, resourceType, resourceId);
+    }
+
     public CollectHealth findHealth(String agentId, String resourceType, long resourceId, String family) {
         List<CollectHealth> list = jdbc.query(
             "SELECT " + HEALTH_COLS + " FROM COLLECT_HEALTH WHERE AGENT_ID=? AND RESOURCE_TYPE=? "

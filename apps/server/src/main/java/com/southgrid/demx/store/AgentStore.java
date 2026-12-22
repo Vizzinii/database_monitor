@@ -117,6 +117,16 @@ public class AgentStore {
         return list.isEmpty() ? null : list.get(0);
     }
 
+    /**
+     * R2.3：在事务内锁 HOST 行（SELECT ... FOR UPDATE）。deleteHost 先锁 HOST 再查 DB 列表，
+     * createDbInstance 在事务内锁 HOST 再插入，避免并发下出现孤儿 DB 或漏删。
+     */
+    public Host lockHost(long id) {
+        List<Host> list = jdbc.query("SELECT " + HOST_COLS + " FROM HOST WHERE ID = ? FOR UPDATE",
+            AgentStore::mapHost, id);
+        return list.isEmpty() ? null : list.get(0);
+    }
+
     public Host findHostByAgentId(String agentId) {
         List<Host> list = jdbc.query(
             "SELECT " + HOST_COLS + " FROM HOST WHERE AGENT_ID = ?", AgentStore::mapHost, agentId);
@@ -144,9 +154,26 @@ public class AgentStore {
             h.ipList(), h.innerIp(), h.outerIp(), Rows.ts(h.lastHeartbeatAt()), Rows.ts(h.updatedAt()), h.id());
     }
 
+    /**
+     * R2.3：上报到达时只推进 LAST_REPORT_AT；仅当心跳仍新鲜（mf_invalid_time 内）才把 HOST 置 ONLINE，
+     * 避免心跳已过期的 HOST 被每 5s 的报告翻回 ONLINE 造成状态抖动。
+     */
     public void updateHostReport(String agentId, LocalDateTime now) {
-        jdbc.update("UPDATE HOST SET LAST_REPORT_AT=?, STATUS='ONLINE', UPDATED_AT=? WHERE AGENT_ID=?",
-            Rows.ts(now), Rows.ts(now), agentId);
+        int threshold = 180;
+        try {
+            String raw = jdbc.queryForObject("SELECT CONFIG_VALUE FROM SYSTEM_CONFIG WHERE CONFIG_KEY='mf_invalid_time'",
+                String.class);
+            if (raw != null) {
+                threshold = Math.max(1, Integer.parseInt(raw.trim()));
+            }
+        } catch (RuntimeException ignored) {
+            // 配置缺失/解析失败走默认 180s（与 SystemConfigService.DEFAULTS 一致）
+        }
+        jdbc.update("UPDATE HOST SET LAST_REPORT_AT=?, UPDATED_AT=?, "
+                + "STATUS=CASE WHEN LAST_HEARTBEAT_AT IS NOT NULL AND "
+                + "DATEDIFF(SS, LAST_HEARTBEAT_AT, ?) <= ? THEN 'ONLINE' ELSE STATUS END "
+                + "WHERE AGENT_ID=?",
+            Rows.ts(now), Rows.ts(now), Rows.ts(now), threshold, agentId);
     }
 
     /** W1.7 人工编辑主机基本信息（不改 IP/状态/心跳/报告时间；Agent 重新注册会刷新硬件事实）。 */

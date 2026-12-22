@@ -1,0 +1,5 @@
+2026-12-22T12:17:36.949+08:00  INFO 1914677 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V020__w4_agent_upgrade.sql (4 statements)
+2026-12-22T12:17:37.052+08:00  INFO 1914677 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Applied migration V021__w4_audit_remediation.sql (9 statements)
+2026-12-22T12:17:37.052+08:00  INFO 1914677 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : Schema migration check complete: 0 migrations already applied, 20 newly applied
+2026-12-22T12:17:37.073+08:00  INFO 1914677 --- [southgrid-dem-server] [           main] c.s.demx.bootstrap.SchemaMigrator        : DEMX schema tables (excluding OLD_DEMX_*): 58
+2026-12-22T12:17:53.180+08:00  INFO 1914677 --- [southgrid-dem-server] [           main] com.southgrid.demx.DemxApplication       : Started DemxApplication in 20.253 seconds (process running for 20.641)

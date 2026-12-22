@@ -1,0 +1,18 @@
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.223 s -- in com.southgrid.demx.agent.AgentCommandHandlerTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.399 s -- in com.southgrid.demx.agent.AgentMainSpoolTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.196 s -- in com.southgrid.demx.agent.AgentMainTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.255 s -- in com.southgrid.demx.agent.AgentSpoolReplayFlagTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.013 s -- in com.southgrid.demx.agent.AgentSqlGateTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.southgrid.demx.agent.AgentUnitTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.907 s -- in com.southgrid.demx.agent.CollectionSchedulerTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.387 s -- in com.southgrid.demx.agent.HostCollectorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.southgrid.demx.agent.ProbeExecutorTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.176 s -- in com.southgrid.demx.agent.ProcessCollectorTest
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.055 s -- in com.southgrid.demx.agent.SpoolStoreTest
+[INFO] Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.471 s -- in com.southgrid.demx.agent.W4ExecTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.002 s -- in com.southgrid.demx.agent.W4ReviewTest
+[WARNING] Tests run: 4, Failures: 0, Errors: 0, Skipped: 3, Time elapsed: 0.010 s -- in com.southgrid.demx.agent.WindowsAdapterTest
+[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 2, Time elapsed: 0.001 s -- in com.southgrid.demx.agent.WindowsHostCollectorTest
+[WARNING] Tests run: 2, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0.003 s -- in com.southgrid.demx.agent.WindowsProcessCollectorTest
+[WARNING] Tests run: 82, Failures: 0, Errors: 0, Skipped: 6
+[INFO] BUILD SUCCESS

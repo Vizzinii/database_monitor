@@ -24,6 +24,7 @@ import com.southgrid.demx.model.Models.AlertEvent;
 import com.southgrid.demx.model.Models.AlertRule;
 import com.southgrid.demx.model.Models.AlertRuleRequest;
 import com.southgrid.demx.model.Models.AlertState;
+import com.southgrid.demx.model.Models.DbInstance;
 import com.southgrid.demx.model.Models.Host;
 import com.southgrid.demx.model.Models.SampleInput;
 import com.southgrid.demx.store.AgentStore;
@@ -90,6 +91,20 @@ class AlertEngineTest {
         @Override
         public AlertRule findRule(long id) {
             return rules.stream().filter(r -> r.id() == id && r.deletedAt() == null).findFirst().orElse(null);
+        }
+
+        @Override
+        public java.util.Set<Long> deletedRuleIds(java.util.Collection<Long> ruleIds) {
+            java.util.Set<Long> out = new java.util.HashSet<>();
+            if (ruleIds == null) {
+                return out;
+            }
+            for (AlertRule r : rules) {
+                if (r.deletedAt() != null && ruleIds.contains(r.id())) {
+                    out.add(r.id());
+                }
+            }
+            return out;
         }
 
         @Override
@@ -310,8 +325,15 @@ class AlertEngineTest {
     private AlertEngine newEngine(PermissionService permissions, AuditService audit) {
         AgentStore agents = mock(AgentStore.class);
         ConfigStore configs = mock(ConfigStore.class);
-        when(agents.findHostById(anyLong())).thenReturn(null);
-        when(configs.findDb(anyLong())).thenReturn(null);
+        // R2.1：evaluateOne 会先复查目标资源存在性（无权限判断）；测试用固定资源存在。
+        Host h = new Host(1020L, "agent-1", "host-a", "Linux", "10", "x86_64", 4, 1024L, 2048L, "ONLINE",
+            "10.0.0.1", null, null, t0, t0, t0, t0, t0);
+        DbInstance db = new DbInstance(1036L, 1020L, "db-a", "DM8", "10.0.0.1", 5236, "DAMENG", null, "DB", "agent",
+            true, "ONLINE", "DM8", null, null, t0, null, t0, t0, t0);
+        when(agents.findHostById(anyLong())).thenAnswer(inv -> new Host(((Number) inv.getArgument(0)).longValue(),
+            "agent-1", "host-a", "Linux", "10", "x86_64", 4, 1024L, 2048L, "ONLINE", "10.0.0.1", null, null,
+            t0, t0, t0, t0, t0));
+        when(configs.findDb(anyLong())).thenReturn(db);
         PlatformTransactionManager txm = mock(PlatformTransactionManager.class);
         when(txm.getTransaction(any())).thenReturn(new org.springframework.transaction.support.SimpleTransactionStatus());
         return new AlertEngine(store, agents, configs, new TimeService(new DemxProperties()), txm, permissions, audit);

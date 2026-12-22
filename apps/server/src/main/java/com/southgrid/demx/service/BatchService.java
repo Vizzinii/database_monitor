@@ -357,6 +357,10 @@ public class BatchService {
             throw ApiException.conflict("TASK_DISABLED", "批量任务已停用");
         }
         String type = String.valueOf(task.get("taskType"));
+        // R2.3：SCRIPT 运行启动前复查平台脚本开关（创建任务后管理员可能已关闭）。
+        if ("SCRIPT".equals(type) && systemConfig.getInt("agent_script_enabled", 0) != 1) {
+            throw ApiException.badRequest("SCRIPT_DISABLED", "脚本批量未开启（需管理员先置 agent_script_enabled=1）");
+        }
         List<Long> targets = resolveTargets(type, task, req == null ? null : req.targetIds());
         List<Object> ids = new ArrayList<>();
         for (Long tid : targets) {
@@ -387,21 +391,31 @@ public class BatchService {
             throw e;
         }
         final long finalRunId = useRunId;
-        coordinator.submit(() -> {
-            // W3 审计整改 P1：后台执行线程恢复发起人的 AuthContext，保证子项/命令审计记录到真实操作人。
-            try {
-                if (actorUser != null) {
-                    AuthContext.set(new AuthContext.Session(actorUser, -1L, null));
+        try {
+            coordinator.submit(() -> {
+                // W3 审计整改 P1：后台执行线程恢复发起人的 AuthContext，保证子项/命令审计记录到真实操作人。
+                try {
+                    if (actorUser != null) {
+                        AuthContext.set(new AuthContext.Session(actorUser, -1L, null));
+                    }
+                    executeRun(finalRunId, task, targets, actorUser);
+                } catch (RuntimeException e) {
+                    log.error("batch run {} failed: {}", finalRunId, e.getMessage(), e);
+                    ops.finishBatchRunIfActive(finalRunId, "FAILED", now(), "批量运行异常：" + e.getMessage());
+                    failUnterminatedItems(finalRunId, "批量运行异常，子项未完成");
+                } finally {
+                    AuthContext.clear();
+                    runSlots.release();
                 }
-                executeRun(finalRunId, task, targets, actorUser);
-            } catch (RuntimeException e) {
-                log.error("batch run {} failed: {}", finalRunId, e.getMessage(), e);
-                ops.finishBatchRunIfActive(finalRunId, "FAILED", now(), "批量运行异常：" + e.getMessage());
-            } finally {
-                AuthContext.clear();
-                runSlots.release();
-            }
-        });
+            });
+        } catch (RuntimeException e) {
+            // R2.3：提交线程池失败（如已关闭）不能泄漏 runSlots，也不留永远 RUNNING 的运行。
+            log.error("batch run {} submit failed: {}", finalRunId, e.getMessage(), e);
+            ops.finishBatchRunIfActive(finalRunId, "FAILED", now(), "批量运行提交失败：" + e.getMessage());
+            failUnterminatedItems(finalRunId, "批量运行提交失败，子项未完成");
+            runSlots.release();
+            throw e;
+        }
         return getRun(finalRunId);
     }
 
@@ -508,6 +522,16 @@ public class BatchService {
                         ops.finishBatchItem(stuckId, "TIMEOUT", null, null, "服务端等待结果超时", null, now(), null);
                     }
                     log.warn("batch item wait timeout runId={} itemId={}", runId, stuckId);
+                } catch (InterruptedException ie) {
+                    // R2.3：中断分支恢复中断标记，并把所有尚未终结的子项明确置 FAILED（不得停留在 RUNNING）。
+                    Thread.currentThread().interrupt();
+                    failUnterminatedItems(runId, "批量运行被中断，子项未完成");
+                    log.warn("batch item wait interrupted runId={}: {}", runId, ie.getMessage());
+                    break;
+                } catch (java.util.concurrent.ExecutionException ee) {
+                    Throwable cause = ee.getCause() == null ? ee : ee.getCause();
+                    log.warn("batch item wait failed runId={}: {}", runId, cause.getMessage());
+                    failUnterminatedItem(futureItemIds.get(i), "批量运行异常，子项未完成：" + cause.getMessage());
                 } catch (Exception e) {
                     log.warn("batch item wait failed runId={}: {}", runId, e.getMessage());
                 }
@@ -654,6 +678,34 @@ public class BatchService {
         d.put("resourceId", resourceId);
         audit.success("batch.run.item", "BATCH_RUN_ITEM", itemId, d);
         return d;
+    }
+
+    /** R2.3：把单个仍未终结（PENDING/RUNNING）的批量子项明确置 FAILED。 */
+    private void failUnterminatedItem(long itemId, String reason) {
+        try {
+            Map<String, Object> it = ops.findBatchItem(itemId);
+            if (it != null && ("RUNNING".equals(it.get("status")) || "PENDING".equals(it.get("status")))) {
+                ops.finishBatchItem(itemId, "FAILED", null, null, reason, null, now(), null);
+            }
+        } catch (RuntimeException e) {
+            log.warn("batch item {} failed-state write failed: {}", itemId, e.getMessage());
+        }
+    }
+
+    /** R2.3：把整个运行中仍未终结的子项全部置 FAILED，避免运行结束后残留 RUNNING 明细。 */
+    private void failUnterminatedItems(long runId, String reason) {
+        try {
+            for (Map<String, Object> it : ops.listBatchItems(runId)) {
+                Object st = it.get("status");
+                if ("RUNNING".equals(st) || "PENDING".equals(st)) {
+                    if (it.get("id") instanceof Number n) {
+                        ops.finishBatchItem(n.longValue(), "FAILED", null, null, reason, null, now(), null);
+                    }
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("batch run {} unterminated-items cleanup failed: {}", runId, e.getMessage());
+        }
     }
 
     private static String stringify(Object o) {

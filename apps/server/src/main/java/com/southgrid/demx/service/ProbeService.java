@@ -185,8 +185,9 @@ public class ProbeService {
         if (latest != null && latest.finishedAt() != null) {
             return probeResponse(latest, waitMs, null, true);
         }
-        probes.markStatus(probeId, "TIMEOUT");
         String msg = "等待 Agent 回传超时（" + waitMs + "ms），目标不可达或 Agent 未响应";
+        // R2.3：TIMEOUT 同时补 FINISHED_AT/RESULT_MESSAGE，避免迟到结果覆写或永远没有结束时间。
+        probes.markTimedOut(probeId, times.now(), msg);
         log.info("Probe {} timeout after {}ms: agentId={} host={}:{}", probeId, waitMs, agentId, host, port);
         return probeResponse(probes.find(probeId), waitMs, msg, false);
     }

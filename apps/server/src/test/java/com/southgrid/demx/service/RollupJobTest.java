@@ -274,10 +274,11 @@ class RollupJobTest {
         // 迟到样本（原采集时间 09:02，已属 5m/1h 的完整桶）→ 这两个粒度置脏到对应桶；
         // 09:02 仍在当前未结束的 12h 桶（00:00-12:00）内，按设计不置脏，由 recent 窗口每轮重算覆盖。
         store.addRaw("HOST", 1L, "m", at(19, 9, 2), 100.0, null, "OK");
-        assertEquals(2, service.markDirty(at(19, 9, 2)));
+        // R2.2：markDirty 只标 5m；1h 由 5m 重算完成后向上传播，12h 由 1h 传播（仅完整父桶）。
+        assertEquals(1, service.markDirty(at(19, 9, 2)));
         assertEquals(at(19, 9, 0), store.watermark("5m").dirtyFrom());
         assertEquals(at(19, 9, 0), store.watermark("5m").dirtyTo());
-        assertEquals(at(19, 9, 0), store.watermark("1h").dirtyFrom());
+        assertNull(store.watermark("1h").dirtyFrom());
         assertNull(store.watermark("12h").dirtyFrom());
 
         service.runAll(NOW, "owner-A");
@@ -339,7 +340,7 @@ class RollupJobTest {
         // 迟到样本落在 5m 尚未追到的 09:10 桶：5m 会立刻重算并清脏；上层此时覆盖不足必须保留脏标记
         // （09:10 在当前 12h 桶内，12h 不置脏，由 recent 每轮重算）
         store.addRaw("HOST", 1L, "m", at(19, 9, 10), 99.0, null, "OK");
-        assertEquals(2, service.markDirty(at(19, 9, 10)));
+        assertEquals(1, service.markDirty(at(19, 9, 10)));
         service.runAll(NOW, "owner-A");
         assertNull(store.watermark("5m").dirtyFrom(), "5m 以 raw 为源，始终完整覆盖并清脏");
         assertNotNull(store.watermark("1h").dirtyFrom(), "1h 下层(5m)覆盖不足时脏区间必须保留");
@@ -697,7 +698,8 @@ class RollupJobTest {
         public void saveWatermark(String granularity, LocalDateTime watermark, LocalDateTime now) {
             RollupWatermark old = watermarks.get(granularity);
             watermarks.put(granularity, new RollupWatermark(granularity, watermark,
-                old == null ? null : old.dirtyFrom(), old == null ? null : old.dirtyTo(), now, now));
+                old == null ? null : old.dirtyFrom(), old == null ? null : old.dirtyTo(), now, now,
+                old == null ? 0L : old.dirtyVersion()));
         }
 
         @Override
@@ -707,17 +709,30 @@ class RollupJobTest {
                 : (from.isBefore(old.dirtyFrom()) ? from : old.dirtyFrom());
             LocalDateTime dt = old == null || old.dirtyTo() == null ? to
                 : (to.isAfter(old.dirtyTo()) ? to : old.dirtyTo());
+            long version = (old == null ? 0L : old.dirtyVersion()) + 1;
             watermarks.put(granularity, new RollupWatermark(granularity, old == null ? null : old.watermark(),
-                df, dt, old == null ? null : old.lastRunAt(), now));
+                df, dt, old == null ? null : old.lastRunAt(), now, version));
         }
 
         @Override
-        public boolean clearDirtyIfUnchanged(String granularity, LocalDateTime from, LocalDateTime to,
-                                             LocalDateTime now) {
+        public boolean clearDirtyIfVersion(String granularity, LocalDateTime now, long expectedVersion) {
             RollupWatermark old = watermarks.get(granularity);
-            if (old != null && from.equals(old.dirtyFrom()) && to.equals(old.dirtyTo())) {
+            if (old != null && old.dirtyVersion() == expectedVersion && old.dirtyFrom() != null) {
                 watermarks.put(granularity, new RollupWatermark(granularity, old.watermark(), null, null,
-                    old.lastRunAt(), now));
+                    old.lastRunAt(), now, old.dirtyVersion()));
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        public boolean advanceDirtyFromIfVersion(String granularity, LocalDateTime from, LocalDateTime to,
+                                                 LocalDateTime newFrom, LocalDateTime now, long expectedVersion) {
+            RollupWatermark old = watermarks.get(granularity);
+            if (old != null && old.dirtyVersion() == expectedVersion && from.equals(old.dirtyFrom())
+                && to.equals(old.dirtyTo())) {
+                watermarks.put(granularity, new RollupWatermark(granularity, old.watermark(), newFrom, old.dirtyTo(),
+                    old.lastRunAt(), now, old.dirtyVersion()));
                 return true;
             }
             return false;

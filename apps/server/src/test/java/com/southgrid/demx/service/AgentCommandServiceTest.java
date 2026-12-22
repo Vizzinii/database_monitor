@@ -162,11 +162,23 @@ class AgentCommandServiceTest {
         }
 
         @Override
-        public synchronized List<AgentCommandRow> findActive(int limit) {
+        public synchronized List<AgentCommandRow> findActive(LocalDateTime now, int limit) {
+            // R2.3：与 JdbcAgentCommandStore.findActive 相同语义，只取当前确实需要扫描处理的行。
             List<AgentCommandRow> out = new ArrayList<>();
             for (AgentCommandRow r : rows.values()) {
-                if (r.finishedAt() == null && ("PENDING".equals(r.status()) || "CLAIMED".equals(r.status())
-                    || "RUNNING".equals(r.status()))) {
+                if (r.finishedAt() != null) {
+                    continue;
+                }
+                boolean due = r.expiresAt() != null && !r.expiresAt().isAfter(now);
+                if (!due && "RUNNING".equals(r.status()) && r.startedAt() != null && r.leaseRenewals() == 0) {
+                    int t = r.timeoutSec() == null || r.timeoutSec() < 1 ? 30 : Math.min(r.timeoutSec(), 300);
+                    due = !r.startedAt().isAfter(now.minusSeconds(t));
+                }
+                if (!due && ("CLAIMED".equals(r.status()) || "RUNNING".equals(r.status()))
+                    && r.leaseUntil() != null && r.leaseUntil().isBefore(now) && r.attempts() >= 3) {
+                    due = true;
+                }
+                if (due) {
                     out.add(r);
                 }
             }
@@ -265,7 +277,7 @@ class AgentCommandServiceTest {
                                                     String resultMessage) {
             AgentCommandRow r = rows.get(id);
             if (r == null || !"RUNNING".equals(r.status()) || r.finishedAt() != null || r.startedAt() == null
-                || r.startedAt().isAfter(cutoff)) {
+                || r.startedAt().isAfter(cutoff) || r.leaseRenewals() != 0) {
                 return 0;
             }
             replace(copy(r, "TIMEOUT", r.claimedAt(), r.leaseUntil(), r.startedAt(), now, r.attempts(), resultCode,
@@ -327,6 +339,18 @@ class AgentCommandServiceTest {
         public synchronized int markCancelAck(long id, LocalDateTime now) {
             AgentCommandRow r = rows.get(id);
             if (r == null || !"CANCELLED".equals(r.status()) || r.cancelAckAt() != null) {
+                return 0;
+            }
+            replace(copy(r, r.status(), r.claimedAt(), r.leaseUntil(), r.startedAt(), r.finishedAt(), r.attempts(),
+                r.resultCode(), r.resultMessage(), r.resultJson(), r.leaseRenewals(), now));
+            return 1;
+        }
+
+        @Override
+        public synchronized int markCancelAck(long id, LocalDateTime now, int attempt) {
+            AgentCommandRow r = rows.get(id);
+            if (r == null || !"CANCELLED".equals(r.status()) || r.cancelAckAt() != null
+                || r.attempts() != attempt) {
                 return 0;
             }
             replace(copy(r, r.status(), r.claimedAt(), r.leaseUntil(), r.startedAt(), r.finishedAt(), r.attempts(),
@@ -1068,6 +1092,35 @@ class AgentCommandServiceTest {
         assertEquals("TIMEOUT", row.status());
         assertEquals("LEASE_EXHAUSTED", row.resultCode());
         assertEquals(3, row.attempts());
+    }
+
+    @Test
+    void staleAttemptResultDoesNotAcknowledgeCancellationOfCurrentAttempt() {
+        // R2.3：取消确认必须校验 attempt；旧 attempt 的迟到回执不能确认新 attempt 的取消送达。
+        Map<String, Object> c = createPing();
+        String id = field(c, "commandId");
+        service.claim(capableAgent, null, now);                 // attempt 1
+        LocalDateTime later = now.plusSeconds(60);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> leased2 = (Map<String, Object>) service.claim(capableAgent, null, later).get("command");
+        assertNotNull(leased2);
+        assertEquals(2, leased2.get("attempt"));
+        assertEquals("CANCELLED", field(service.cancel(id, later.plusSeconds(1)), "status"));
+        // 旧 attempt 1 的迟到回执：200 duplicate（终态幂等），但不得确认 attempt 2 的取消
+        Map<String, Object> stale = service.postResult(capableAgent, id,
+            new CommandResultRequest("FAILED", "CANCELLED", "old attempt", null, null, null, null, 1),
+            later.plusSeconds(2));
+        assertEquals("CANCELLED", stale.get("status"));
+        assertEquals(true, stale.get("duplicate"));
+        assertNull(store.findByCommandId(id).cancelAckAt(), "旧 attempt 的回执不得设置 CANCEL_ACK_AT");
+        assertEquals(1, ((List<?>) service.cancelled(capableAgent, later.plusSeconds(3)).get("cancelled")).size(),
+            "未确认前仍需重复下发取消通知");
+        // 当前 attempt 2 的回执才确认取消送达
+        service.postResult(capableAgent, id,
+            new CommandResultRequest("FAILED", "CANCELLED", "current attempt", null, null, null, null, 2),
+            later.plusSeconds(4));
+        assertNotNull(store.findByCommandId(id).cancelAckAt(), "当前 attempt 的回执应确认取消");
+        assertEquals(0, ((List<?>) service.cancelled(capableAgent, later.plusSeconds(5)).get("cancelled")).size());
     }
 
     @Test

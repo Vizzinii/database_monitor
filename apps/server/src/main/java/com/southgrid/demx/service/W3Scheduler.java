@@ -3,6 +3,7 @@ package com.southgrid.demx.service;
 import com.southgrid.demx.common.TimeService;
 import com.southgrid.demx.store.InspectStore;
 import com.southgrid.demx.store.OpsStore;
+import com.southgrid.demx.store.ProbeStore;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -30,6 +31,13 @@ public class W3Scheduler implements ApplicationRunner {
     private final TimeService times;
     private final JdbcTemplate jdbc;
     private final String owner = JobLeaseService.instanceOwner("w3-scheduler");
+    /** R2.3：可选依赖（旧单测直接 new 时可为 null）；用于清理过期探针任务。 */
+    private ProbeStore probes;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setProbeStore(ProbeStore probes) {
+        this.probes = probes;
+    }
 
     public W3Scheduler(InspectionService inspections, OpsStore ops, W3RetentionService retention,
                        SystemConfigProxy systemConfig, JobLeaseService leases, TimeService times,
@@ -64,7 +72,7 @@ public class W3Scheduler implements ApplicationRunner {
             jdbc.update("INSERT INTO JOB_RUN_LOG (ID, JOB_NAME, STATUS, STARTED_AT, FINISHED_AT, MESSAGE) VALUES (?, ?, ?, ?, ?, ?)",
                 id, job, status, java.sql.Timestamp.valueOf(started),
                 java.sql.Timestamp.valueOf(times.now().truncatedTo(ChronoUnit.SECONDS)),
-                message == null ? null : message.substring(0, Math.min(1000, message.length())));
+                OpsStore.cutUtf8(message, 1000));
         } catch (RuntimeException e) {
             log.warn("job run log write failed job={}: {}", job, e.getMessage());
         }
@@ -128,14 +136,32 @@ public class W3Scheduler implements ApplicationRunner {
             } catch (RuntimeException e) {
                 log.warn("job run log retention failed: {}", e.getMessage());
             }
+            // R2.3：顺手清理 >7 天已终结的历史 PROBE_TASK（小批量，未终结的不删）。
+            int probesDeleted = 0;
+            if (probes != null) {
+                try {
+                    LocalDateTime probeCutoff = started.minusDays(7);
+                    for (int i = 0; i < 5; i++) {
+                        int n = probes.deleteFinishedBefore(probeCutoff, 500);
+                        probesDeleted += n;
+                        if (n < 500) {
+                            break;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("probe task retention failed: {}", e.getMessage());
+                }
+            }
             long removed = longOf(purged.get("customRunsDeleted")) + longOf(purged.get("inspectRunsDeleted"))
                 + longOf(purged.get("reportFilesDeleted")) + longOf(purged.get("batchRunsDeleted"));
-            if (removed > 0 || logsDeleted > 0 || longOf(purged.get("reportPhysicalFilesFailed")) > 0) {
+            if (removed > 0 || logsDeleted > 0 || probesDeleted > 0
+                || longOf(purged.get("reportPhysicalFilesFailed")) > 0) {
                 logJob("w3_retention", started, "SUCCESS", "customRuns=" + purged.get("customRunsDeleted")
                     + "; inspectRuns=" + purged.get("inspectRunsDeleted") + "; inspectResults="
                     + purged.get("inspectResultsDeleted") + "; reportFiles=" + purged.get("reportFilesDeleted")
                     + "; reportPhysicalFiles=" + purged.get("reportPhysicalFilesDeleted") + "; batchRuns="
-                    + purged.get("batchRunsDeleted") + "; jobLogsDeleted=" + logsDeleted);
+                    + purged.get("batchRunsDeleted") + "; jobLogsDeleted=" + logsDeleted
+                    + "; probesDeleted=" + probesDeleted);
             }
         } catch (RuntimeException e) {
             log.error("W3 retention tick failed: {}", e.getMessage(), e);

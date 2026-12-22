@@ -119,6 +119,12 @@ public class ConfigStore {
         jdbc.update("DELETE FROM COLLECT_CONFIG WHERE SCOPE_TYPE=? AND SCOPE_ID=?", scopeType, scopeId);
     }
 
+    /** R2.3：DB 实例改归属主机时，把它的 COLLECT_CONFIG.AGENT_ID 同步到新主机的 Agent。 */
+    public int updateConfigAgentByScope(String scopeType, long scopeId, String newAgentId) {
+        return jdbc.update("UPDATE COLLECT_CONFIG SET AGENT_ID=? WHERE SCOPE_TYPE=? AND SCOPE_ID=?",
+            newAgentId, scopeType, scopeId);
+    }
+
     // ------------------------------------------------------------ db instances
 
     public static DbInstance mapDb(ResultSet rs, int rowNum) throws SQLException {

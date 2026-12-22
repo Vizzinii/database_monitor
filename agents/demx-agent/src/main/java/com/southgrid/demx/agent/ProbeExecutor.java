@@ -85,7 +85,7 @@ public final class ProbeExecutor {
             return new ProbeResult(false, "探针失败：无法解密探针口令", System.currentTimeMillis() - start);
         }
         try {
-            DriverManager.setLoginTimeout(Math.max(1, (task.timeoutMs() + 999) / 1000));
+            // R2.3：移除全局 DriverManager.setLoginTimeout；超时由 withProbeTimeouts 注入的 URL 参数提供。
             try (Connection c = DbCollector.openTestConnection(task.host(), task.port(), task.username(), password,
                 effectiveParams); Statement st = c.createStatement()) {
                 st.setQueryTimeout(Math.max(1, (task.timeoutMs() + 999) / 1000));

@@ -897,9 +897,10 @@ public class AgentCommandService {
         }
         // 幂等：已终态的命令重复回执一律 200，不覆盖终态、不重复审计、不重复副作用。
         if (TERMINAL_STATUSES.contains(row.status())) {
-            if (CANCELLED.equals(row.status())) {
-                // W4.2：以当前 attempt 的（迟到/终止后）回执作为取消已送达的确认，停止重复下发。
-                store.markCancelAck(row.id(), now);
+            if (CANCELLED.equals(row.status()) && req.attempt() != null && req.attempt() == row.attempts()) {
+                // W4.2 + R2.3：只有与当前 attempt 一致的回执才作为取消已送达的确认，停止重复下发；
+                // 旧 attempt 的迟到回执不确认新 attempt。
+                store.markCancelAck(row.id(), now, row.attempts());
             }
             return resultResponse(row, true, now);
         }
@@ -966,8 +967,8 @@ public class AgentCommandService {
         // 并发竞争失败或已被取消/超时/过期：若是终态则返回当前终态（幂等），否则报状态冲突（不吞掉未完成状态）。
         AgentCommandRow latest = after == null ? row : after;
         if (TERMINAL_STATUSES.contains(latest.status())) {
-            if (CANCELLED.equals(latest.status())) {
-                store.markCancelAck(latest.id(), now);
+            if (CANCELLED.equals(latest.status()) && latest.attempts() == attempt) {
+                store.markCancelAck(latest.id(), now, attempt);
             }
             return resultResponse(latest, true, now);
         }
@@ -1007,7 +1008,7 @@ public class AgentCommandService {
         int changed = 0;
         List<AgentCommandRow> active;
         try {
-            active = store.findActive(MAX_ACTIVE_PER_SWEEP);
+            active = store.findActive(now, MAX_ACTIVE_PER_SWEEP);
         } catch (RuntimeException e) {
             log.error("Agent command sweep query failed: {}", e.getMessage(), e);
             return 0;

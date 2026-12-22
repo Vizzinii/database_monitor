@@ -400,6 +400,10 @@ public class AlertEngine {
         if (!metricMatchesTarget(targetType, family)) {
             throw ApiException.badRequest("指标 " + metric + " 与 targetType " + targetType + " 不匹配");
         }
+        // R2.1：纯文本指标（db.instance.mode/version、db.archive.mode）不能做阈值比较；db.instance.open 等布尔指标放行。
+        if (!MetricCatalog.isNumeric(metric)) {
+            throw ApiException.badRequest("指标不是数值指标（纯文本指标不能做阈值比较）: " + metric);
+        }
         String op = trimToNull(req.compareOp());
         if (op == null) {
             op = existing == null ? null : existing.compareOp();
@@ -541,16 +545,33 @@ public class AlertEngine {
 
     private void evaluateOne(AlertRule rule, String resourceType, long resourceId, double value,
                              LocalDateTime evalAt) {
-        AlertState state = alerts.findState(rule.id(), resourceType, resourceId);
-        // W2 审批整改 P1：乱序/迟到样本不得推进连续计数，也不得把已有活动事件误恢复。
-        if (state != null && state.lastEvaluatedAt() != null && evalAt.isBefore(state.lastEvaluatedAt())) {
-            log.debug("Out-of-order sample ignored: ruleId={} resource={} evalAt={} lastEval={}", rule.id(),
-                resourceType + ":" + resourceId, evalAt, state.lastEvaluatedAt());
+        // R2.1：评估前复查目标资源是否仍存在（无权限判断）。资源已删除则不再写 ALERT_STATE / 建 ACTIVE 孤立事件。
+        if (!resourceExists(resourceType, resourceId)) {
+            log.debug("Skipping evaluation for deleted resource: ruleId={} resource={}", rule.id(),
+                resourceType + ":" + resourceId);
             return;
         }
+        AlertState state = alerts.findState(rule.id(), resourceType, resourceId);
         // W2 审批整改 P0-2：先锁规则（调用方已 FOR UPDATE）再锁事件行；处置路径同样先规则后事件。
         // CLOSED 不属于未结事件：其“持续命中不重复报警”的语义由 ALERT_CLOSE_SUPPRESSION 表达。
         AlertEvent active = alerts.lockActiveEvent(rule.id(), resourceType, resourceId);
+        // W2 审批整改 P1 + R2.1：乱序/迟到样本不得推进连续计数，也不得把已有活动事件误恢复。
+        // 同时看 state.lastEvaluatedAt 与 active.lastEvaluatedAt / startedAt：改规则清 state 后，
+        // 仍在活动中的事件仍能挡住 300s 内的乱序正常样本（否则会用更早的 evalAt 解决事件甚至出现负时长）。
+        LocalDateTime guardAt = state == null ? null : state.lastEvaluatedAt();
+        if (active != null) {
+            if (active.lastEvaluatedAt() != null && (guardAt == null || active.lastEvaluatedAt().isAfter(guardAt))) {
+                guardAt = active.lastEvaluatedAt();
+            }
+            if (active.startedAt() != null && (guardAt == null || active.startedAt().isAfter(guardAt))) {
+                guardAt = active.startedAt();
+            }
+        }
+        if (guardAt != null && evalAt.isBefore(guardAt)) {
+            log.debug("Out-of-order sample ignored: ruleId={} resource={} evalAt={} lastEval={}", rule.id(),
+                resourceType + ":" + resourceId, evalAt, guardAt);
+            return;
+        }
         boolean closedSuppressed = alerts.findCloseSuppression(rule.id(), resourceType, resourceId) != null;
         LocalDateTime now = times.now();
         int oldCount = state == null ? 0 : state.consecutiveCount();
@@ -615,8 +636,11 @@ public class AlertEngine {
                 String msg = active.message();
                 String note = "已恢复正常：当前值 " + fmt(value) + " 不满足 " + rule.compareOp() + " " + fmt(rule.thresholdValue());
                 msg = msg == null ? note : (msg.length() + note.length() + 1 > 1000 ? msg : msg + "；" + note);
+                // R2.1：resolvedAt 取 max(evalAt, startedAt)，防乱序/时钟差异产生负时长。
+                LocalDateTime resolvedAt = active.startedAt() != null && evalAt.isBefore(active.startedAt())
+                    ? active.startedAt() : evalAt;
                 AlertEvent resolved = new AlertEvent(active.id(), active.ruleId(), active.resourceType(),
-                    active.resourceId(), "RESOLVED", active.startedAt(), evalAt, active.triggerValue(), value, 0,
+                    active.resourceId(), "RESOLVED", active.startedAt(), resolvedAt, active.triggerValue(), value, 0,
                     evalAt, msg, active.createdAt(), now, active.ruleName(), active.targetType(), active.metric(),
                     active.compareOp(), active.thresholdValue(), active.severity(), active.durationSec(),
                     active.consecutiveTimes());
@@ -673,11 +697,14 @@ public class AlertEngine {
         }
         List<Map<String, Object>> out = new ArrayList<>();
         int n = limit == null ? 200 : limit;
-        for (AlertEvent e : alerts.listEvents(status, ruleId, resourceType, resourceId, n)) {
+        List<AlertEvent> loaded = alerts.listEvents(status, ruleId, resourceType, resourceId, n);
+        Set<Long> deletedRules = alerts.deletedRuleIds(loaded.stream().map(AlertEvent::ruleId)
+            .collect(java.util.stream.Collectors.toSet()));
+        for (AlertEvent e : loaded) {
             if (!canViewEvent(e)) {
                 continue;
             }
-            out.add(eventMap(e));
+            out.add(eventMap(e, deletedRules));
         }
         return out;
     }
@@ -699,7 +726,7 @@ public class AlertEngine {
                 }
             }
         }
-        return eventMap(e);
+        return eventMap(e, alerts.deletedRuleIds(Set.of(e.ruleId())));
     }
 
     private boolean resourceExists(String resourceType, long resourceId) {
@@ -720,6 +747,10 @@ public class AlertEngine {
      * 逻辑删除后的规则仍能读到快照（与规则表无关），因此删除规则后 ruleName/metric/severity 不会变 null。
      */
     public Map<String, Object> eventMap(AlertEvent e) {
+        return eventMap(e, alerts.deletedRuleIds(Set.of(e.ruleId())));
+    }
+
+    private Map<String, Object> eventMap(AlertEvent e, Set<Long> deletedRuleIds) {
         boolean hasSnapshot = e.ruleName() != null || e.severity() != null || e.metric() != null;
         AlertRule rule = hasSnapshot ? null : alerts.findRule(e.ruleId());
         Map<String, Object> m = new LinkedHashMap<>();
@@ -736,7 +767,8 @@ public class AlertEngine {
         m.put("consecutiveTimes", e.consecutiveTimes() != null ? e.consecutiveTimes()
             : (rule == null ? null : rule.consecutiveTimes()));
         m.put("snapshot", hasSnapshot);
-        m.put("ruleDeleted", e.ruleName() != null && e.ruleName().startsWith("规则已删除"));
+        // R2.1：按 ALERT_RULE.DELETED_AT 的真状态判断，不再靠事件名称前缀；批量查询避免列表 N+1。
+        m.put("ruleDeleted", deletedRuleIds != null && deletedRuleIds.contains(e.ruleId()));
         m.put("resourceType", e.resourceType());
         m.put("resourceId", e.resourceId());
         m.put("resourceName", resourceLabel(e.resourceType(), e.resourceId(), false));

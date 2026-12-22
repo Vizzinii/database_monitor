@@ -22,9 +22,17 @@ public final class RollupDtos {
                             String lastText, int sampleCount, int okCount, int errorCount, int noDataCount) {
     }
 
-    /** 断点水位 + 迟到脏区间（METRIC_ROLLUP_WATERMARK 一行）。dirtyFrom/dirtyTo 两端均为桶起点且含端点。 */
+    /**
+     * 断点水位 + 迟到脏区间（METRIC_ROLLUP_WATERMARK 一行）。dirtyFrom/dirtyTo 两端均为桶起点且含端点。
+     * R2.2：dirtyVersion 为 DIRTY_VERSION（每次 markDirty 递增），清脏/分块推进带版本校验（消除 ABA）。
+     */
     public record RollupWatermark(String granularity, LocalDateTime watermark, LocalDateTime dirtyFrom,
-                                  LocalDateTime dirtyTo, LocalDateTime lastRunAt, LocalDateTime updatedAt) {
+                                  LocalDateTime dirtyTo, LocalDateTime lastRunAt, LocalDateTime updatedAt,
+                                  long dirtyVersion) {
+        public RollupWatermark(String granularity, LocalDateTime watermark, LocalDateTime dirtyFrom,
+                               LocalDateTime dirtyTo, LocalDateTime lastRunAt, LocalDateTime updatedAt) {
+            this(granularity, watermark, dirtyFrom, dirtyTo, lastRunAt, updatedAt, 0L);
+        }
     }
 
     /** 一次汇总管道执行结果。executed=false 表示未抢到租约（跳过）。 */

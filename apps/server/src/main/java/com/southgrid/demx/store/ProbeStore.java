@@ -59,12 +59,30 @@ public class ProbeStore {
             Rows.ts(now), probeId) == 1;
     }
 
-    /** 终态写入：TIMEOUT 之后到达的迟到结果只补 RESULT_* 字段，状态保持 TIMEOUT（同步调用方已拿到超时结论）。 */
+    /**
+     * 终态写入（R2.3）：只允许未终结（FINISHED_AT IS NULL）且非 TIMEOUT 的记录被完成，
+     * 迟到的 Agent 结果不会覆写已判定的 TIMEOUT / 已终结结果。
+     */
     public void complete(String probeId, String status, boolean success, String message, Long latencyMs,
                          LocalDateTime finishedAt) {
         jdbc.update("UPDATE PROBE_TASK SET STATUS=?, RESULT_OK=?, RESULT_MESSAGE=?, RESULT_LATENCY_MS=?, FINISHED_AT=? "
-            + "WHERE PROBE_ID=?",
+            + "WHERE PROBE_ID=? AND FINISHED_AT IS NULL AND STATUS <> 'TIMEOUT'",
             status, success ? 1 : 0, message, latencyMs, Rows.ts(finishedAt), probeId);
+    }
+
+    /** R2.3：服务端等待超时 → 置 TIMEOUT 并同时补 FINISHED_AT 与 RESULT_MESSAGE。 */
+    public int markTimedOut(String probeId, LocalDateTime now, String message) {
+        return jdbc.update("UPDATE PROBE_TASK SET STATUS='TIMEOUT', FINISHED_AT=?, RESULT_OK=0, RESULT_MESSAGE=? "
+            + "WHERE PROBE_ID=? AND FINISHED_AT IS NULL AND STATUS IN ('PENDING','CLAIMED')",
+            Rows.ts(now), message, probeId);
+    }
+
+    /** 清理早于 cutoff 已终结的历史探针任务（批量小、只按时间；未终结的永不删）。 */
+    public int deleteFinishedBefore(LocalDateTime cutoff, int limit) {
+        int n = Math.max(1, Math.min(limit, 1000));
+        return jdbc.update("DELETE FROM PROBE_TASK WHERE PROBE_ID IN (SELECT PROBE_ID FROM "
+            + "(SELECT PROBE_ID FROM PROBE_TASK WHERE FINISHED_AT IS NOT NULL AND FINISHED_AT < ? "
+            + "ORDER BY FINISHED_AT) T WHERE ROWNUM <= " + n + ")", Rows.ts(cutoff));
     }
 
     public void markStatus(String probeId, String status) {

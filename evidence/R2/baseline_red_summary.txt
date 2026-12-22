@@ -1,0 +1,29 @@
+[ERROR] Tests run: 2, Failures: 2, Errors: 0, Skipped: 0, Time elapsed: 1.586 s <<< FAILURE! -- in com.southgrid.demx.service.LatestMetricsReplayTest
+[ERROR] com.southgrid.demx.service.LatestMetricsReplayTest.processStateStaysRunningAfterOldReplaySampleIsStoredLater -- Time elapsed: 1.531 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 最新 process.exists 仍为 1，不能因补传旧样本翻 UNKNOWN/NOT_RUNNING ==> expected: <RUNNING> but was: <NOT_RUNNING>
+[ERROR] com.southgrid.demx.service.LatestMetricsReplayTest.backfilledOldSampleDoesNotBecomeLatestValue -- Time elapsed: 0.013 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 最新值必须是采集时间较新的实时样本 ==> expected: <42.0> but was: <99.0>
+[ERROR] Tests run: 3, Failures: 3, Errors: 0, Skipped: 0, Time elapsed: 15.51 s <<< FAILURE! -- in com.southgrid.demx.service.RollupDirtyPropagationTest
+[ERROR] com.southgrid.demx.service.RollupDirtyPropagationTest.sameBucketRemarkDirtyDuringRecomputeIsNotLostAndConvergesNextRound -- Time elapsed: 15.49 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <1> but was: <2>
+[ERROR] com.southgrid.demx.service.RollupDirtyPropagationTest.largeDirtyRangeIsChunkedByCatchupLimitWithVersionGuardedDirtyFromAdvance -- Time elapsed: 0.004 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <1> but was: <2>
+[ERROR] com.southgrid.demx.service.RollupDirtyPropagationTest.markDirtyMarksOnly5mThenRecomputePropagatesTo1hAnd12h -- Time elapsed: 0.002 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: expected: <1> but was: <2>
+[ERROR]   LatestMetricsReplayTest.backfilledOldSampleDoesNotBecomeLatestValue:102 最新值必须是采集时间较新的实时样本 ==> expected: <42.0> but was: <99.0>
+[ERROR]   LatestMetricsReplayTest.processStateStaysRunningAfterOldReplaySampleIsStoredLater:139 最新 process.exists 仍为 1，不能因补传旧样本翻 UNKNOWN/NOT_RUNNING ==> expected: <RUNNING> but was: <NOT_RUNNING>
+[ERROR]   RollupDirtyPropagationTest.largeDirtyRangeIsChunkedByCatchupLimitWithVersionGuardedDirtyFromAdvance:155 expected: <1> but was: <2>
+[ERROR]   RollupDirtyPropagationTest.markDirtyMarksOnly5mThenRecomputePropagatesTo1hAnd12h:74 expected: <1> but was: <2>
+[ERROR]   RollupDirtyPropagationTest.sameBucketRemarkDirtyDuringRecomputeIsNotLostAndConvergesNextRound:116 expected: <1> but was: <2>
+[ERROR] Tests run: 5, Failures: 5, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+2026-12-22 12:21:25.567 [WARN] [main] Spool: retry scheduled: batchId=175d2d28-6deb-4676-98f7-7744823ffdc6 attempts=1 nextAttemptAtMs=1797913286564 error=HTTP 500 code=TEMP_FAIL
+2026-12-22 12:21:25.567 [WARN] [main] Report failed (will retry with backoff): batchId=175d2d28-6deb-4676-98f7-7744823ffdc6 HTTP 500 code=TEMP_FAIL
+2026-12-22 12:21:25.767 [WARN] [main] Spool: retry scheduled: batchId=589fd2be-e854-42c4-8a89-f6dd89121a18 attempts=1 nextAttemptAtMs=1797913286766 error=HTTP 500 code=TEMP_FAIL
+2026-12-22 12:21:25.767 [WARN] [main] Report failed (will retry with backoff): batchId=589fd2be-e854-42c4-8a89-f6dd89121a18 HTTP 500 code=TEMP_FAIL
+[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 0.870 s <<< FAILURE! -- in com.southgrid.demx.agent.AgentSpoolReplayFlagTest
+[ERROR] com.southgrid.demx.agent.AgentSpoolReplayFlagTest.afterRetryableFailureAllQueuedBatches2ToNSendReplayAndOriginalCollectedAt(Path) -- Time elapsed: 0.589 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: 断网恢复后第 2 批必须带 replay ==> expected: <true> but was: <false>
+[ERROR]   AgentSpoolReplayFlagTest.afterRetryableFailureAllQueuedBatches2ToNSendReplayAndOriginalCollectedAt:156 断网恢复后第 2 批必须带 replay ==> expected: <true> but was: <false>
+[ERROR] Tests run: 2, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE

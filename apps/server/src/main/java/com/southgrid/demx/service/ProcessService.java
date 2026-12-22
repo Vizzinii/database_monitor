@@ -151,16 +151,23 @@ public class ProcessService {
         return m;
     }
 
-    /** 内部：主机删除前清理该主机下的受管进程及其活动事件；调用方已校验 host.manage。 */
+    /**
+     * 内部：主机删除前清理该主机下的受管进程及其活动事件；调用方已校验 host.manage。
+     * R2.1：必须两阶段 —— 第一轮对全部 pid 先锁规则+停用配置规则+清成员，第二轮才锁事件+删进程；
+     * 单轮内“规则→事件→下一个 pid 规则”的交叉顺序会与并发 evaluate 形成 AB-BA。
+     */
     public int deleteByHost(long hostId) {
-        int n = 0;
-        for (Long pid : store.idsByHost(hostId)) {
+        List<Long> pids = store.idsByHost(hostId);
+        for (Long pid : pids) {
             if (alertPlatform != null) {
                 alertPlatform.handleResourceDeleted("PROCESS", pid);
             }
             if (resourceGroups != null) {
                 resourceGroups.removeResourceReferencesOnDelete("PROCESS", pid);
             }
+        }
+        int n = 0;
+        for (Long pid : pids) {
             alerts.resolveActiveEventsForDeletedResource("PROCESS", pid, "所属主机已删除，活动告警关闭");
             n += store.delete(pid);
         }

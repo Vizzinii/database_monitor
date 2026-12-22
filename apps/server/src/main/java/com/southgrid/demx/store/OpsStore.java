@@ -341,8 +341,9 @@ public class OpsStore {
 
     public int finishBatchItem(long itemId, String status, Integer exitCode, String resultText, String errorText,
                                Long elapsedMs, LocalDateTime now, String commandId) {
+        // R2.3：只允许未终结项（PENDING/RUNNING）被终态化，防止并发超时/恢复覆写已终结明细。
         return jdbc.update("UPDATE BATCH_RUN_ITEM SET STATUS=?, FINISHED_AT=?, EXIT_CODE=?, RESULT_TEXT=?, ERROR_TEXT=?, "
-                + "ELAPSED_MS=?, COMMAND_ID=COALESCE(?, COMMAND_ID) WHERE ID=?",
+                + "ELAPSED_MS=?, COMMAND_ID=COALESCE(?, COMMAND_ID) WHERE ID=? AND STATUS IN ('PENDING','RUNNING')",
             status, Rows.ts(now), exitCode, cutUtf8(resultText, 4000), cutUtf8(errorText, 2000), elapsedMs, commandId, itemId);
     }
 
@@ -376,8 +377,9 @@ public class OpsStore {
     }
 
     public void finishBatchRun(long runId, String status, LocalDateTime now, String errorText) {
+        // R2.3：ERROR_TEXT 按 UTF-8 字节截断（中文长文本避免 DM8 列宽超出）。
         jdbc.update("UPDATE BATCH_RUN SET STATUS=?, FINISHED_AT=?, ERROR_TEXT=? WHERE ID=?",
-            status, Rows.ts(now), cut(errorText, 1000), runId);
+            status, Rows.ts(now), cutUtf8(errorText, 1000), runId);
         refreshBatchRunCounts(runId);
     }
 
@@ -388,18 +390,24 @@ public class OpsStore {
     public int finishBatchRunIfActive(long runId, String status, LocalDateTime now, String errorText) {
         int n = jdbc.update("UPDATE BATCH_RUN SET STATUS=?, FINISHED_AT=?, ERROR_TEXT=? "
                 + "WHERE ID=? AND STATUS IN ('PENDING','RUNNING')",
-            status, Rows.ts(now), cut(errorText, 1000), runId);
+            status, Rows.ts(now), cutUtf8(errorText, 1000), runId);
         refreshBatchRunCounts(runId);
         return n;
     }
 
     public int recoverInterruptedBatchRuns(LocalDateTime now) {
+        List<Long> interrupted = jdbc.queryForList(
+            "SELECT ID FROM BATCH_RUN WHERE STATUS IN ('PENDING','RUNNING')", Long.class);
         int n = jdbc.update("UPDATE BATCH_RUN SET STATUS='FAILED', FINISHED_AT=?, ERROR_TEXT='平台重启，执行中断（结果以明细为准）' "
             + "WHERE STATUS IN ('PENDING','RUNNING')", Rows.ts(now));
         jdbc.update("UPDATE BATCH_RUN_ITEM SET STATUS='FAILED', FINISHED_AT=?, ERROR_TEXT='平台重启，执行中断' "
             + "WHERE STATUS='RUNNING'", Rows.ts(now));
         jdbc.update("UPDATE BATCH_RUN_ITEM SET STATUS='CANCELLED', FINISHED_AT=?, ERROR_TEXT='平台重启，未开始项取消' "
             + "WHERE STATUS='PENDING'", Rows.ts(now));
+        // R2.3：恢复中断运行后重算计数，避免 OK_COUNT/FAIL_COUNT 还停在崩溃前。
+        for (Long runId : interrupted) {
+            refreshBatchRunCounts(runId);
+        }
         return n;
     }
 
@@ -563,7 +571,7 @@ public class OpsStore {
      * W3 整改：DM8 VARCHAR 按 UTF-8 字节计长；中文/省略号占 3 字节，按字符截断仍会超出列宽
      * （曾出现 RESULT_TEXT 长度超出定义导致写库失败、批量项永远 RUNNING）。按字节安全截断。
      */
-    static String cutUtf8(String s, int maxBytes) {
+    public static String cutUtf8(String s, int maxBytes) {
         if (s == null) {
             return null;
         }

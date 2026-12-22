@@ -153,6 +153,9 @@ public class AlertPlatformService {
                 List<RuleValue> rules = validateRules(req.rules(), true);
                 syncTemplateRules(id, rules);
             }
+            // R2.1：先把该模板下所有配置生成的 ALERT_RULE 按全局 ID 升序一次预锁，
+            // 再同步（消除与 AlertEngine.evaluate 的规则间 AB-BA 锁序）。
+            prelockConfigRules(store.listConfigsByTemplate(id));
             // 模板/规则/启用态变化：把所有引用该模板的配置生成规则同步为最新定义。
             resyncConfigsOfTemplate(id);
         });
@@ -284,9 +287,8 @@ public class AlertPlatformService {
             if (family == null) {
                 throw ApiException.badRequest("rules[" + i + "].metric 未知: " + metric);
             }
-            if (metric.endsWith(".mode") || metric.endsWith(".version") || metric.endsWith(".open")
-                || "db.archive.mode".equals(metric)) {
-                // 文本/枚举指标不能做阈值比较
+            if (!MetricCatalog.isNumeric(metric)) {
+                // R2.1：按 MetricCatalog 明确数值/布尔 vs 纯文本（db.instance.open 等布尔指标放行）
                 throw ApiException.badRequest("rules[" + i + "].metric 不是数值指标: " + metric);
             }
             int window = r.windowSec() == null ? 0 : r.windowSec();
@@ -638,6 +640,8 @@ public class AlertPlatformService {
      *                        只是停用被删除资源配置所生成的规则，使用 AlertEngine 的内部同步入口。
      */
     private void syncConfigRules(ConfigRow cfg, boolean internalCascade) {
+        // R2.1：多规则配置也先按全局 ID 升序预锁（在事务内）；多配置入口已先整体预锁，这里是幂等的再确认。
+        prelockConfigRules(List.of(cfg));
         TemplateRow template = store.findTemplate(cfg.templateId());
         List<TemplateRuleRow> trules = template == null ? List.of() : store.listTemplateRules(template.id());
         Map<String, TemplateRuleRow> desired = new LinkedHashMap<>();
@@ -695,6 +699,25 @@ public class AlertPlatformService {
         }
     }
 
+    /**
+     * R2.1：同一事务内会触及多个配置生成规则的所有入口统一先按 ALERT_RULE.ID 全局升序 FOR UPDATE 预锁。
+     * AlertEngine.evaluate 也按规则 ID 升序加锁，因此不会出现规则间 AB-BA 死锁；已删除规则 lockRule 返回 null 跳过。
+     */
+    private void prelockConfigRules(List<ConfigRow> cfgs) {
+        if (cfgs == null || cfgs.isEmpty()) {
+            return;
+        }
+        Set<Long> ids = new java.util.TreeSet<>();
+        for (ConfigRow c : cfgs) {
+            for (AlertRule r : alertStore.listRulesByConfig(c.id())) {
+                ids.add(r.id());
+            }
+        }
+        for (Long ruleId : ids) {
+            alertStore.lockRule(ruleId);
+        }
+    }
+
     private boolean differs(AlertRule ex, AlertRuleRequest req, long targetId, long templateRuleId) {
         return ex.enabled() != Boolean.TRUE.equals(req.enabled())
             || !eq(ex.name(), req.name()) || !eq(ex.targetType(), req.targetType())
@@ -727,7 +750,10 @@ public class AlertPlatformService {
 
     /** W2：资源被删除时，把绑定它的告警配置逻辑删除并停用其生成规则（历史事件保持完整可读）。 */
     public void handleResourceDeleted(String targetType, long targetId) {
-        for (ConfigRow cfg : store.listConfigsByTarget(targetType, targetId)) {
+        List<ConfigRow> affected = store.listConfigsByTarget(targetType, targetId);
+        // R2.1：先按全局升序锁住全部受影响规则，再逐配置停用/同步（规则锁先于事件锁）。
+        prelockConfigRules(affected);
+        for (ConfigRow cfg : affected) {
             LocalDateTime now = times.now();
             store.softDeleteConfig(cfg.id(), now);
             ConfigRow disabled = new ConfigRow(cfg.id(), cfg.name(), cfg.description(), cfg.templateId(),

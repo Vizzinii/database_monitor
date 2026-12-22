@@ -37,7 +37,7 @@ final class CustomMonitorExecutor {
         s = gate.statement();
         try {
             Class.forName("dm.jdbc.driver.DmDriver");
-            DriverManager.setLoginTimeout(5);
+            // R2.3：移除全局 DriverManager.setLoginTimeout；超时走 jdbcUrl 参数。
             try (Connection conn = DriverManager.getConnection(target.jdbcUrl(), target.username(), target.password());
                  Statement st = conn.createStatement()) {
                 st.setQueryTimeout(Math.max(1, (timeoutMs + 999) / 1000));

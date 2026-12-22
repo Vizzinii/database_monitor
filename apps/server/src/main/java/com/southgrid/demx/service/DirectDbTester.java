@@ -117,7 +117,8 @@ public class DirectDbTester {
         long start = System.nanoTime();
         try {
             Class.forName("dm.jdbc.driver.DmDriver");
-            DriverManager.setLoginTimeout(6);
+            // R2.3：不再调用全局 DriverManager.setLoginTimeout（会互扰其它连接）；
+            // 超时统一通过 jdbcUrl 中的 connectTimeout/socketTimeout 传入并封顶。
             try (Connection conn = DriverManager.getConnection(url, username, password)) {
                 String version = serverVersion(conn);
                 boolean valid = conn.isValid(3);
@@ -210,16 +211,59 @@ public class DirectDbTester {
         return resp;
     }
 
+    /** R2.3：连接超时上限 10s、读写超时上限 30s（入参再大也钳制）。 */
+    static final int MAX_CONNECT_TIMEOUT_MS = 10_000;
+    static final int MAX_SOCKET_TIMEOUT_MS = 30_000;
+
     public static String jdbcUrl(String host, int port, String connectParams) {
         String base = "jdbc:dm://" + host + ":" + port;
         String p = JdbcParams.normalize(connectParams);
-        // 2026-12-18 复审二轮：未显式给 socketTimeout 时注入默认 30s，避免读操作无限期挂住线程
-        if (p.isEmpty()) {
-            p = "socketTimeout=30000";
-        } else if (!hasKey(p, "socketTimeout")) {
-            p = p + "&socketTimeout=30000";
+        // R2.3：超时在 URL 中传（不再依赖全局 DriverManager.setLoginTimeout），
+        // 未给时注入默认（connect 10s / socket 30s）；给了超大的值也要钳到上限。
+        boolean hasConnect = hasKey(p, "connectTimeout");
+        boolean hasSocket = hasKey(p, "socketTimeout");
+        StringBuilder out = new StringBuilder();
+        if (!p.isEmpty()) {
+            for (String pair : p.split("&")) {
+                int eq = pair.indexOf('=');
+                String key = eq > 0 ? pair.substring(0, eq) : pair;
+                String value = eq > 0 ? pair.substring(eq + 1) : "";
+                if (key.equalsIgnoreCase("connectTimeout")) {
+                    value = String.valueOf(capTimeout(value, MAX_CONNECT_TIMEOUT_MS));
+                } else if (key.equalsIgnoreCase("socketTimeout")) {
+                    value = String.valueOf(capTimeout(value, MAX_SOCKET_TIMEOUT_MS));
+                }
+                if (out.length() > 0) {
+                    out.append('&');
+                }
+                out.append(key).append('=').append(value);
+            }
         }
-        return base + "?" + p;
+        if (!hasConnect) {
+            if (out.length() > 0) {
+                out.append('&');
+            }
+            out.append("connectTimeout=").append(MAX_CONNECT_TIMEOUT_MS);
+        }
+        if (!hasSocket) {
+            if (out.length() > 0) {
+                out.append('&');
+            }
+            out.append("socketTimeout=").append(MAX_SOCKET_TIMEOUT_MS);
+        }
+        return base + "?" + out;
+    }
+
+    private static int capTimeout(String raw, int maxMs) {
+        try {
+            long v = Long.parseLong(raw.trim());
+            if (v < 1) {
+                return maxMs;
+            }
+            return (int) Math.min(v, maxMs);
+        } catch (RuntimeException e) {
+            return maxMs;
+        }
     }
 
     private static boolean hasKey(String params, String key) {

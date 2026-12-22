@@ -132,15 +132,14 @@ public class W3RetentionService {
                 if (reports != null) {
                     toDelete.addAll(reports);
                 }
+                // R2.2：先删物理文件再删 DB 元数据 —— 避免元数据先消失后物理文件变成无主的孤儿文件。
+                deleteReportFiles(toDelete, st);
                 int rr = inspectStore.deleteReportFilesForOwner(INSPECT_OWNER, runId);
                 int rd = inspectStore.deleteResultsForRun(runId);
                 int runs = inspectStore.deleteExpiredRun(runId);
                 st.reportRows += rr;
                 st.results += rd;
                 st.runs += runs;
-                if (runs > 0 || rr > 0) {
-                    deleteReportFiles(toDelete, st);
-                }
             }
             if (expired.size() < INSPECT_BATCH) {
                 break;

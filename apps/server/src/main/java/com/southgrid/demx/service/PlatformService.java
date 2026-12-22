@@ -288,10 +288,13 @@ public class PlatformService {
         return m;
     }
 
-    /** 某资源各指标最近一条样本（按 ID 倒序扫描，后到的同指标忽略）。返回 metric -> 样本摘要。 */
+    /**
+     * 某资源各指标最近一条样本。R2.2：按 COLLECTED_AT DESC, ID DESC 取（离线补传旧样本不会成为“最新”）。
+     * 返回 metric -> 样本摘要。
+     */
     public Map<String, Object> latestMetrics(String resourceType, long resourceId, int scanLimit) {
         Map<String, Object> out = new LinkedHashMap<>();
-        for (var s : ingest.listSamples(resourceType, resourceId, null, null, null, null, null, scanLimit)) {
+        for (var s : ingest.listLatestSamples(resourceType, resourceId, scanLimit)) {
             if (out.containsKey(s.metric())) {
                 continue;
             }
@@ -509,14 +512,24 @@ public class PlatformService {
         String agentId = agent == null ? host.agentId() : agent.agentId();
         LocalDateTime now = times.now();
         tx.executeWithoutResult(status -> {
-            // W1 审批整改 P0-5：删除资源前先关闭其仍为 ACTIVE 的告警事件并清连续命中状态，避免孤立告警。
-            alerts.resolveActiveEventsForDeletedResource("HOST", id, "主机已删除，活动事件关闭");
-            if (processService != null) {
-                processService.deleteByHost(id);
+            // R2.3：事务内先锁 HOST 行，再在锁内复查是否已有 DB（防并发建 DB 造成孤儿）。
+            Host lockedHost = agents.lockHost(id);
+            if (lockedHost == null) {
+                throw ApiException.notFound("主机不存在: " + id);
             }
+            List<DbInstance> dbsInLock = configs.listDbsByHost(id);
+            if (dbsInLock != null && !dbsInLock.isEmpty()) {
+                throw ApiException.conflict("HOST_HAS_DB", "主机下仍有 " + dbsInLock.size()
+                    + " 个数据库监控实例，不能删除；请先删除数据库实例");
+            }
+            // R2.1 锁序：先锁 ALERT_RULE（停用配置生成规则），再锁 ALERT_EVENT（关闭活动事件）。
             if (alertPlatformService != null) {
                 alertPlatformService.handleResourceDeleted("HOST", id);
             }
+            if (processService != null) {
+                processService.deleteByHost(id);
+            }
+            alerts.resolveActiveEventsForDeletedResource("HOST", id, "主机已删除，活动事件关闭");
             if (resourceGroups != null) {
                 resourceGroups.removeResourceReferencesOnDelete("HOST", id);
             }
@@ -641,6 +654,16 @@ public class PlatformService {
         Map<String, Integer> frequencies = mergeFrequencies(req.frequencies());
         LocalDateTime now = times.now();
         long id = tx.execute(status -> {
+            // R2.3：事务内锁 HOST 并再查重（防止 deleteHost 并发时插入孤儿 DB）。
+            Host lockedHost = agents.lockHost(host.id());
+            if (lockedHost == null) {
+                throw ApiException.notFound("主机不存在: " + host.id());
+            }
+            for (DbInstance existing : configs.listDbsByHost(host.id())) {
+                if (existing.name().equalsIgnoreCase(name)) {
+                    throw ApiException.conflict("DUPLICATE_NAME", "同一主机下已存在同名数据库监控对象: " + name);
+                }
+            }
             long dbId = agents.nextId();
             DbInstance db = new DbInstance(dbId, host.id(), name,
                 blankToDefault(req.dbType(), "DM8"), hostAddr, port,
@@ -758,6 +781,12 @@ public class PlatformService {
         tx.executeWithoutResult(status -> {
             if (fDbChanged) {
                 configs.updateDb(updated);
+                if (hostId != db.hostId()) {
+                    // R2.3：DB 改归属主机时同步其 COLLECT_CONFIG.AGENT_ID 到新主机的 Agent；
+                    // CONFIG_STATE.configVersion 为全局版本，一次 bump 两台 Agent 都会看到并重新拉取配置。
+                    configs.updateConfigAgentByScope("DB", id, host.agentId());
+                    configs.bumpConfigVersion(updated.updatedAt());
+                }
             }
             if (fCredChanged) {
                 if (cred == null) {
@@ -796,10 +825,11 @@ public class PlatformService {
         }
         LocalDateTime now = times.now();
         tx.executeWithoutResult(status -> {
-            alerts.resolveActiveEventsForDeletedResource("DB", id, "数据库监控对象已删除，活动事件关闭");
+            // R2.1 锁序：先锁 ALERT_RULE（停用配置生成规则），再锁 ALERT_EVENT（关闭活动事件）。
             if (alertPlatformService != null) {
                 alertPlatformService.handleResourceDeleted("DB", id);
             }
+            alerts.resolveActiveEventsForDeletedResource("DB", id, "数据库监控对象已删除，活动事件关闭");
             if (deepSnapshotService != null) {
                 deepSnapshotService.deleteForDb(id);
             }

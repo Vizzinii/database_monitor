@@ -27,6 +27,9 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
             + "c.LEASE_RENEWALS, c.CANCEL_ACK_AT";
     private static final String FROM = " FROM AGENT_COMMAND c LEFT JOIN HOST h ON h.AGENT_ID = c.AGENT_ID ";
 
+    /** 与 AgentCommandService.MAX_ATTEMPTS 一致：租约到期且 attempts 达此值才由 sweep 判 TIMEOUT。 */
+    private static final int LEASE_MAX_ATTEMPTS = 3;
+
     private final JdbcTemplate jdbc;
 
     public JdbcAgentCommandStore(JdbcTemplate jdbc) {
@@ -184,12 +187,19 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
     }
 
     @Override
-    public List<AgentCommandRow> findActive(int limit) {
+    public List<AgentCommandRow> findActive(LocalDateTime now, int limit) {
         int n = Math.max(1, Math.min(limit, 1000));
+        // R2.3：只按“当前确实需要到期/超时扫描”的条件取数，避免长期活跃命令超过 limit 时饿死清理。
         String inner = "SELECT " + COLS + FROM
-            + " WHERE c.FINISHED_AT IS NULL AND c.STATUS IN ('PENDING','CLAIMED','RUNNING') ORDER BY c.ID ASC";
+            + " WHERE c.FINISHED_AT IS NULL AND c.STATUS IN ('PENDING','CLAIMED','RUNNING') AND ("
+            + "c.EXPIRES_AT <= ? "
+            + "OR (c.STATUS='RUNNING' AND c.STARTED_AT IS NOT NULL AND c.LEASE_RENEWALS = 0 "
+            + "AND DATEDIFF(SS, c.STARTED_AT, ?) >= CASE WHEN c.TIMEOUT_SEC IS NULL OR c.TIMEOUT_SEC < 1 THEN 30 "
+            + "WHEN c.TIMEOUT_SEC > 300 THEN 300 ELSE c.TIMEOUT_SEC END) "
+            + "OR (c.STATUS IN ('CLAIMED','RUNNING') AND c.LEASE_UNTIL IS NOT NULL AND c.LEASE_UNTIL < ? AND c.ATTEMPTS >= ?)"
+            + ") ORDER BY c.ID ASC";
         String sql = "SELECT * FROM (" + inner + ") T WHERE ROWNUM <= " + n;
-        return jdbc.query(sql, this::map);
+        return jdbc.query(sql, this::map, Rows.ts(now), Rows.ts(now), Rows.ts(now), LEASE_MAX_ATTEMPTS);
     }
 
     @Override
@@ -249,8 +259,10 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
     @Override
     public int markRunningTimedOut(long id, LocalDateTime cutoff, LocalDateTime now, String resultCode,
                                    String resultMessage) {
+        // R2.3：刚续租（LEASE_RENEWALS>0）的命令不能按 startedAt 误判 TIMEOUT。
         return jdbc.update("UPDATE AGENT_COMMAND SET STATUS='TIMEOUT', FINISHED_AT=?, RESULT_CODE=?, RESULT_MESSAGE=? "
-                + "WHERE ID=? AND STATUS='RUNNING' AND FINISHED_AT IS NULL AND STARTED_AT IS NOT NULL AND STARTED_AT <= ?",
+                + "WHERE ID=? AND STATUS='RUNNING' AND FINISHED_AT IS NULL AND STARTED_AT IS NOT NULL "
+                + "AND STARTED_AT <= ? AND LEASE_RENEWALS = 0",
             Rows.ts(now), resultCode, resultMessage, id, Rows.ts(cutoff));
     }
 
@@ -285,5 +297,11 @@ public class JdbcAgentCommandStore implements AgentCommandStore {
     public int markCancelAck(long id, LocalDateTime now) {
         return jdbc.update("UPDATE AGENT_COMMAND SET CANCEL_ACK_AT=? WHERE ID=? AND STATUS='CANCELLED' "
             + "AND CANCEL_ACK_AT IS NULL", Rows.ts(now), id);
+    }
+
+    @Override
+    public int markCancelAck(long id, LocalDateTime now, int attempt) {
+        return jdbc.update("UPDATE AGENT_COMMAND SET CANCEL_ACK_AT=? WHERE ID=? AND STATUS='CANCELLED' "
+            + "AND CANCEL_ACK_AT IS NULL AND ATTEMPTS=?", Rows.ts(now), id, attempt);
     }
 }

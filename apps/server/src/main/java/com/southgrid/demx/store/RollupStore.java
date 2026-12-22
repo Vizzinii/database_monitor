@@ -26,7 +26,7 @@ public class RollupStore {
         + "AVG_VALUE, MIN_VALUE, MAX_VALUE, LAST_VALUE, LAST_TEXT, OK_COUNT, ERROR_COUNT, NO_DATA_COUNT, "
         + "SAMPLE_COUNT, UPDATED_AT";
     private static final String RAW_COLS = "RESOURCE_TYPE, RESOURCE_ID, METRIC, ID, COLLECTED_AT, VALUE, VALUE_TEXT, STATUS";
-    private static final String WM_COLS = "GRANULARITY, WATERMARK, DIRTY_FROM, DIRTY_TO, LAST_RUN_AT, UPDATED_AT";
+    private static final String WM_COLS = "GRANULARITY, WATERMARK, DIRTY_FROM, DIRTY_TO, LAST_RUN_AT, UPDATED_AT, DIRTY_VERSION";
 
     private static final String UPDATE_ROLLUP = "UPDATE METRIC_ROLLUP SET AVG_VALUE=?, MIN_VALUE=?, MAX_VALUE=?, "
         + "LAST_VALUE=?, LAST_TEXT=?, OK_COUNT=?, ERROR_COUNT=?, NO_DATA_COUNT=?, SAMPLE_COUNT=?, UPDATED_AT=? "
@@ -57,9 +57,15 @@ public class RollupStore {
     }
 
     private static RollupWatermark mapWatermark(ResultSet rs, int rowNum) throws SQLException {
+        Long dv = null;
+        try {
+            dv = Rows.longObj(rs, "DIRTY_VERSION");
+        } catch (SQLException ignored) {
+            // 兼容没有 DIRTY_VERSION 的旧测试结果集（V021 前）
+        }
         return new RollupWatermark(rs.getString("GRANULARITY"), Rows.ldt(rs, "WATERMARK"),
             Rows.ldt(rs, "DIRTY_FROM"), Rows.ldt(rs, "DIRTY_TO"), Rows.ldt(rs, "LAST_RUN_AT"),
-            Rows.ldt(rs, "UPDATED_AT"));
+            Rows.ldt(rs, "UPDATED_AT"), dv == null ? 0L : dv);
     }
 
     // ------------------------------------------------------------ rollup inputs
@@ -168,7 +174,7 @@ public class RollupStore {
             return;
         }
         try {
-            jdbc.update("INSERT INTO METRIC_ROLLUP_WATERMARK (" + WM_COLS + ") VALUES (?,?,?,?,?,?)",
+            jdbc.update("INSERT INTO METRIC_ROLLUP_WATERMARK (" + WM_COLS + ") VALUES (?,?,?,?,?,?,0)",
                 granularity, Rows.ts(watermark), null, null, Rows.ts(now), Rows.ts(now));
         } catch (DataAccessException race) {
             if (updateWatermark(granularity, watermark, now) == 0) {
@@ -192,7 +198,7 @@ public class RollupStore {
             return;
         }
         try {
-            jdbc.update("INSERT INTO METRIC_ROLLUP_WATERMARK (" + WM_COLS + ") VALUES (?,?,?,?,?,?)",
+            jdbc.update("INSERT INTO METRIC_ROLLUP_WATERMARK (" + WM_COLS + ") VALUES (?,?,?,?,?,?,1)",
                 granularity, null, Rows.ts(from), Rows.ts(to), null, Rows.ts(now));
         } catch (DataAccessException race) {
             if (dirtyUpdate(granularity, from, to, now) == 0) {
@@ -205,18 +211,30 @@ public class RollupStore {
         return jdbc.update("UPDATE METRIC_ROLLUP_WATERMARK SET "
                 + "DIRTY_FROM = CASE WHEN DIRTY_FROM IS NULL OR DIRTY_FROM > ? THEN ? ELSE DIRTY_FROM END, "
                 + "DIRTY_TO = CASE WHEN DIRTY_TO IS NULL OR DIRTY_TO < ? THEN ? ELSE DIRTY_TO END, "
+                + "DIRTY_VERSION = COALESCE(DIRTY_VERSION, 0) + 1, "
                 + "UPDATED_AT = ? WHERE GRANULARITY = ?",
             Rows.ts(from), Rows.ts(from), Rows.ts(to), Rows.ts(to), Rows.ts(now), granularity);
     }
 
     /**
-     * 只有 dirty 区间仍等于本次读取到的值时才清空（乐观条件更新）。
-     * 如果重算期间又来了新的迟到标记（区间被扩大），本条件不成立，标记保留给下一轮。
+     * R2.2：只有 DIRTY_VERSION 仍等于重算前读取到的版本时才清空脏标记。
+     * 若重算期间同一桶又 markDirty（区间不变但版本递增）或区间被扩大，条件不成立，脏标记保留给下一轮 → 消除 ABA。
      */
-    public boolean clearDirtyIfUnchanged(String granularity, LocalDateTime from, LocalDateTime to, LocalDateTime now) {
+    public boolean clearDirtyIfVersion(String granularity, LocalDateTime now, long expectedVersion) {
         return jdbc.update("UPDATE METRIC_ROLLUP_WATERMARK SET DIRTY_FROM=NULL, DIRTY_TO=NULL, UPDATED_AT=? "
-                + "WHERE GRANULARITY=? AND DIRTY_FROM=? AND DIRTY_TO=?",
-            Rows.ts(now), granularity, Rows.ts(from), Rows.ts(to)) > 0;
+                + "WHERE GRANULARITY=? AND DIRTY_VERSION=?",
+            Rows.ts(now), granularity, expectedVersion) > 0;
+    }
+
+    /**
+     * 脏区间按 chunk 推进 DIRTY_FROM：仅当 DIRTY_VERSION 与 [from,to] 仍是读取时的值时成功。
+     * 未跑完整段不提前清脏（DIRTY_TO 保留），下一轮从推进后的 DIRTY_FROM 继续。
+     */
+    public boolean advanceDirtyFromIfVersion(String granularity, LocalDateTime from, LocalDateTime to,
+                                             LocalDateTime newFrom, LocalDateTime now, long expectedVersion) {
+        return jdbc.update("UPDATE METRIC_ROLLUP_WATERMARK SET DIRTY_FROM=?, UPDATED_AT=? "
+                + "WHERE GRANULARITY=? AND DIRTY_VERSION=? AND DIRTY_FROM=? AND DIRTY_TO=?",
+            Rows.ts(newFrom), Rows.ts(now), granularity, expectedVersion, Rows.ts(from), Rows.ts(to)) > 0;
     }
 
     /** 最早原始样本采集时间（首轮追平的起点）。无样本返回 null。 */
@@ -259,7 +277,8 @@ public class RollupStore {
     }
 
     /**
-     * 删除 COLLECTED_AT &lt; cutoff 的最多 maxRows 条原始样本（按 ID 逐条删除）。
+     * 删除 COLLECTED_AT &lt; cutoff 的最多 maxRows 条原始样本。
+     * R2.2：按 ID 批量（IN (...)，每批 500 个）删除，避免逐条长事务。
      *
      * @return 实际删除行数
      */
@@ -269,8 +288,10 @@ public class RollupStore {
                 + "ORDER BY ID) T WHERE ROWNUM <= " + n,
             (rs, i) -> rs.getLong(1), Rows.ts(cutoff));
         int deleted = 0;
-        for (Long id : ids) {
-            deleted += jdbc.update("DELETE FROM METRIC_SAMPLE WHERE ID=?", id);
+        for (int i = 0; i < ids.size(); i += 500) {
+            List<Long> chunk = ids.subList(i, Math.min(ids.size(), i + 500));
+            String marks = String.join(",", java.util.Collections.nCopies(chunk.size(), "?"));
+            deleted += jdbc.update("DELETE FROM METRIC_SAMPLE WHERE ID IN (" + marks + ")", chunk.toArray());
         }
         return deleted;
     }

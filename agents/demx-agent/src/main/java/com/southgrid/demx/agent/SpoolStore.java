@@ -60,6 +60,8 @@ public final class SpoolStore {
         public String lastError;
         /** 启动扫描恢复的批次（视为重放；首次发送也带 replay/originalCollectedAt）。 */
         public boolean recovered;
+        /** R2.2：经历过失败/断网等待的待发批次（含尚未尝试的 #2..N），恢复后必须全部带 replay。 */
+        public boolean replayPending;
 
         Entry(String batchId, String collectedAt, long seq, long bytes, long queuedAtMs, Path file) {
             this.batchId = batchId;
@@ -197,6 +199,7 @@ public final class SpoolStore {
                 e.attempts = Math.max(0, root.path("attempts").asInt(0));
                 e.nextAttemptAtMs = root.path("nextAttemptAtMs").asLong(0);
                 e.lastError = root.hasNonNull("lastError") ? root.get("lastError").asText() : null;
+                e.replayPending = root.path("replayPending").asBoolean(false);
                 e.recovered = true;
                 loaded.add(e);
                 nextSeq = Math.max(nextSeq, seq + 1);
@@ -267,6 +270,7 @@ public final class SpoolStore {
             root.put("attempts", 0);
             root.put("nextAttemptAtMs", 0L);
             root.put("lastError", (String) null);
+            root.put("replayPending", false);
             root.put("seq", seq);
             root.put("bytes", bytes);
             root.set("body", mapper.readTree(payloadBytes));
@@ -354,6 +358,19 @@ public final class SpoolStore {
             Log.warn("Spool: ACK received but delete failed batchId=" + e.batchId + " :: " + ex.getMessage());
         }
         return true;
+    }
+
+    /**
+     * R2.2：检测到一次可重试失败（5xx/网络异常）后，把当前在队的全部批次（含尚未尝试的 #2..N）
+     * 持久化为“经历过失败等待”，下次发送时全部带 replay=true + originalCollectedAt。
+     */
+    public synchronized void markReplayPendingAll() {
+        for (Entry e : index.values()) {
+            if (!e.replayPending) {
+                e.replayPending = true;
+                updateFileMetadata(e);
+            }
+        }
     }
 
     /** 可重试失败：attempts+1、按指数退避设置 nextAttemptAtMs、记录 lastError（元数据原子回写）。 */
@@ -550,6 +567,7 @@ public final class SpoolStore {
             root.put("attempts", e.attempts);
             root.put("nextAttemptAtMs", e.nextAttemptAtMs);
             root.put("lastError", e.lastError);
+            root.put("replayPending", e.replayPending);
             writeAtomically(e.file, mapper.writeValueAsBytes(root));
         } catch (IOException ex) {
             Log.warn("Spool: metadata update failed batchId=" + e.batchId + " :: " + ex.getMessage());

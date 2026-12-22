@@ -55,6 +55,8 @@ public final class AgentMain {
      */
     private final SpoolStore spool;
     private final Object reportLock = new Object();
+    /** R2.2：发生过可重试失败（断网/5xx）后的重放纪元；恢复期间发送的批次都带 replay。 */
+    private boolean spoolReplayEpoch;
     private final AtomicBoolean configFetchNeeded = new AtomicBoolean(true);
     private final AtomicBoolean forceConfigFetch = new AtomicBoolean(false);
     private final AtomicBoolean running = new AtomicBoolean(true);
@@ -668,8 +670,9 @@ public final class AgentMain {
                     continue; // 运行期损坏：payload() 已隔离并计数
                 }
                 attempted++;
-                if (entry.attempts > 0 || entry.recovered) {
-                    // 重放标识：同 batchId 重发（幂等），带原始采集时间供服务端识别迟到/重放。
+                // R2.2：replay 判定 = 该批经历过失败/断网等待（attempts/recovered/replayPending/epoch），
+                // 而不仅是自己失败过的那一条；断网后 #1..#N 全部带 replay + originalCollectedAt。
+                if (entry.attempts > 0 || entry.recovered || entry.replayPending || spoolReplayEpoch) {
                     body.put("replay", Boolean.TRUE);
                     body.put("originalCollectedAt", entry.collectedAt);
                 }
@@ -688,6 +691,9 @@ public final class AgentMain {
                     } else if (retryableStatus(r.status())) {
                         String reason = "HTTP " + r.status() + " code=" + r.body().path("code").asText("?");
                         spool.retryLater(entry, System.currentTimeMillis(), reason);
+                        // R2.2：一次可重试失败后，给当前在队全部批次（含 #2..N）持久化重放标记。
+                        spool.markReplayPendingAll();
+                        spoolReplayEpoch = true;
                         Log.warn("Report failed (will retry with backoff): batchId=" + entry.batchId + " " + reason);
                         break;
                     } else {
@@ -698,10 +704,17 @@ public final class AgentMain {
                     }
                 } catch (Exception e) {
                     spool.retryLater(entry, System.currentTimeMillis(), "network: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+                    // R2.2：网络异常同样给当前在队全部批次（含 #2..N）持久化重放标记。
+                    spool.markReplayPendingAll();
+                    spoolReplayEpoch = true;
                     Log.warn("Report failed (platform unreachable, retry with backoff): batchId=" + entry.batchId
                         + " :: " + e.getMessage());
                     break;
                 }
+            }
+            // 全部积压已确认送达 → 结束重放纪元；此后正常首次发送不再带 replay。
+            if (spool.size() == 0) {
+                spoolReplayEpoch = false;
             }
         }
     }

@@ -53,7 +53,7 @@ public final class AgentDeepCollector {
         Connection c;
         try {
             Class.forName("dm.jdbc.driver.DmDriver");
-            DriverManager.setLoginTimeout(5);
+            // R2.3：移除全局 DriverManager.setLoginTimeout（会互扰其它连接）；超时走 jdbcUrl 的 connectTimeout/socketTimeout。
             // P1-6：统一走 DbTarget.jdbcUrl() —— 其中再次执行 validHost/端口校验与 connectParams 白名单 +
             // connectTimeout/socketTimeout 默认注入，不绕过 W0-B 复审加入的防护。
             c = DriverManager.getConnection(t.jdbcUrl(), t.username(), t.password());

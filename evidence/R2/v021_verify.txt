@@ -1,0 +1,84 @@
+
+服务器[127.0.0.1:5248]:处于普通打开状态
+登录使用时间 : 2.416(ms)
+]0;127.0.0.1 : 5248 / DEMX_W8R2 disql V8
+SQL> SELECT COUNT(*) SV FROM SCHEMA_VERSION;
+
+行号       SV                  
+---------- --------------------
+1          20
+
+已用时间: 0.274(毫秒). 执行号:5601.
+SQL> SELECT VERSION, DESCRIPTION, CHECKSUM FROM SCHEMA_VERSION WHERE VERSION IN ('020','021') ORDER BY VERSION;
+
+行号       VERSION DESCRIPTION                   
+---------- ------- ------------------------------
+           CHECKSUM                                                               
+           -----------------------------------------------------------------------
+1          020     V020__w4_agent_upgrade.sql
+           sha256:dd4ad93e5f838fba14d3ff15a1dea2bfc864f7e83fce9412663dbfa34e91617f
+
+2          021     V021__w4_audit_remediation.sql
+           sha256:5b57b4c82650de5034dd1a05397efeddda6d69e9ec664b26fcd6d372c5855f0c
+
+
+已用时间: 0.153(毫秒). 执行号:5602.
+SQL> SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, DATA_LENGTH, NULLABLE FROM USER_TAB_COLUMNS WHERE (TABLE_NAME='METRIC_ROLLUP_WATERMARK' AND COLUMN_NAME='DIRTY_VERSION') OR (COLUMN_NAME IN ('PARAMS_JSON','PAYLOAD_JSON','CONFIG_ENC','RESULT_JSON','RESULT_TEXT') AND TABLE_NAME IN ('AGENT_COMMAND','NOTIFY_RECORD','NOTIFY_CHANNEL','AGENT_UPGRADE','CUSTOM_MONITOR_RUN','BATCH_RUN_ITEM')) ORDER BY TABLE_NAME, COLUMN_NAME;
+
+行号       TABLE_NAME              COLUMN_NAME   DATA_TYPE DATA_LENGTH NULLABLE
+---------- ----------------------- ------------- --------- ----------- --------
+1          AGENT_COMMAND           PARAMS_JSON   CLOB      2147483647  Y
+2          AGENT_COMMAND           RESULT_JSON   CLOB      2147483647  Y
+3          AGENT_UPGRADE           RESULT_JSON   CLOB      2147483647  Y
+4          BATCH_RUN_ITEM          RESULT_TEXT   CLOB      2147483647  Y
+5          CUSTOM_MONITOR_RUN      RESULT_TEXT   CLOB      2147483647  Y
+6          METRIC_ROLLUP_WATERMARK DIRTY_VERSION BIGINT    8           N
+7          NOTIFY_CHANNEL          CONFIG_ENC    CLOB      2147483647  N
+8          NOTIFY_RECORD           PAYLOAD_JSON  CLOB      2147483647  N
+
+8 rows got
+
+已用时间: 29.377(毫秒). 执行号:5603.
+SQL> SELECT INDEX_NAME FROM USER_INDEXES WHERE INDEX_NAME='IDX_METRIC_SAMPLE_LATEST';
+
+行号       INDEX_NAME              
+---------- ------------------------
+1          IDX_METRIC_SAMPLE_LATEST
+
+已用时间: 8.876(毫秒). 执行号:5604.
+SQL> SELECT COLUMN_NAME, NULLABLE FROM USER_TAB_COLUMNS WHERE TABLE_NAME='AGENT_COMMAND' AND NULLABLE='N' ORDER BY COLUMN_NAME;
+
+行号       COLUMN_NAME    NULLABLE
+---------- -------------- --------
+1          AGENT_ID       N
+2          ATTEMPTS       N
+3          COMMAND_ID     N
+4          CREATED_AT     N
+5          EXPIRES_AT     N
+6          ID             N
+7          LEASE_RENEWALS N
+8          STATUS         N
+9          TIMEOUT_SEC    N
+10         TYPE           N
+
+10 rows got
+
+已用时间: 0.468(毫秒). 执行号:5605.
+SQL> SELECT COLUMN_NAME, NULLABLE FROM USER_TAB_COLUMNS WHERE TABLE_NAME='NOTIFY_RECORD' AND NULLABLE='N' ORDER BY COLUMN_NAME;
+
+行号       COLUMN_NAME     NULLABLE
+---------- --------------- --------
+1          ATTEMPTS        N
+2          CHANNEL_ID      N
+3          CREATED_AT      N
+4          DEDUP_KEY       N
+5          ID              N
+6          NEXT_ATTEMPT_AT N
+7          PAYLOAD_JSON    N
+8          STATUS          N
+9          TRANSITION      N
+
+9 rows got
+
+已用时间: 0.236(毫秒). 执行号:5606.
+SQL> 

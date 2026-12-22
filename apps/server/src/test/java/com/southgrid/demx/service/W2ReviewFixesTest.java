@@ -155,6 +155,31 @@ class W2ReviewFixesTest {
             org.mockito.ArgumentMatchers.eq(7L), org.mockito.ArgumentMatchers.anyString());
     }
 
+    /** R2.1：deleteByHost 必须两阶段 —— 先对全部 pid 锁规则/清理成员，再统一锁事件/删进程。 */
+    @Test
+    void deleteByHostLocksAllProcessRulesBeforeResolvingAnyProcessEvent() {
+        ProcessStore store = mock(ProcessStore.class);
+        AlertEngine alerts = mock(AlertEngine.class);
+        AlertPlatformService alertPlatform = mock(AlertPlatformService.class);
+        when(store.idsByHost(10L)).thenReturn(List.of(7L, 8L));
+        when(store.delete(7L)).thenReturn(1);
+        when(store.delete(8L)).thenReturn(1);
+        ProcessService svc = new ProcessService(store, mock(AgentStore.class), mock(PlatformService.class), alerts,
+            mock(PermissionService.class), mock(AuditService.class), times, mock(ConfigStore.class),
+            mock(org.springframework.transaction.PlatformTransactionManager.class));
+        svc.setAlertPlatform(alertPlatform);
+        assertEquals(2, svc.deleteByHost(10L));
+        InOrder o = Mockito.inOrder(alertPlatform, alerts);
+        o.verify(alertPlatform).handleResourceDeleted("PROCESS", 7L);
+        o.verify(alertPlatform).handleResourceDeleted("PROCESS", 8L);
+        o.verify(alerts).resolveActiveEventsForDeletedResource(
+            org.mockito.ArgumentMatchers.eq("PROCESS"), org.mockito.ArgumentMatchers.eq(7L),
+            org.mockito.ArgumentMatchers.anyString());
+        o.verify(alerts).resolveActiveEventsForDeletedResource(
+            org.mockito.ArgumentMatchers.eq("PROCESS"), org.mockito.ArgumentMatchers.eq(8L),
+            org.mockito.ArgumentMatchers.anyString());
+    }
+
     /** W2 二审尾项：删除主机（deleteByHost 路径）时同样清理该主机下每个 PROCESS 的成员/直授。 */
     @Test
     void deletingHostProcessesRemovesTheirGroupsAndGrants() {

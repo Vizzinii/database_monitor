@@ -220,7 +220,7 @@ public class DbCollector {
     }
 
     private Connection connect(DbTarget t) throws SQLException {
-        DriverManager.setLoginTimeout(5);
+        // R2.3：移除全局 DriverManager.setLoginTimeout；超时由 jdbcUrl 的 connectTimeout/socketTimeout 提供。
         return DriverManager.getConnection(t.jdbcUrl(), t.username(), t.password());
     }
 

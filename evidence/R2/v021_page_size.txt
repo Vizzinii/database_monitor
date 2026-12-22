@@ -1,0 +1,12 @@
+
+服务器[127.0.0.1:5248]:处于普通打开状态
+登录使用时间 : 2.168(ms)
+]0;127.0.0.1 : 5248 / SYSDBA disql V8
+SQL> SELECT DISTINCT PAGE_SIZE FROM V$BUFFERPOOL;
+
+行号       PAGE_SIZE  
+---------- -----------
+1          8192
+
+已用时间: 9.867(毫秒). 执行号:6001.
+SQL> 

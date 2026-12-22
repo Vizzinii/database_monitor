@@ -7,7 +7,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -90,6 +94,25 @@ public class AlertStore {
         List<AlertRule> list = jdbc.query("SELECT " + RULE_COLS
             + " FROM ALERT_RULE WHERE ID=? AND DELETED_AT IS NULL", AlertStore::mapRule, id);
         return list.isEmpty() ? null : list.get(0);
+    }
+
+    /**
+     * R2.1：给定规则 ID 中哪些已逻辑删除（DELETED_AT 非空）。列表页一次性批量查询，避免 eventMap N+1；
+     * 旧 findRule/lockRule 只返回未删除规则，不能用它们判断删除状态。
+     */
+    public Set<Long> deletedRuleIds(Collection<Long> ruleIds) {
+        if (ruleIds == null || ruleIds.isEmpty()) {
+            return Set.of();
+        }
+        List<Long> ids = new ArrayList<>(new LinkedHashSet<>(ruleIds));
+        Set<Long> out = new HashSet<>();
+        for (int i = 0; i < ids.size(); i += 500) {
+            List<Long> chunk = ids.subList(i, Math.min(ids.size(), i + 500));
+            String placeholders = String.join(",", java.util.Collections.nCopies(chunk.size(), "?"));
+            out.addAll(jdbc.queryForList("SELECT ID FROM ALERT_RULE WHERE DELETED_AT IS NOT NULL AND ID IN ("
+                + placeholders + ")", Long.class, chunk.toArray()));
+        }
+        return out;
     }
 
     public List<AlertRule> findEnabledRules(String targetType, String metric) {

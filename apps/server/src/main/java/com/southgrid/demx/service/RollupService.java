@@ -102,7 +102,7 @@ public class RollupService {
                 }
                 LocalDateTime coverageEnd = lower == null ? null : contiguousCoverageEnd(lower, lowerWatermark, now);
                 int before = writtenKeys.size();
-                runGranularity(g, now, coverageEnd, writtenKeys);
+                runGranularity(g, now, coverageEnd, writtenKeys, who);
                 int written = writtenKeys.size() - before;
                 byGranularity.put(g.code(), written);
                 total += written;
@@ -120,35 +120,33 @@ public class RollupService {
 
     /**
      * 迟到样本置脏（供 ingest 在写入 collectedAt 早于当前周期的原始样本后调用；不要求事务内）。
-     * 对 5m/1h/12h 分别把对应桶起点并入 DIRTY 区间；当前未结束桶与已超过保留期的桶不标记
-     * （前者由 recent 窗口每轮重算覆盖，后者重算无意义）。返回实际标记的粒度数（0..3）。
+     * R2.2：只标 5m 的对应桶；5m 重算完成后向上传播标脏 1h，1h 完成后再标 12h。
+     * 当前未结束桶与已超过保留期的桶不标记（前者由 recent 窗口每轮重算覆盖，后者重算无意义）。
+     * 返回实际标记的粒度数（0..1，仅 5m）。
      */
     public int markDirty(LocalDateTime collectedAt) {
         if (collectedAt == null) {
             return 0;
         }
         LocalDateTime now = times.now();
-        int marked = 0;
-        for (RollupGranularity g : RollupGranularity.values()) {
-            LocalDateTime bucket = g.bucketStart(collectedAt);
-            LocalDateTime currentBucket = g.bucketStart(now);
-            if (!bucket.isBefore(currentBucket)) {
-                continue;
-            }
-            LocalDateTime retentionFloor = g.bucketStart(now.minusDays(retentionDays(g)));
-            if (bucket.isBefore(retentionFloor)) {
-                continue;
-            }
-            store.markDirty(g.code(), bucket, bucket, now);
-            marked++;
+        RollupGranularity g = RollupGranularity.FIVE_MINUTES;
+        LocalDateTime bucket = g.bucketStart(collectedAt);
+        LocalDateTime currentBucket = g.bucketStart(now);
+        if (!bucket.isBefore(currentBucket)) {
+            return 0;
         }
-        return marked;
+        LocalDateTime retentionFloor = g.bucketStart(now.minusDays(retentionDays(g)));
+        if (bucket.isBefore(retentionFloor)) {
+            return 0;
+        }
+        store.markDirty(g.code(), bucket, bucket, now);
+        return 1;
     }
 
     // ------------------------------------------------------------ per granularity
 
     private void runGranularity(RollupGranularity g, LocalDateTime now, LocalDateTime coverageEnd,
-                               java.util.Set<String> writtenKeys) {
+                               java.util.Set<String> writtenKeys, String owner) {
         Duration size = g.size();
         LocalDateTime bucketNow = g.bucketStart(now);
         int lookback = clamp(configs.systemConfigInt(CFG_RECENT, DEFAULT_RECENT_BUCKETS), 1, MAX_RECENT_BUCKETS);
@@ -197,7 +195,10 @@ public class RollupService {
         }
 
         // (b) dirty range（迟到重算）：只处理桶起点在 [dirtyFrom, dirtyTo] 的桶。
+        // R2.2：按 catchupLimit 分块推进（每块前续租），清脏/推进 DIRTY_FROM 均带读取时的 DIRTY_VERSION；
+        // 期间版本递增（同桶再次迟到等 ABA）则保留脏区间，下一轮按新版本重算。
         if (dirtyFrom != null && dirtyTo != null) {
+            long dirtyVersion = state == null ? 0L : state.dirtyVersion();
             LocalDateTime dirtyEnd = dirtyTo.plus(size);
             LocalDateTime effectiveEnd = dirtyEnd;
             boolean fullyCovered = true;
@@ -205,11 +206,42 @@ public class RollupService {
                 effectiveEnd = g.bucketStart(coverageEnd);
                 fullyCovered = false;
             }
-            if (dirtyFrom.isBefore(effectiveEnd)) {
-                computeAndUpsert(g, dirtyFrom, effectiveEnd, now, writtenKeys);
+            LocalDateTime expectedFrom = dirtyFrom;
+            LocalDateTime expectedTo = dirtyTo;
+            LocalDateTime chunkFrom = dirtyFrom;
+            boolean changed = false;
+            boolean leaseLost = false;
+            while (chunkFrom.isBefore(effectiveEnd)) {
+                if (!leases.renew(JOB_NAME, owner, leaseMs())) {
+                    leaseLost = true;
+                    log.warn("metrics_rollup lease lost before dirty chunk {} at {}", g.code(), times.iso(chunkFrom));
+                    break;
+                }
+                long buckets = g.bucketCount(chunkFrom, effectiveEnd);
+                LocalDateTime chunkEnd = buckets > catchupLimit
+                    ? chunkFrom.plus(size.multipliedBy(catchupLimit))
+                    : effectiveEnd;
+                computeAndUpsert(g, chunkFrom, chunkEnd, now, writtenKeys);
+                // 下层完成这一段 → 向上层粒度传播标脏（5m→1h→12h）。
+                propagateDirty(g, chunkFrom, chunkEnd, now);
+                if (chunkEnd.isBefore(effectiveEnd)) {
+                    if (!store.advanceDirtyFromIfVersion(g.code(), expectedFrom, expectedTo, chunkEnd, now, dirtyVersion)) {
+                        changed = true;
+                        log.info("metrics_rollup dirty range {} ~ {} changed during chunked recompute; keep it for next round",
+                            dirtyFrom, dirtyTo);
+                        break;
+                    }
+                    // 本轮只推进一个 catchupLimit 块（与 catch-up 一致）；余下脏区间留待下一轮继续，
+                    // 已推进的 DIRTY_FROM 使下一轮从块尾续跑。
+                    chunkFrom = chunkEnd;
+                    expectedFrom = chunkEnd;
+                    break;
+                } else {
+                    chunkFrom = chunkEnd;
+                }
             }
-            if (fullyCovered) {
-                boolean cleared = store.clearDirtyIfUnchanged(g.code(), dirtyFrom, dirtyTo, now);
+            if (!changed && !leaseLost && fullyCovered && !chunkFrom.isBefore(effectiveEnd)) {
+                boolean cleared = store.clearDirtyIfVersion(g.code(), now, dirtyVersion);
                 if (!cleared) {
                     log.info("metrics_rollup dirty range {} ~ {} changed during recompute; keep it for next round",
                         dirtyFrom, dirtyTo);
@@ -234,6 +266,35 @@ public class RollupService {
         LocalDateTime toSave = newWatermark != null ? newWatermark : watermark;
         if (toSave != null) {
             store.saveWatermark(g.code(), toSave, now);
+        }
+    }
+
+    /**
+     * R2.2：下层粒度完成一段脏重算后，按该段覆盖的桶范围向上层标脏（5m→1h，1h→12h）。
+     * 只标 parent 的对应桶；12h 不再向上。
+     */
+    private void propagateDirty(RollupGranularity from, LocalDateTime fromBucket, LocalDateTime toExclusive,
+                                LocalDateTime now) {
+        RollupGranularity parent;
+        if (from == RollupGranularity.FIVE_MINUTES) {
+            parent = RollupGranularity.ONE_HOUR;
+        } else if (from == RollupGranularity.ONE_HOUR) {
+            parent = RollupGranularity.TWELVE_HOURS;
+        } else {
+            return;
+        }
+        if (fromBucket == null || toExclusive == null || !fromBucket.isBefore(toExclusive)) {
+            return;
+        }
+        LocalDateTime parentFrom = parent.bucketStart(fromBucket);
+        LocalDateTime parentTo = parent.bucketStart(toExclusive.minusNanos(1));
+        // 当前未结束的父桶不标脏：它由父粒度的 recent 窗口每轮重算覆盖（同 markDirty 旧语义）。
+        LocalDateTime parentCurrentBucket = parent.bucketStart(now);
+        if (!parentTo.isBefore(parentCurrentBucket)) {
+            parentTo = parentCurrentBucket.minus(parent.size());
+        }
+        if (!parentFrom.isAfter(parentTo)) {
+            store.markDirty(parent.code(), parentFrom, parentTo, now);
         }
     }
 

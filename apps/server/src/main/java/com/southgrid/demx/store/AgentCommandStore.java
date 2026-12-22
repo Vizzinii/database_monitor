@@ -32,8 +32,11 @@ public interface AgentCommandStore {
     /** 可领取候选：PENDING 且未过期；或 CLAIMED/RUNNING 且租约到期、attempts 未达上限。按创建时间先后。 */
     List<AgentCommandRow> findClaimCandidates(String agentId, LocalDateTime now, int maxAttempts, int limit);
 
-    /** 非终态行（供后台过期/超时扫描），按 ID 升序。 */
-    List<AgentCommandRow> findActive(int limit);
+    /**
+     * R2.3：只取“现在需要扫描处理”的非终态行（已过期 / RUNNING 超时 / 租约到期且 attempts 用尽），
+     * 按 ID 升序，最多 limit 条；避免 >200 条长期活跃命令把清理饿死。
+     */
+    List<AgentCommandRow> findActive(LocalDateTime now, int limit);
 
     /** 原子 claim PENDING：仅当仍为 PENDING 且未过期时成功（返回 1）。 */
     int claimPending(long id, LocalDateTime now, LocalDateTime leaseUntil);
@@ -78,4 +81,7 @@ public interface AgentCommandStore {
 
     /** W4.2 取消确认：Agent 用当前 attempt 回执（终态 duplicate）后标记已送达，避免重复下发。 */
     int markCancelAck(long id, LocalDateTime now);
+
+    /** R2.3：只有与当前 ATTEMPTS 一致的旧 attempt 回执才可确认取消送达。 */
+    int markCancelAck(long id, LocalDateTime now, int attempt);
 }

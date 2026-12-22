@@ -1,0 +1,41 @@
+
+服务器[127.0.0.1:5248]:处于普通打开状态
+登录使用时间 : 4.940(ms)
+]0;127.0.0.1 : 5248 / DEMX_W8R2 disql V8
+SQL> INSERT INTO AGENT_COMMAND (ID, COMMAND_ID, AGENT_ID, TYPE, STATUS, CREATED_AT, EXPIRES_AT, TIMEOUT_SEC, ATTEMPTS, PARAMS_JSON, RESULT_JSON, RESULT_MESSAGE, LEASE_RENEWALS) VALUES (990001, 'R2-CLOB-1', 'agent-probe', 'script.run', 'SUCCEEDED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 30, 1, REPEAT('p', 7000), REPEAT('r', 4000), REPEAT('m', 1000), 0);
+影响行数 1
+
+已用时间: 3.396(毫秒). 执行号:5801.
+SQL> INSERT INTO NOTIFY_RECORD (ID, CHANNEL_ID, TRANSITION, STATUS, ATTEMPTS, NEXT_ATTEMPT_AT, CREATED_AT, DEDUP_KEY, PAYLOAD_JSON, LAST_ERROR) VALUES (990001, 1, 'TRIGGER', 'PENDING', 0, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'R2-CLOB-1', REPEAT('q', 7800), REPEAT('e', 1000));
+影响行数 1
+
+已用时间: 0.247(毫秒). 执行号:5802.
+SQL> COMMIT;
+操作已执行
+已用时间: 9.175(毫秒). 执行号:5803.
+SQL> SELECT ID, LENGTHB(PARAMS_JSON) LP, LENGTHB(RESULT_JSON) LR, LENGTHB(RESULT_MESSAGE) LM FROM AGENT_COMMAND WHERE ID=990001;
+
+行号       ID                   LP                   LR                   LM         
+---------- -------------------- -------------------- -------------------- -----------
+1          990001               7000                 4000                 1000
+
+已用时间: 0.203(毫秒). 执行号:5804.
+SQL> SELECT ID, LENGTHB(PAYLOAD_JSON) LQ, LENGTHB(LAST_ERROR) LE FROM NOTIFY_RECORD WHERE ID=990001;
+
+行号       ID                   LQ                   LE         
+---------- -------------------- -------------------- -----------
+1          990001               7800                 1000
+
+已用时间: 0.106(毫秒). 执行号:5805.
+SQL> DELETE FROM AGENT_COMMAND WHERE ID=990001;
+影响行数 1
+
+已用时间: 0.372(毫秒). 执行号:5806.
+SQL> DELETE FROM NOTIFY_RECORD WHERE ID=990001;
+影响行数 1
+
+已用时间: 0.089(毫秒). 执行号:5807.
+SQL> COMMIT;
+操作已执行
+已用时间: 0.815(毫秒). 执行号:5808.
+SQL> 
