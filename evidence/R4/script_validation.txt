@@ -1,0 +1,22 @@
+=== bash -n ===
+OK deploy/agent/upgrade-helper.sh
+OK deploy/agent/start.sh
+OK deploy/agent/install.sh
+OK deploy/agent/stop.sh
+OK deploy/install/install-platform.sh
+OK deploy/install/lib.sh
+OK deploy/install/upgrade-platform.sh
+OK deploy/install/restore-platform.sh
+OK deploy/install/uninstall-platform.sh
+OK deploy/server/start.sh
+OK deploy/server/run-foreground.sh
+=== file encodings ===
+deploy/agent/agent.properties.template:         UTF-8 Unicode text
+deploy/agent-windows/agent.properties.template: UTF-8 Unicode text
+=== python3 in helper ===
+43:  # R4.1：纯 bash JSON 字符串转义（不再依赖 python3）。
+=== setLoginTimeout left ===
+agents/demx-agent/src/main/java/com/southgrid/demx/agent/AgentDeepCollector.java:56:            // R2.3：移除全局 DriverManager.setLoginTimeout（会互扰其它连接）；超时走 jdbcUrl 的 connectTimeout/socketTimeout。
+agents/demx-agent/src/main/java/com/southgrid/demx/agent/CustomMonitorExecutor.java:40:            // R2.3：移除全局 DriverManager.setLoginTimeout；超时走 jdbcUrl 参数。
+agents/demx-agent/src/main/java/com/southgrid/demx/agent/DbCollector.java:223:        // R2.3：移除全局 DriverManager.setLoginTimeout；超时由 jdbcUrl 的 connectTimeout/socketTimeout 提供。
+agents/demx-agent/src/main/java/com/southgrid/demx/agent/ProbeExecutor.java:88:            // R2.3：移除全局 DriverManager.setLoginTimeout；超时由 withProbeTimeouts 注入的 URL 参数提供。

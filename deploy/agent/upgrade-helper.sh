@@ -25,14 +25,29 @@ flock -n 9 || { echo 'another upgrade helper is running'; exit 0; }
 finish_result() {
   # $1=status $2=message
   local st=$1 msg=$2 tmp
+  # R4.1：先原子写 message，再原子发布 result。Agent 只在看到 result 后才读 message；
+  # 旧顺序（先 mv result 后写 message）会存在“读到 result 但 message 尚未写入/是旧值”的竞态。
+  tmp="$UPG/.message-$UID_.tmp"
+  printf '%s\n' "$msg" > "$tmp"
+  mv -f "$tmp" "$UPG/message-$UID_.txt"
   tmp="$UPG/.result-$UID_.tmp"
   printf 'status=%s\nfromVersion=%s\ntoVersion=%s\nfinishedAt=%s\n' "$st" "$FROM" "$TARGET" "$(date '+%F %T')" > "$tmp"
   mv -f "$tmp" "$UPG/result-$UID_.properties"
-  printf '%s\n' "$msg" > "$UPG/message-$UID_.txt"
   echo "[helper] result written: status=$st msg=$msg"
   # 给当前 Agent 30s 自行回传（幂等）；若没有任何 Agent 在运行（回滚失败等），用 curl 直接上报一次。
   for _i in $(seq 1 30); do [ -f "$UPG/result-$UID_.properties" ] || break; sleep 1; done
   if [ -f "$UPG/result-$UID_.properties" ]; then direct_report "$st" "$msg" || true; fi
+}
+
+json_escape() {
+  # R4.1：纯 bash JSON 字符串转义（不再依赖 python3）。
+  local s=$1
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  s=${s//$'\n'/\\n}
+  s=${s//$'\r'/\\r}
+  s=${s//$'\t'/\\t}
+  printf '%s' "$s"
 }
 
 direct_report() {
@@ -46,11 +61,13 @@ direct_report() {
   url=$(awk -F= '/^server\.url=/{print substr($0,index($0,"=")+1); exit}' "$HOME_DIR/conf/agent.properties" | tr -d '\r')
   [ -n "$url" ] || return 1
   url=${url%/}
-  python3 - "$st" "$msg" "$FROM" "$TARGET" > "$WORK/.report.json" <<'PY'
-import json,sys
-st,msg,frm,to=sys.argv[1:5]
-print(json.dumps({"status":st,"message":msg,"result":{"fromVersion":frm,"toVersion":to,"currentVersion":to if st=='SUCCEEDED' else frm,"helper":True}}))
-PY
+  local cur curj stj msgj fromj toj
+  cur="$FROM"; [ "$st" = "SUCCEEDED" ] && cur="$TARGET"
+  stj=$(json_escape "$st"); msgj=$(json_escape "$msg"); fromj=$(json_escape "$FROM")
+  toj=$(json_escape "$TARGET"); curj=$(json_escape "$cur")
+  printf '{"status":"%s","message":"%s","result":{"fromVersion":"%s","toVersion":"%s","currentVersion":"%s","helper":true}}\n' \
+    "$stj" "$msgj" "$fromj" "$toj" "$curj" > "$WORK/.report.json.tmp"
+  mv -f "$WORK/.report.json.tmp" "$WORK/.report.json"
   local code cfg
   # W4 复审 P1-5：凭据经 curl -K 600 临时配置文件传入（不进 argv/ps），且不再无条件 -k。
   #   TLS 行为：默认使用系统 CA 校验证书；若 agent.properties 配置了 tls.cacert（PEM）则 --cacert 使用之。
@@ -65,7 +82,15 @@ PY
     --data-binary @"$WORK/.report.json" "$url/agent/upgrades/$UID_/result" 2>/dev/null 9>&- || echo 000)
   rm -f "$cfg"
   echo "[helper] direct report HTTP $code"
-  if [ "$code" = 200 ] || [ "$code" = 201 ]; then rm -f "$UPG/result-$UID_.properties" "$UPG/message-$UID_.txt"; return 0; fi
+  if [ "$code" = 200 ] || [ "$code" = 201 ]; then
+    # R4.1：直接上报成功后清理整套升级状态并删除旧 health marker（此前只删 result/message，
+    # current.properties 残留会让 Agent 永远停在“升级进行中”）。
+    rm -f "$UPG/result-$UID_.properties" "$UPG/message-$UID_.txt" "$UPG/health-$UID_.ok"
+    if [ -f "$UPG/current.properties" ] && grep -q "^upgradeId=$UID_\$" "$UPG/current.properties"; then
+      rm -f "$UPG/current.properties"
+    fi
+    return 0
+  fi
   return 1
 }
 
@@ -77,7 +102,8 @@ set_conf_version() {
 }
 
 stop_agent() {
-  if [ -x "$HOME_DIR/bin/stop.sh" ]; then HOME="$HOME_DIR" bash "$HOME_DIR/bin/stop.sh" >/dev/null 2>&1 || true; fi
+  # R4.1：传 DEMX_AGENT_HOME（与 Agent 安装脚本一致），不再覆写 HOME。
+  if [ -x "$HOME_DIR/bin/stop.sh" ]; then DEMX_AGENT_HOME="$HOME_DIR" bash "$HOME_DIR/bin/stop.sh" >/dev/null 2>&1 || true; fi
   local pidf="$HOME_DIR/run/agent.pid"
   if [ -f "$pidf" ]; then
     local pid; pid=$(cat "$pidf" 2>/dev/null || true)
@@ -120,8 +146,10 @@ install_new() {
 }
 
 wait_health() {
-  # $1=expectedVersion  $2=timeoutSec  $3=markerFile(optional)  $4=log marker
-  local ver=$1 secs=$2 marker=${3:-} i pidf="$HOME_DIR/run/agent.pid" pid
+  # $1=expectedVersion  $2=timeoutSec  $3=markerFile(optional)  $4=logStartLine(optional, for rollback)
+  # R4.1：回滚分支只检查本次启动之后新增的日志行（必须在 start_agent 前用 wc -l 记录行号），
+  # 避免命中上次甚至去年的 “DEMX agent starting: version=$FROM” 旧 banner 造成假健康。
+  local ver=$1 secs=$2 marker=${3:-} log_from=${4:-0} i pidf="$HOME_DIR/run/agent.pid" pid
   for _i in $(seq 1 "$secs"); do
     if [ -n "$marker" ] && [ -f "$marker" ]; then
       pid=$(cat "$pidf" 2>/dev/null || true)
@@ -129,7 +157,8 @@ wait_health() {
     fi
     if [ -z "$marker" ] && [ -f "$pidf" ]; then
       pid=$(cat "$pidf" 2>/dev/null || true)
-      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && grep -q "DEMX agent starting: version=$ver " "$HOME_DIR/logs/agent.log" 2>/dev/null; then return 0; fi
+      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && [ -f "$HOME_DIR/logs/agent.log" ] \
+        && tail -n +$((log_from + 1)) "$HOME_DIR/logs/agent.log" 2>/dev/null | grep -q "DEMX agent starting: version=$ver "; then return 0; fi
     fi
     sleep 1
   done
@@ -140,12 +169,14 @@ start_agent() {
   [ -x "$HOME_DIR/bin/start.sh" ] || return 1
   # W4 复审（自升级回归发现）：本 helper 持有 flock fd 9；被启动的新 Agent 会继承该 fd 并把锁带到长期运行的
   # JVM 中，导致下一次升级 helper 永久报 "another upgrade helper is running"。启动子进程时显式关闭 fd 9。
-  HOME="$HOME_DIR" bash "$HOME_DIR/bin/start.sh" > "$WORK/start.out" 2>&1 9>&- || return 1
+  DEMX_AGENT_HOME="$HOME_DIR" bash "$HOME_DIR/bin/start.sh" > "$WORK/start.out" 2>&1 9>&- || return 1
   return 0
 }
 
 echo "[helper] install new version $TARGET"
 if install_new; then
+  # R4.1：新版本启动前清掉旧 marker（同版本重装时旧 Agent 可能已按旧 current.properties 写过）。
+  rm -f "$UPG/health-$UID_.ok"
   if start_agent; then
     if wait_health "$TARGET" 75 "$UPG/health-$UID_.ok"; then
       echo "[helper] health ok: new version $TARGET"
@@ -164,8 +195,11 @@ rm -rf "$HOME_DIR/bin.new" 2>/dev/null || true
 if [ -d "$BACKUP/bin" ]; then rm -rf "$HOME_DIR/bin.failed"; cp -a "$HOME_DIR/bin" "$HOME_DIR/bin.failed" 2>/dev/null || true; cp -a "$BACKUP/bin/." "$HOME_DIR/bin/" || true; chmod 755 "$HOME_DIR/bin/"*.sh 2>/dev/null || true; fi
 if [ -d "$BACKUP/lib" ]; then rm -rf "$HOME_DIR/lib"; cp -a "$BACKUP/lib" "$HOME_DIR/lib" || true; fi
 if [ -d "$BACKUP/conf" ]; then cp -a "$BACKUP/conf/." "$HOME_DIR/conf/" || true; chmod 600 "$HOME_DIR/conf/agent.properties"; fi
+# R4.1：回滚前记录日志当前行号；之后只检查新增行里的 banner（旧日志可能已有同版本启动记录）。
+ROLLBACK_LOG_FROM=0
+if [ -f "$HOME_DIR/logs/agent.log" ]; then ROLLBACK_LOG_FROM=$(wc -l < "$HOME_DIR/logs/agent.log" 2>/dev/null || echo 0); fi
 if start_agent; then
-  if wait_health "$FROM" 60; then
+  if wait_health "$FROM" 60 "" "$ROLLBACK_LOG_FROM"; then
     echo "[helper] rollback health ok: restored $FROM"
     finish_result ROLLED_BACK "upgrade to $TARGET failed health check; rolled back to $FROM and health ok"
     exit 3

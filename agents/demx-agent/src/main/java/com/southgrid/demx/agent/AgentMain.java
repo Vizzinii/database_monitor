@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -203,7 +202,16 @@ public final class AgentMain {
                 fetchConfig();
             }
         }));
-        addLoop(AgentLoops.start("demx-report", 250, () -> flushPending(System.currentTimeMillis())));
+        // R4.2：上报节奏接入配置的 reportIntervalMs（本地 report.interval.sec，注册/心跳响应可更新）；
+        // 每个 tick 只有到期才 flush，而不是此前写死每 250ms 无条件扫描 spool。
+        final long[] lastReportAt = {0};
+        addLoop(AgentLoops.start("demx-report", 250, () -> {
+            long now = System.currentTimeMillis();
+            if (now - lastReportAt[0] >= reportIntervalMs) {
+                flushPending(now);
+                lastReportAt[0] = System.currentTimeMillis();
+            }
+        }));
         // 探针线程独立（探针优先）：即使正在等探针 JDBC/超时，也不影响心跳、上报与采集。
         addLoop(AgentLoops.start("demx-probe", 100, () -> {
             long now = System.currentTimeMillis();
@@ -428,8 +436,10 @@ public final class AgentMain {
                     }
                     password = Crypto.decryptFromPlatform(agentId, config.agentKey, n.path("passwordCipher").asText(""));
                 } catch (Exception e) {
-                    Log.error("Config: cannot decrypt DB password for dbInstanceId=" + dbId, e);
-                    password = "";
+                    // R4.2：解密失败的目标不得以空口令进入调度槽/enabledDbIds（会触发 DM8 锁号）；
+                    // 记录错误后跳过该目标，等待下一次配置下发。
+                    Log.error("Config: cannot decrypt DB password for dbInstanceId=" + dbId + " -> skip target", e);
+                    continue;
                 }
                 final DbCollector.DbTarget target = new DbCollector.DbTarget(
                     dbId, cfgHost, n.path("port").asInt(5238),
@@ -541,6 +551,11 @@ public final class AgentMain {
             if (r.ok()) {
                 updateIntervals(r.body());
                 maybeConfigNeeded(r.body());
+                // R4.1：同版本重装时，只有完成一次有效心跳后的新进程才允许写 upgrade health marker。
+                AgentUpgradeManager um = upgradeManager;
+                if (um != null) {
+                    um.onHeartbeatOk();
+                }
             } else {
                 Log.warn("Heartbeat failed: HTTP " + r.status() + " code=" + r.body().path("code").asText("?")
                     + " message=" + r.body().path("message").asText(""));
@@ -736,7 +751,7 @@ public final class AgentMain {
             }
             for (JsonNode n : arr) {
                 String probeId = n.path("probeId").asText("");
-                if (probeId.isEmpty() || !handledProbes.add(probeId)) {
+                if (probeId.isEmpty() || !markProbeHandled(probeId)) {
                     continue;
                 }
                 try {
@@ -778,7 +793,20 @@ public final class AgentMain {
         }
     }
 
-    private final Set<String> handledProbes = new HashSet<>();
+    /** R4.2：已处理探针 ID 的有界 LRU（容量 2000），防止长运行进程内存慢泄漏。 */
+    static final int HANDLED_PROBE_CAPACITY = 2000;
+    private final Map<String, Boolean> handledProbes = java.util.Collections.synchronizedMap(
+        new LinkedHashMap<String, Boolean>(256, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, Boolean> eldest) {
+                return size() > HANDLED_PROBE_CAPACITY;
+            }
+        });
+
+    /** 首次见到的 probeId 返回 true 并记入 LRU；见过的返回 false。 */
+    private boolean markProbeHandled(String probeId) {
+        return handledProbes.put(probeId, Boolean.TRUE) == null;
+    }
     /** 注册时缓存的主机名（ping 命令不再做 InetAddress/反向 DNS 查询，避免阻塞命令超时）。 */
     private volatile String registeredHostname = "unknown";
 
@@ -926,9 +954,10 @@ public final class AgentMain {
         CustomMonitorExecutor.Execution ex;
         if ("SQL".equals(type)) {
             long targetId = m.path("targetId").asLong(-1);
-            DbCollector.DbTarget t = databases.get(targetId);
+            DbCollector.DbTarget t = enabledDbIds.contains(targetId) ? databases.get(targetId) : null;
             ex = t == null
-                ? new CustomMonitorExecutor.Execution("FAILED", null, null, "该 DB 目标未在本 Agent 配置中（Agent 只能执行本机 DB）", 0)
+                ? new CustomMonitorExecutor.Execution("FAILED", null, null,
+                    "该 DB 目标未在 Agent 当前已启用的配置中（禁用或未配置的目标不执行）", 0)
                 : CustomMonitorExecutor.executeSql(t, m.path("definition").asText(""), timeoutMs, started);
         } else if ("SCRIPT".equals(type)) {
             ex = CustomMonitorExecutor.executeScript(m.path("definition").asText(""), timeoutMs, started);
@@ -970,6 +999,9 @@ public final class AgentMain {
         }
         Map<Long, DbCollector.DbTarget> snapshot = databases;
         for (DbCollector.DbTarget t : snapshot.values()) {
+            if (!enabledDbIds.contains(t.dbInstanceId())) {
+                continue; // R4.2：禁用的 DB 不做深度快照采集
+            }
             try {
                 List<Map<String, Object>> snaps = deepCollector.collect(t);
                 // 每个 DB 的 6 类快照拼成一批上报（服务端单批上限 60）。

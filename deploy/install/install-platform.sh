@@ -43,6 +43,8 @@ INSTALL_DIR='' PORT=18090 BIND='127.0.0.1' JDBC_URL='jdbc:dm://127.0.0.1:5237' M
 MASTER_FILE='' ENROLL_FILE='' ADMIN_USER='admin' ADMIN_INIT_FILE='' JAVA_HOME_ARG='' JAR='' DISQL='/dm/dmdbms/bin/disql'
 SYS_PW_FILE='' CREATE_SCHEMA=0 USE_SYSTEMD=0 SERVICE_NAME='demx-platform' DATA_DIR='' LOG_DIR='' BACKUP_DIR=''
 SERVER_SCRIPTS_DIR='' ALLOW_NONEMPTY=0 SKIP_DB_CHECK=0
+MODE=process
+INSTALL_UNIT_CREATED=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --install-dir) INSTALL_DIR=${2:?}; shift 2 ;;
@@ -128,13 +130,14 @@ if [ "$SKIP_DB_CHECK" != 1 ]; then
     [ -n "$SYS_PW_FILE" ] || demx_die '--create-schema 需要 --sysdba-password-file'
     [[ "$META_PW" =~ ^[A-Za-z][A-Za-z0-9_]{7,63}$ ]] || demx_die '自动建 schema 时 meta 口令仅允许字母开头的字母/数字/下划线（8-64，避免 SQL 元字符）'
     SYS_PW=$(demx_read_secret "$SYS_PW_FILE" 'sysdba-password')
-    TMP_SQL=$(mktemp); trap 'rm -f "$TMP_SQL"' EXIT
+    # R4.3：不再覆盖/清除 install_cleanup 的 EXIT trap；临时 SQL 由 install_cleanup 统一清理。
+    TMP_SQL=$(mktemp)
     printf 'CREATE USER %s IDENTIFIED BY %s DEFAULT TABLESPACE MAIN;\nGRANT RESOURCE TO %s;\nCOMMIT;\nEXIT\n' "$META_USER" "$META_PW" "$META_USER" > "$TMP_SQL"
     chmod 600 "$TMP_SQL"
     if ! demx_disql_stdin "$DISQL" SYSDBA "$SYS_PW" "$HP" "$TMP_SQL" 60 >/dev/null 2>&1; then
       demx_die '创建 schema 失败（检查 SYSDBA 口令/权限/DM 服务；未打印敏感输出）'
     fi
-    rm -f "$TMP_SQL"; trap - EXIT
+    rm -f "$TMP_SQL"; TMP_SQL=''
     if db_probe "$META_PW"; then DB_OK=1; demx_log "已创建 schema $META_USER 且连通";
     else demx_die 'schema 创建后仍无法登录（可能已存在且口令不同）'; fi
   else demx_die 'DB 连通预检查失败（schema 不存在/口令错误/DM 不可达；首次可加 --create-schema --sysdba-password-file）'; fi
@@ -147,7 +150,31 @@ demx_log "参数摘要（不含口令/密钥）: installDir=$INSTALL_DIR port=$P
 demx_log "  javaHome=$JAVA_HOME_ARG jar=$(sha256sum "$JAR" | awk '{print $1}') dataDir=$DATA_DIR logDir=$LOG_DIR backupDir=$BACKUP_DIR systemd=$USE_SYSTEMD service=$SERVICE_NAME"
 demx_log '== 2/6 创建目录与复制二进制 =='
 CREATED_NOW=0; [ -d "$INSTALL_DIR" ] || CREATED_NOW=1
-trap 'rc=$?; if [ $rc -ne 0 ] && [ "$CREATED_NOW" = 1 ] && [ -f "$INSTALL_DIR/.demx-installing" ]; then demx_log "安装失败：清理本次新建的安装目录 $INSTALL_DIR"; rm -rf -- "$INSTALL_DIR"; fi' EXIT
+# R4.3：安装失败清理必须先停掉本次拉起的服务（进程模式 stop.sh / systemd 模式 disable --now 并删本次 unit），
+# 再按需删本次新建的安装目录；否则会留下占端口的僵尸 JVM 或让 systemd 每 5 秒重启一个已删的程序。
+install_cleanup() {
+  local rc=$?
+  [ -n "${TMP_SQL:-}" ] && rm -f -- "$TMP_SQL"
+  [ "$rc" -eq 0 ] && return 0
+  [ -f "$INSTALL_DIR/.demx-installing" ] || return 0
+  if [ "$MODE" = systemd ] && [ "$INSTALL_UNIT_CREATED" = 1 ]; then
+    demx_log "安装失败：停止并删除本次创建的 systemd 单元 $SERVICE_NAME"
+    if [ "$(id -u)" = 0 ]; then
+      systemctl disable --now "$SERVICE_NAME" >/dev/null 2>&1 || true
+      rm -f "/etc/systemd/system/$SERVICE_NAME.service"
+      systemctl daemon-reload >/dev/null 2>&1 || true
+    else
+      sudo -n systemctl disable --now "$SERVICE_NAME" >/dev/null 2>&1 || true
+      sudo -n rm -f "/etc/systemd/system/$SERVICE_NAME.service"
+      sudo -n systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+  elif [ -f "$INSTALL_DIR/bin/stop.sh" ]; then
+    demx_log "安装失败：停止本次启动的平台进程"
+    DEMX_HOME="$INSTALL_DIR" bash "$INSTALL_DIR/bin/stop.sh" >/dev/null 2>&1 || true
+  fi
+  if [ "$CREATED_NOW" = 1 ]; then demx_log "清理本次新建的安装目录 $INSTALL_DIR"; rm -rf -- "$INSTALL_DIR"; fi
+}
+trap install_cleanup EXIT
 umask 077
 mkdir -p "$INSTALL_DIR"/{app,bin,config,logs,run,backups,tmp} "$INSTALL_DIR"
 mkdir -p "$DATA_DIR" "$LOG_DIR" "$BACKUP_DIR"
@@ -156,6 +183,8 @@ touch "$INSTALL_DIR/.demx-installing"
 install -m 644 "$JAR" "$INSTALL_DIR/app/southgrid-dem-server.jar"
 for s in start.sh stop.sh status.sh run-foreground.sh; do install -m 755 "$SERVER_SCRIPTS_DIR/$s" "$INSTALL_DIR/bin/$s"; done
 if [ -f "$SCRIPT_DIR/upgrade-platform.sh" ]; then install -m 755 "$SCRIPT_DIR/upgrade-platform.sh" "$INSTALL_DIR/bin/upgrade-platform.sh"; install -m 755 "$SCRIPT_DIR/lib.sh" "$INSTALL_DIR/bin/lib.sh"; fi
+# R4.3：安装器此前漏复制 restore/uninstall，安装后端到端恢复/卸载入口缺失。
+for s in restore-platform.sh uninstall-platform.sh; do [ -f "$SCRIPT_DIR/$s" ] && install -m 755 "$SCRIPT_DIR/$s" "$INSTALL_DIR/bin/$s"; done
 demx_log '== 3/6 写配置（600，原子替换） =='
 ENV_TMP=$(mktemp "$INSTALL_DIR/config/.server.env.XXXXXX"); chmod 600 "$ENV_TMP"
 {
@@ -188,6 +217,7 @@ if [ "$USE_SYSTEMD" = 1 ]; then
   if [ "$(id -u)" = 0 ]; then install -m 644 "$UNIT_TMP" "/etc/systemd/system/$SERVICE_NAME.service"; systemctl daemon-reload; systemctl enable "$SERVICE_NAME.service" >/dev/null; systemctl start "$SERVICE_NAME.service"
   else sudo -n install -m 644 "$UNIT_TMP" "/etc/systemd/system/$SERVICE_NAME.service"; sudo -n systemctl daemon-reload; sudo -n systemctl enable "$SERVICE_NAME.service" >/dev/null; sudo -n systemctl start "$SERVICE_NAME.service"; fi
   rm -f "$UNIT_TMP"; MODE=systemd
+  INSTALL_UNIT_CREATED=1
   demx_wait_health "$INSTALL_DIR/config/server.env" 100 || { [ "$(id -u)" = 0 ] && systemctl status --no-pager "$SERVICE_NAME" | tail -15 || sudo -n systemctl status --no-pager "$SERVICE_NAME" | tail -15; demx_die 'systemd 启动后健康检查超时'; }
 else
   demx_log '== 4/6 启动平台（后台进程模式） =='

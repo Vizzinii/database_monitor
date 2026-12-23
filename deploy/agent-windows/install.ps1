@@ -70,6 +70,7 @@ if (-not $sameDir) {
 $template = Join-Path $dest 'conf\agent.properties.template'
 $confDir = Join-Path $dest 'conf'
 $confFile = Join-Path $confDir 'agent.properties'
+$dataDir = Join-Path $dest 'data'
 if (-not (Test-Path -LiteralPath $confFile -PathType Leaf)) {
     $bytes = New-Object byte[] 16
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -98,9 +99,13 @@ if (-not (Test-Path -LiteralPath $confFile -PathType Leaf)) {
 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $grants = @('*S-1-5-18:F', ($me + ':F'))
 if ($isAdmin) { $grants += '*S-1-5-32-544:F' }
-foreach ($target in @($confDir, $confFile, $template)) {
+foreach ($target in @($confDir, $confFile, $template, $dataDir)) {
     if (-not (Test-Path -LiteralPath $target)) { continue }
-    & icacls.exe $target /inheritance:r /grant:r @grants | Out-Null
+    # R4.3：data\ 含明文 spool/state/command-state，Java 的 setPosixFilePermissions 在 Windows 无效，
+    # 必须与 conf 一样移除继承并只授予 SYSTEM/安装用户（目录递归 /T）。
+    $isDir = (Test-Path -LiteralPath $target -PathType Container)
+    if ($isDir) { & icacls.exe $target /inheritance:r /grant:r @grants /T /C | Out-Null }
+    else { & icacls.exe $target /inheritance:r /grant:r @grants | Out-Null }
     if ($LASTEXITCODE -ne 0) { throw ('icacls failed (' + $LASTEXITCODE + ') on ' + $target) }
 }
 

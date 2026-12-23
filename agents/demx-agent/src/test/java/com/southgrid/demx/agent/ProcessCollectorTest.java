@@ -104,4 +104,28 @@ class ProcessCollectorTest {
         Map<String, AgentSample> miss = byMetric(pc.collect(59L, "COMMAND", "not-there", null, 1L));
         assertEquals(0.0, miss.get("process.exists").value());
     }
+
+    @Test
+    void vmRssFromStatusIsUsedInsteadOfPageCountForArm64CorrectMemory() throws Exception {
+        Path proc = makeProc(1234, "dmserver", "dmserver -d /opt/dm", 200, 100, 7, 1000, 256);
+        // 模拟 ARM64 64KB 页：stat 的 rss 页数若按 4096 算会少算 16 倍；status 的 VmRSS 直接给 kB。
+        Files.writeString(proc.resolve("1234").resolve("status"),
+            "Name:\tdmserver\nVmSize:\t  100000 kB\nVmRSS:\t    2048 kB\nThreads:\t7\n");
+        ProcessCollector pc = new ProcessCollector(proc);
+        Map<String, AgentSample> m = byMetric(pc.collect(61L, "NAME", "dmserver", null, 1L));
+        // 2048 kB / 1024000 kB * 100 = 0.2%（旧按 256 页 × 4096 = 0.1%）
+        assertEquals(0.2, m.get("process.memory.usage_percent").value(), 0.01,
+            "must use /proc/<pid>/status VmRSS (kB) rather than rss pages * 4096");
+    }
+
+    @Test
+    void missingStatusFallsBackToPageCount() throws Exception {
+        Path proc = makeProc(1234, "dmserver", "dmserver -d /opt/dm", 200, 100, 7, 1000, 256);
+        assertTrue(Files.notExists(proc.resolve("1234").resolve("status")));
+        ProcessCollector pc = new ProcessCollector(proc);
+        Map<String, AgentSample> m = byMetric(pc.collect(62L, "NAME", "dmserver", null, 1L));
+        assertEquals(0.1, m.get("process.memory.usage_percent").value(), 0.01,
+            "no status/VmRSS -> legacy rss pages fallback");
+    }
+
 }

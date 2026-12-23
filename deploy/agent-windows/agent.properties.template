@@ -16,6 +16,22 @@ host.sample.window.ms=1000
 state.file=data/state.properties
 # Agent 本地脚本执行开关：Windows 本版本不支持 /bin/sh 脚本（script.run 返回 SCRIPT_UNSUPPORTED_ON_WINDOWS），即使设为 true 也不会执行。
 agent.exec.allowScripts=false
+# W4.1 持久化 spool：待上报批次落盘目录（相对 Agent home；文件权限 600 等价 ACL 已收紧到 data\）
+spool.dir=data/spool
+# spool 容量上限（字节 / 批次数）；满时按 FIFO 淘汰最旧批次并计数 dropped/spooled 心跳可见
+spool.max.bytes=67108864
+spool.max.batches=1000
+# 可重试失败（网络/超时/408/429/5xx）指数退避：base*2^(attempts-1)，封顶 max
+spool.retry.base.ms=5000
+spool.retry.max.ms=300000
+# 每 tick 最多补传批次数与时间预算（毫秒）：补传限流，不饿死心跳/配置/命令线程
+spool.replay.max.batches.per.tick=8
+spool.replay.max.ms.per.tick=2000
+# quarantined/ 目录保留文件数上限（4xx 校验失败隔离；超出删最旧）
+spool.quarantine.max.files=100
+# W4.2：命令执行台账目录（0600 文件，默认 200 条；执行前落 STARTED、终态落 DONE+pending 回执，重启去重/续发）
+command.state.dir=data/command-state
+command.state.max.entries=200
 # 可选：JDK 17 路径（请用正斜杠，避免 Java Properties 的反斜杠转义；install.ps1 -JavaHome 会自动写入）。
 # 查找顺序：-JavaHome 参数 > DEMX_JAVA_HOME > 本项 java.home > JAVA_HOME > PATH
 # java.home=C:/Program Files/Eclipse Adoptium/jdk-17.0.21.1+2

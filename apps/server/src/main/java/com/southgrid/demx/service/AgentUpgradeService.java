@@ -22,6 +22,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * W4.3 Agent 升级编排（平台侧）：管理员登记升级任务（引用 W3.5 RESOURCE_PACKAGE）→ Agent 主动领取/下载 →
@@ -56,9 +58,11 @@ public class AgentUpgradeService {
     private final AuditService audit;
     private final TimeService times;
     private final DemxProperties props;
+    private final TransactionTemplate tx;
 
     public AgentUpgradeService(JdbcTemplate jdbc, AgentStore agents, OpsStore ops, PermissionService permissions,
-                               AuditService audit, TimeService times, DemxProperties props) {
+                               AuditService audit, TimeService times, DemxProperties props,
+                               PlatformTransactionManager txManager) {
         this.jdbc = jdbc;
         this.agents = agents;
         this.ops = ops;
@@ -66,6 +70,7 @@ public class AgentUpgradeService {
         this.audit = audit;
         this.times = times;
         this.props = props;
+        this.tx = new TransactionTemplate(txManager);
     }
 
     private static final String COLS = "ID, UPGRADE_ID, AGENT_ID, HOST_ID, PACKAGE_ID, TARGET_VERSION, FROM_VERSION, "
@@ -213,22 +218,29 @@ public class AgentUpgradeService {
                 throw ApiException.badRequest("expiresInSec 范围 " + MIN_EXPIRES_SEC + "-" + MAX_EXPIRES_SEC);
             }
         }
-        List<Map<String, Object>> active = jdbc.query("SELECT " + COLS + " FROM AGENT_UPGRADE WHERE AGENT_ID=? AND STATUS IN ('PENDING','CLAIMED')",
-            this::map, agent.agentId());
-        if (!active.isEmpty()) {
-            throw ApiException.conflict("UPGRADE_IN_PROGRESS", "该 Agent 已有未完成的升级任务: " + active.get(0).get("upgradeId"));
-        }
         LocalDateTime now = times.now();
         long id = ops.nextId();
         String upgradeId = UUID.randomUUID().toString();
         String targetVersion = String.valueOf(pkg.get("version"));
         String fromVersion = agent.version();
-        jdbc.update("INSERT INTO AGENT_UPGRADE (ID, UPGRADE_ID, AGENT_ID, HOST_ID, PACKAGE_ID, TARGET_VERSION, FROM_VERSION, "
-                + "STATUS, CREATED_BY, CREATED_AT, EXPIRES_AT, PACKAGE_SHA256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            id, upgradeId, agent.agentId(), hostId, packageId, targetVersion, fromVersion, PENDING,
-            nowUserId >= 0 ? nowUserId : null, Rows.ts(now), Rows.ts(now.plusSeconds(expiresInSec)),
-            String.valueOf(pkg.get("sha256")));
-        Map<String, Object> saved = find(id);
+        LocalDateTime upgradeExpiresAt = now.plusSeconds(expiresInSec);
+        // R4.1：查活跃任务 + INSERT 放入同一事务，先对 AGENT_NODE 行 SELECT ... FOR UPDATE 串行化
+        // 同一 Agent 的并发建单（此前两个并发请求都能查到空列表，插入两条 PENDING）。
+        Map<String, Object> saved = tx.execute(status -> {
+            jdbc.query("SELECT ID FROM AGENT_NODE WHERE AGENT_ID=? FOR UPDATE", rs -> { }, agent.agentId());
+            List<Map<String, Object>> active = jdbc.query("SELECT " + COLS + " FROM AGENT_UPGRADE WHERE AGENT_ID=? AND STATUS IN ('PENDING','CLAIMED')",
+                this::map, agent.agentId());
+            if (!active.isEmpty()) {
+                throw ApiException.conflict("UPGRADE_IN_PROGRESS",
+                    "该 Agent 已有未完成的升级任务: " + active.get(0).get("upgradeId"));
+            }
+            jdbc.update("INSERT INTO AGENT_UPGRADE (ID, UPGRADE_ID, AGENT_ID, HOST_ID, PACKAGE_ID, TARGET_VERSION, FROM_VERSION, "
+                    + "STATUS, CREATED_BY, CREATED_AT, EXPIRES_AT, PACKAGE_SHA256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                id, upgradeId, agent.agentId(), hostId, packageId, targetVersion, fromVersion, PENDING,
+                nowUserId >= 0 ? nowUserId : null, Rows.ts(now), Rows.ts(upgradeExpiresAt),
+                String.valueOf(pkg.get("sha256")));
+            return find(id);
+        });
         audit.success("agent.upgrade.create", "HOST", hostId, dl("upgradeId", upgradeId, "agentId", agent.agentId(),
             "packageId", packageId, "targetVersion", targetVersion, "fromVersion", fromVersion));
         return view(saved);

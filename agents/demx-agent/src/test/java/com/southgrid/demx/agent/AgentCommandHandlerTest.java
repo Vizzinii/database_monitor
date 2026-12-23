@@ -347,4 +347,24 @@ class AgentCommandHandlerTest {
         assertEquals("ALL", AgentCommandHandler.collectTarget(mapper.readTree("{}")));
         assertEquals("HOST", AgentCommandHandler.collectTarget(mapper.readTree("{\"target\":\"HOST\"}")));
     }
+
+    @Test
+    void explicitJsonNullOptionalScriptFieldsAreTreatedAsAbsent() throws Exception {
+        String script = "echo hi";
+        String json = "{\"script\":\"" + script + "\",\"sha256\":\"" + AgentCommandHandler.sha256Hex(script)
+            + "\",\"args\":null,\"cwd\":null,\"env\":null,\"outputLimit\":null,\"interpreter\":null,\"label\":null}";
+        assertNull(AgentCommandHandler.validateParams("script.run", mapper.readTree(json)),
+            "JSON null optional fields must be accepted as omitted (old code rejected args/cwd/env/outputLimit null)");
+    }
+
+    @Test
+    void attemptZeroIsFlooredToOneToMatchCommandLedgerLoad() throws Exception {
+        offerCommand("cmd-attempt-zero", "agent.ping", "{}", 5, 0);
+        handler.pollOnce();
+        JsonNode r = nextResult();
+        assertEquals("SUCCEEDED", r.path("status").asText());
+        assertEquals(1, r.path("attempt").asInt(),
+            "attempt < 1 must be normalized to 1; CommandLedger.load drops attempt<1 entries");
+    }
+
 }

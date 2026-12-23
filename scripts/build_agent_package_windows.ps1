@@ -13,11 +13,13 @@ $repo = [System.IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 if (-not $OutDir) { $OutDir = Join-Path $repo 'dist\w4-windows' }
 $OutDir = [System.IO.Path]::GetFullPath($OutDir)
 if (-not $JavaHome) {
-    # Prefer a known local JDK 17 over a possibly stale machine-wide JAVA_HOME (this lab has a JDK 8 JAVA_HOME).
+    # R4.3：只从环境变量/PATH 解析，移除本机用户目录的硬编码路径。
     if ($env:DEMX_JAVA_HOME) { $JavaHome = $env:DEMX_JAVA_HOME }
-    elseif (Test-Path 'C:\Users\10951\.dem-lab\jdk17-win\jdk\bin\java.exe') { $JavaHome = 'C:\Users\10951\.dem-lab\jdk17-win\jdk' }
     elseif ($env:JAVA_HOME) { $JavaHome = $env:JAVA_HOME }
-    else { throw 'JDK 17 not found: set DEMX_JAVA_HOME/JAVA_HOME or pass -JavaHome' }
+    elseif (Get-Command java.exe -ErrorAction SilentlyContinue) {
+        $JavaHome = Split-Path -Parent (Split-Path -Parent (Get-Command java.exe).Source)
+    }
+    else { throw 'JDK 17 not found: set DEMX_JAVA_HOME/JAVA_HOME, add java.exe to PATH, or pass -JavaHome' }
 }
 $javaExe = Join-Path $JavaHome 'bin\java.exe'
 if (-not (Test-Path -LiteralPath $javaExe -PathType Leaf)) { throw ('JDK 17 not found: ' + $javaExe) }
@@ -28,9 +30,7 @@ if ($javaVerText -notmatch 'version "17\.') { throw ('build requires JDK 17, got
 if (-not $Maven) {
     if ($env:DEMX_MVN) { $Maven = $env:DEMX_MVN }
     elseif (Get-Command mvn.cmd -ErrorAction SilentlyContinue) { $Maven = (Get-Command mvn.cmd).Source }
-    elseif (Test-Path 'C:\Users\10951\.dem-lab\w1\tools_agentcmd\apache-maven-3.9.9\bin\mvn.cmd') {
-        $Maven = 'C:\Users\10951\.dem-lab\w1\tools_agentcmd\apache-maven-3.9.9\bin\mvn.cmd'
-    } else { throw 'Maven not found: set DEMX_MVN or pass -Maven' }
+    else { throw 'Maven not found: set DEMX_MVN, add mvn.cmd to PATH, or pass -Maven' }
 }
 $env:JAVA_HOME = $JavaHome
 if (-not $env:MAVEN_OPTS) { $env:MAVEN_OPTS = '-Xmx400m' }

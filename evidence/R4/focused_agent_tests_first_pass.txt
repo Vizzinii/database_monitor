@@ -1,0 +1,7 @@
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.447 s -- in com.southgrid.demx.agent.AgentCommandHandlerTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.259 s -- in com.southgrid.demx.agent.AgentMainTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.380 s -- in com.southgrid.demx.agent.AgentUpgradeManagerTest
+[ERROR] Tests run: 7, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 2.104 s <<< FAILURE! -- in com.southgrid.demx.agent.CollectionSchedulerTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.177 s -- in com.southgrid.demx.agent.ProcessCollectorTest
+[ERROR] Tests run: 34, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE

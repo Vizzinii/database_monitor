@@ -232,7 +232,8 @@ public final class AgentCommandHandler implements AutoCloseable {
         }
         String type = c.path("type").asText("");
         int timeoutSec = clamp(c.path("timeoutSec").asInt(30), 1, 300);
-        int attempt = Math.max(0, c.path("attempt").asInt(0));
+        // R4.2：attempt 下限统一为 1（与 CommandLedger.load 丢弃 attempt<1 的记录对齐）。
+        int attempt = Math.max(1, c.path("attempt").asInt(1));
         JsonNode params = c.path("params");
         String startedAt = isoNow();
         long t0 = System.currentTimeMillis();
@@ -340,39 +341,54 @@ public final class AgentCommandHandler implements AutoCloseable {
         return null;
     }
 
-    /** cwd 必须在 agent.exec.cwd.roots 白名单根内（realpath 判定，防符号链接逃逸；拒绝 ..）。 */
-    private String checkCwd(String cwd) {
+    /**
+     * cwd 必须在 agent.exec.cwd.roots 白名单根内（realpath 判定，防符号链接逃逸；拒绝 ..）。
+     * 返回解析后的真实路径（realPath）；失败抛 IllegalArgumentException（消息即错误文本）。
+     * R4.2：执行脚本时直接使用该 realPath 作为 ProcessBuilder 的工作目录，避免校验后路径被替换的 TOCTOU。
+     */
+    private Path resolveCwd(String cwd) {
         List<Path> roots = options.scriptCwdRoots;
         if (roots == null || roots.isEmpty()) {
-            return "script.run.cwd 未启用（Agent 未配置 agent.exec.cwd.roots）";
+            throw new IllegalArgumentException("script.run.cwd 未启用（Agent 未配置 agent.exec.cwd.roots）");
         }
         try {
             Path p = Paths.get(cwd);
             if (!p.isAbsolute()) {
-                return "script.run.cwd 必须是绝对路径";
+                throw new IllegalArgumentException("script.run.cwd 必须是绝对路径");
             }
             for (Path seg : p) {
                 if ("..".equals(seg.toString())) {
-                    return "script.run.cwd 不允许路径穿越（..）";
+                    throw new IllegalArgumentException("script.run.cwd 不允许路径穿越（..）");
                 }
             }
             Path normalized = p.normalize();
             if (!Files.isDirectory(normalized)) {
-                return "script.run.cwd 不存在或不是目录";
+                throw new IllegalArgumentException("script.run.cwd 不存在或不是目录");
             }
             Path real = normalized.toRealPath();
             for (Path root : roots) {
                 try {
                     if (Files.isDirectory(root) && real.startsWith(root.toRealPath())) {
-                        return null;
+                        return real;
                     }
                 } catch (IOException ignored) {
                     // 无效根忽略
                 }
             }
-            return "script.run.cwd 不在 Agent 白名单根目录（agent.exec.cwd.roots）内";
+            throw new IllegalArgumentException("script.run.cwd 不在 Agent 白名单根目录（agent.exec.cwd.roots）内");
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
-            return "script.run.cwd 非法";
+            throw new IllegalArgumentException("script.run.cwd 非法");
+        }
+    }
+
+    private String checkCwd(String cwd) {
+        try {
+            resolveCwd(cwd);
+            return null;
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
         }
     }
 
@@ -467,7 +483,16 @@ public final class AgentCommandHandler implements AutoCloseable {
                 args.add(n.asText());
             }
         }
-        Path cwd = params.has("cwd") ? Paths.get(params.get("cwd").asText()) : null;
+        Path cwd = null;
+        if (params.has("cwd") && !params.get("cwd").isNull()) {
+            try {
+                // R4.2：工作目录用 realPath 直接传给 ProcessBuilder（不经校验时的原路径）；
+                // 若校验后到执行前符号链接被替换，这里再次解析并按真实路径判定。
+                cwd = resolveCwd(params.get("cwd").asText());
+            } catch (IllegalArgumentException e) {
+                return Outcome.failed("INVALID_PARAMS", e.getMessage());
+            }
+        }
         Map<String, String> env = new LinkedHashMap<>();
         JsonNode envNode = params.get("env");
         if (envNode != null && envNode.isObject()) {
@@ -647,7 +672,7 @@ public final class AgentCommandHandler implements AutoCloseable {
             return "script.run.label 非法";
         }
         JsonNode argsNode = params.get("args");
-        if (argsNode != null) {
+        if (argsNode != null && !argsNode.isNull()) {
             if (!argsNode.isArray()) {
                 return "script.run.args 必须是字符串数组";
             }
@@ -673,7 +698,7 @@ public final class AgentCommandHandler implements AutoCloseable {
             }
         }
         JsonNode cwdNode = params.get("cwd");
-        if (cwdNode != null) {
+        if (cwdNode != null && !cwdNode.isNull()) {
             if (!cwdNode.isTextual() || cwdNode.asText().isBlank() || cwdNode.asText().length() > 512) {
                 return "script.run.cwd 必须是 1-512 字符的绝对路径";
             }
@@ -688,7 +713,7 @@ public final class AgentCommandHandler implements AutoCloseable {
             }
         }
         JsonNode envNode = params.get("env");
-        if (envNode != null) {
+        if (envNode != null && !envNode.isNull()) {
             if (!envNode.isObject()) {
                 return "script.run.env 必须是 JSON 对象";
             }
@@ -709,7 +734,7 @@ public final class AgentCommandHandler implements AutoCloseable {
             }
         }
         JsonNode ol = params.get("outputLimit");
-        if (ol != null) {
+        if (ol != null && !ol.isNull()) {
             if (!ol.isNumber() || ol.doubleValue() != Math.rint(ol.doubleValue())) {
                 return "script.run.outputLimit 必须是整数";
             }

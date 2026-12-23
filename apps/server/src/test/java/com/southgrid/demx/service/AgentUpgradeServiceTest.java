@@ -54,7 +54,8 @@ class AgentUpgradeServiceTest {
     private PermissionService permissions = mock(PermissionService.class);
     private AgentUpgradeService service() {
         return new AgentUpgradeService(jdbc, mock(AgentStore.class), mock(OpsStore.class), permissions,
-            mock(AuditService.class), new TimeService(new DemxProperties()), new DemxProperties());
+            mock(AuditService.class), new TimeService(new DemxProperties()), new DemxProperties(),
+            mock(org.springframework.transaction.PlatformTransactionManager.class));
     }
 
     @Test

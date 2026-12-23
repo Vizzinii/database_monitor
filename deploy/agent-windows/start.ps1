@@ -49,8 +49,9 @@ if ((Test-Path -LiteralPath $log -PathType Leaf) -and ((Get-Item -LiteralPath $l
 $argLine = @(
     '-Xms64m', '-Xmx128m', '-XX:MaxMetaspaceSize=96m', '-XX:ReservedCodeCacheSize=32m', '-XX:+UseSerialGC',
     '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Duser.timezone=Asia/Shanghai',
-    ('-Ddemx.agent.home=' + $HomeDir),
-    '-cp', ((Join-Path $HomeDir 'demx-agent.jar') + ';' + (Join-Path $HomeDir 'lib\*')),
+    # R4.3：带空格的安装路径必须整体加引号（否则 Start-Process 拼出的命令行会在空格处截断 -D/-cp）。
+    ('-Ddemx.agent.home="' + $HomeDir + '"'),
+    '-cp', ('"' + (Join-Path $HomeDir 'demx-agent.jar') + ';' + (Join-Path $HomeDir 'lib\*') + '"'),
     'com.southgrid.demx.agent.AgentMain'
 ) -join ' '
 $spec = [ordered]@{ java = $java; argLine = $argLine; home = $HomeDir; log = $log; errLog = $errLog; pidFile = (Join-Path $runDir 'agent.pid') }

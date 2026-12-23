@@ -203,4 +203,70 @@ class AgentMainTest {
         }
         throw new AssertionError("timeout");
     }
+
+    @Test
+    void handledProbesIsBoundedLru(@TempDir Path dir) throws Exception {
+        AgentMain main = newMain(dir);
+        Method mark = AgentMain.class.getDeclaredMethod("markProbeHandled", String.class);
+        mark.setAccessible(true);
+        assertTrue((Boolean) mark.invoke(main, "probe-0"), "first sighting accepted");
+        assertFalse((Boolean) mark.invoke(main, "probe-0"), "duplicate probeId rejected");
+        for (int i = 1; i <= AgentMain.HANDLED_PROBE_CAPACITY; i++) {
+            assertTrue((Boolean) mark.invoke(main, "probe-" + i));
+        }
+        Field f = AgentMain.class.getDeclaredField("handledProbes");
+        f.setAccessible(true);
+        Map<?, ?> map = (Map<?, ?>) f.get(main);
+        assertEquals(AgentMain.HANDLED_PROBE_CAPACITY, map.size(), "handledProbes must be bounded (LRU 2000)");
+        assertFalse(map.containsKey("probe-0"), "oldest entry must be evicted");
+        assertTrue(map.containsKey("probe-" + AgentMain.HANDLED_PROBE_CAPACITY));
+    }
+
+    private static String encryptDbPassword(String agentId, String agentKey, String password) throws Exception {
+        byte[] key = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(("demx-db-cred-v1|" + agentId + "|" + agentKey).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        byte[] nonce = new byte[12];
+        new java.security.SecureRandom().nextBytes(nonce);
+        javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, new javax.crypto.spec.SecretKeySpec(key, "AES"),
+            new javax.crypto.spec.GCMParameterSpec(128, nonce));
+        byte[] body = cipher.doFinal(password.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        byte[] all = new byte[12 + body.length];
+        System.arraycopy(nonce, 0, all, 0, 12);
+        System.arraycopy(body, 0, all, 12, body.length);
+        return java.util.Base64.getEncoder().encodeToString(all);
+    }
+
+    @Test
+    void undecryptableDbTargetIsSkippedInsteadOfEnabledWithEmptyPassword(@TempDir Path dir) throws Exception {
+        AgentMain main = newMain(dir);
+        String agentId = "agent-decrypt";
+        String agentKey = "0123456789abcdef0123456789abcdef";
+        setField(main, "agentId", agentId);
+        setField(main, "agentId", agentId);
+        // hostId 为基本类型 long；不设也能 applyConfig。设置 agentId 后加密有效一个目标、另一个用坏密文。
+        String goodCipher = encryptDbPassword(agentId, agentKey, "correct-password");
+        String json = "{\"host\":{\"frequencies\":{\"gather_mf_stat_freq\":60}},"
+            + "\"databases\":["
+            + "{\"dbInstanceId\":11,\"enabled\":true,\"host\":\"127.0.0.1\",\"port\":5238,"
+            + "\"username\":\"SYSDBA\",\"passwordAlg\":\"AES-256-GCM\",\"passwordCipher\":\"" + goodCipher + "\","
+            + "\"instanceName\":\"GOOD\",\"connectParams\":\"\",\"frequencies\":{\"gather_db_stat_freq\":60}},"
+            + "{\"dbInstanceId\":12,\"enabled\":true,\"host\":\"127.0.0.1\",\"port\":5238,"
+            + "\"username\":\"SYSDBA\",\"passwordAlg\":\"AES-256-GCM\",\"passwordCipher\":\"not-a-valid-cipher\","
+            + "\"instanceName\":\"BAD\",\"connectParams\":\"\",\"frequencies\":{\"gather_db_stat_freq\":60}}"
+            + "],\"processes\":[],\"customMonitors\":[]}";
+        Method apply = AgentMain.class.getDeclaredMethod("applyConfig", com.fasterxml.jackson.databind.JsonNode.class);
+        apply.setAccessible(true);
+        apply.invoke(main, new com.fasterxml.jackson.databind.ObjectMapper().readTree(json));
+        java.lang.reflect.Field enabled = AgentMain.class.getDeclaredField("enabledDbIds");
+        enabled.setAccessible(true);
+        java.util.Set<?> ids = (java.util.Set<?>) enabled.get(main);
+        assertTrue(ids.contains(11L), "valid cipher target must be enabled");
+        assertFalse(ids.contains(12L), "decrypt-failed target must not enter enabledDbIds / scheduler (empty password lockout)");
+        java.lang.reflect.Field dbs = AgentMain.class.getDeclaredField("databases");
+        dbs.setAccessible(true);
+        Map<?, ?> dbMap = (Map<?, ?>) dbs.get(main);
+        assertFalse(dbMap.containsKey(12L), "decrypt-failed target must not stay in databases for deep snapshots");
+    }
+
 }

@@ -28,7 +28,27 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class ProcessCollector implements ProcessMetricsCollector {
     static final long CLK_TCK = 100L;
-    private static final long PAGE_SIZE = 4096L;
+    /** R4.2：回退用的系统页大小（读 /proc/self/auxv 的 AT_PAGESZ；失败时 4096）。 */
+    private static final long PAGE_SIZE = detectPageSize();
+
+    private static long detectPageSize() {
+        try {
+            byte[] raw = Files.readAllBytes(Paths.get("/proc/self/auxv"));
+            java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.nativeOrder());
+            while (b.remaining() >= 16) {
+                long type = b.getLong();
+                long value = b.getLong();
+                if (type == 0) {
+                    break;
+                }
+                if (type == 6 && value > 0) {
+                    return value; // AT_PAGESZ
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return 4096L;
+    }
 
     private final Path procRoot;
     private final Map<Long, CpuBaseline> baselines = new ConcurrentHashMap<>();
@@ -57,6 +77,8 @@ public class ProcessCollector implements ProcessMetricsCollector {
         int threads;
         long starttimeTicks;
         long rssPages;
+        /** R4.2：/proc/<pid>/status 的 VmRSS（kB）；-1 表示 status 缺失/不可解析，回退 rssPages 估算。 */
+        long rssKb = -1;
     }
 
     public List<AgentSample> collect(long processId, String matchType, String matchValue, String argsFilter, long hostId)
@@ -111,7 +133,9 @@ public class ProcessCollector implements ProcessMetricsCollector {
             out.add(AgentSample.noData(fam, "PROCESS", processId, "process.memory.usage_percent", "%",
                 "主机 MemTotal 不可用"));
         } else {
-            double kb = match.rssPages * (double) PAGE_SIZE / 1024.0;
+            // R4.2：优先用 /proc/<pid>/status 的 VmRSS（kB；内核换算，与页大小无关，修 ARM64 64KB 页少算 16 倍）。
+            // 仅在 status 缺失/无 VmRSS 时回退到 stat 的 rss 页数 × 4096。
+            double kb = match.rssKb >= 0 ? (double) match.rssKb : match.rssPages * (double) PAGE_SIZE / 1024.0;
             double pct = kb * 100.0 / memTotalKb;
             out.add(AgentSample.ok(fam, "PROCESS", processId, "process.memory.usage_percent",
                 round2(Math.max(0.0, pct)), "%"));
@@ -235,6 +259,7 @@ public class ProcessCollector implements ProcessMetricsCollector {
             info.threads = Integer.parseInt(rest[17]);
             info.starttimeTicks = Long.parseLong(rest[19]);
             info.rssPages = Long.parseLong(rest[21]);
+            info.rssKb = readVmRssKb(dir);
             try {
                 byte[] raw = Files.readAllBytes(dir.resolve("cmdline"));
                 String cmd = new String(raw, StandardCharsets.UTF_8).replace('\0', ' ').trim();
@@ -246,6 +271,23 @@ public class ProcessCollector implements ProcessMetricsCollector {
         } catch (RuntimeException e) {
             return null; // 解析异常视为不可读进程（瞬态），不当作不存在
         }
+    }
+
+    /** 读 /proc/<pid>/status 的 VmRSS:（kB）；缺失/格式异常返回 -1（调用方回退页大小估算）。 */
+    private static long readVmRssKb(Path dir) {
+        try {
+            for (String line : Files.readAllLines(dir.resolve("status"), StandardCharsets.UTF_8)) {
+                if (line.startsWith("VmRSS:")) {
+                    String[] p = line.trim().split("\\s+");
+                    if (p.length >= 2) {
+                        return Long.parseLong(p[1]);
+                    }
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            return -1;
+        }
+        return -1;
     }
 
     private long hostMemTotalKb() {

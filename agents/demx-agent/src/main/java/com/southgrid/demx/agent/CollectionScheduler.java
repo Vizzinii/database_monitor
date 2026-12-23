@@ -217,9 +217,18 @@ public final class CollectionScheduler implements AutoCloseable {
                     if (old != null && old.running) {
                         // 在途任务尚未结束：沿用同一 Slot 对象，只替换下次要用的任务/周期/组，
                         // 避免出现新旧两个任务同时执行同一槽位或在跑标志失配。
-                        old.periodMs = spec.periodMs();
+                        long newPeriod = spec.periodMs();
+                        old.periodMs = newPeriod;
                         old.task = spec.task();
                         old.group = spec.group();
+                        // R4.2：在途槽的 periodMs 变化时必须按新周期重算 nextDueAt，periodMs<=0 视为停用；
+                        // 否则旧到期时间会把新周期/停用状态拖到下一次到期之后才生效。
+                        if (newPeriod <= 0) {
+                            old.nextDueAt = Long.MAX_VALUE;
+                        } else {
+                            old.nextDueAt = old.lastStartAt >= 0
+                                ? Math.max(now, old.lastStartAt + newPeriod) : now;
+                        }
                         next.put(spec.key(), old);
                         continue;
                     }
@@ -385,7 +394,15 @@ public final class CollectionScheduler implements AutoCloseable {
 
     private void submit(Slot s) {
         try {
-            executorFor(s.group).execute(() -> runSlot(s));
+            ThreadPoolExecutor ex = executorFor(s.group);
+            if (ex == null) {
+                // R4.2：executorFor 在持锁后发现已关闭会返回 null（并发 close 的竞争窗口）。
+                // 放弃提交并把在途标志归位，不再在已关闭的调度器上创建新线程池。
+                s.running = false;
+                s.lastOutcome = "CLOSED";
+                return;
+            }
+            ex.execute(() -> runSlot(s));
         } catch (RejectedExecutionException e) {
             s.running = false;
             s.queueRejectedCount++;
@@ -441,6 +458,9 @@ public final class CollectionScheduler implements AutoCloseable {
 
     private ThreadPoolExecutor executorFor(String group) {
         synchronized (lock) {
+            if (closed) {
+                return null;
+            }
             ThreadPoolExecutor ex = executors.get(group);
             if (ex != null) {
                 return ex;

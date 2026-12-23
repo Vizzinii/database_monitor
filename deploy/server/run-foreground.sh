@@ -17,4 +17,7 @@ JAR="$APP_HOME/app/southgrid-dem-server.jar"
 [ -x "$JAVA_HOME/bin/java" ] || { echo "JDK 17 executable not found: $JAVA_HOME/bin/java (set DEMX_JAVA_HOME)" >&2; exit 1; }
 [ -f "$JAR" ] || { echo "Missing application jar: $JAR" >&2; exit 1; }
 export JAVA_HOME
-exec "$JAVA_HOME/bin/java" -Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -jar "$JAR"
+# R4.3：支持 DEMX_JAVA_OPTS 覆盖；日志目录与其他 server 脚本一致（DEMX_LOG_DIR 仅影响 platform 配置，此处不改）。
+DEFAULT_JAVA_OPTS="-Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC"
+read -r -a DEMX_JAVA_OPTS_ARR <<< "${DEMX_JAVA_OPTS:-$DEFAULT_JAVA_OPTS}"
+exec "$JAVA_HOME/bin/java" "${DEMX_JAVA_OPTS_ARR[@]}" -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai -jar "$JAR"

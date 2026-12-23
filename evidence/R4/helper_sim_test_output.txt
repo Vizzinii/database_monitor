@@ -1,0 +1,25 @@
+PASS json_escape 生成合法 JSON 并保持引号/反斜杠/换行/制表符
+PASS helper 不再用 python3 heredoc 生成 JSON
+PASS wait_health 不命中旧日志中的同版本 banner
+PASS wait_health 命中本次新增日志 banner
+PASS direct_report 200 后删 current/health/result/message
+PASS direct_report 上报 JSON 合法（含引号/反斜杠/换行消息）
+PASS finish_result 先原子写 message 再发布 result（读 result 时 message 已存在）
+PASS disql 普通口令原样
+PASS disql 口令 @ / ; 加双引号
+PASS disql 口令内双引号双写
+PASS demx_disql_stdin 生成的 CONN 使用转义后的双引号口令
+PASS demx_disql_stdin 返回后 /tmp 无明文口令临时文件残留
+PASS demx_disql_stdin 被 TERM 中断后无明文口令临时文件残留
+PASS 提取到 install_cleanup 函数定义
+PASS helper start_agent/stop_agent 传 DEMX_AGENT_HOME 而非覆写 HOME
+PASS helper 回滚 wait_health 使用日志行号基线
+PASS install-platform.sh 复制 restore/uninstall 到 bin
+[demx] 安装失败：停止本次启动的平台进程
+[demx] 清理本次新建的安装目录 /tmp/tmp.Reb6Xu8pES/inst1
+PASS process 模式失败清理：先 stop.sh 再删本次新建目录
+[demx] 安装失败：停止并删除本次创建的 systemd 单元 demx-test
+[demx] 清理本次新建的安装目录 /tmp/tmp.Reb6Xu8pES/inst2
+PASS systemd 模式失败清理调用 disable --now 并删本次新建目录
+
+RESULT pass=19 fail=0

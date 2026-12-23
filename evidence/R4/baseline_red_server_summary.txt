@@ -1,0 +1,7 @@
+[ERROR] Tests run: 2, Failures: 2, Errors: 0, Skipped: 0, Time elapsed: 1.354 s <<< FAILURE! -- in com.southgrid.demx.service.R4ServerBaselineRedTest
+[ERROR] com.southgrid.demx.service.R4ServerBaselineRedTest.createUpgradeMustRunInTransaction -- Time elapsed: 1.315 s <<< FAILURE!
+[ERROR] com.southgrid.demx.service.R4ServerBaselineRedTest.packageDeleteMustRejectWhileReferencedByActiveUpgrade -- Time elapsed: 0.014 s <<< FAILURE!
+[ERROR]   R4ServerBaselineRedTest.createUpgradeMustRunInTransaction:100 
+[ERROR]   R4ServerBaselineRedTest.packageDeleteMustRejectWhileReferencedByActiveUpgrade:46 Expected com.southgrid.demx.common.ApiException to be thrown, but nothing was thrown.
+[ERROR] Tests run: 2, Failures: 2, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE

@@ -1,0 +1,15 @@
+[ERROR] Tests run: 6, Failures: 6, Errors: 0, Skipped: 0, Time elapsed: 0.674 s <<< FAILURE! -- in com.southgrid.demx.agent.R4BaselineRedTest
+[ERROR] com.southgrid.demx.agent.R4BaselineRedTest.nullOptionalScriptParamsAcceptedAsAbsent -- Time elapsed: 0.042 s <<< FAILURE!
+[ERROR] com.southgrid.demx.agent.R4BaselineRedTest.processMemoryMustUseVmRssKbInsteadOfPageCount(Path) -- Time elapsed: 0.020 s <<< FAILURE!
+[ERROR] com.southgrid.demx.agent.R4BaselineRedTest.runningSlotRecomputesNextDueAtWhenPeriodShrinks(Path) -- Time elapsed: 0.027 s <<< FAILURE!
+[ERROR] com.southgrid.demx.agent.R4BaselineRedTest.sameVersionReinstallMustNotWriteHealthMarkerWithoutFreshHeartbeat(Path) -- Time elapsed: 0.276 s <<< FAILURE!
+[ERROR] com.southgrid.demx.agent.R4BaselineRedTest.fourXxUpgradeResultClearsFilesInsteadOfRetryingForever(Path) -- Time elapsed: 0.119 s <<< FAILURE!
+[ERROR] com.southgrid.demx.agent.R4BaselineRedTest.schedulerRefusesToCreateExecutorsAfterClose -- Time elapsed: 0.001 s <<< FAILURE!
+[ERROR]   R4BaselineRedTest.fourXxUpgradeResultClearsFilesInsteadOfRetryingForever:61 4xx 永久拒绝后必须清 result，否则无限重试/锁死 ==> expected: <false> but was: <true>
+[ERROR]   R4BaselineRedTest.nullOptionalScriptParamsAcceptedAsAbsent:113 JSON null 的可选字段应视为未提供 ==> expected: <null> but was: <script.run.args 必须是字符串数组>
+[ERROR]   R4BaselineRedTest.processMemoryMustUseVmRssKbInsteadOfPageCount:104 必须优先用 VmRSS(kB) → 2048/1024000*100=0.2%；按页计算旧值 0.1% 即 ARM64 少算 16 倍 ==> expected: <0.2> but was: <0.1>
+[ERROR]   R4BaselineRedTest.runningSlotRecomputesNextDueAtWhenPeriodShrinks:132 运行中槽改短周期必须立即按新周期重算 nextDueAt（旧值仍是 60s 后） ==> expected: <true> but was: <false>
+[ERROR]   R4BaselineRedTest.sameVersionReinstallMustNotWriteHealthMarkerWithoutFreshHeartbeat:77 旧同版本进程在心跳成功前/升级开始前不得写健康标记（防同版本重装假健康） ==> expected: <false> but was: <true>
+[ERROR]   R4BaselineRedTest.schedulerRefusesToCreateExecutorsAfterClose:88 关闭后的调度器不得再 new ThreadPoolExecutor（close 竞态泄漏） ==> expected: <null> but was: <java.util.concurrent.ThreadPoolExecutor@3a0baae5[Running, pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 0]>
+[ERROR] Tests run: 6, Failures: 6, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE

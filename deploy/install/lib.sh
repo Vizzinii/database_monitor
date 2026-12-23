@@ -84,18 +84,40 @@ demx_start_platform() {
     DEMX_HOME="$root" bash "$root/bin/start.sh"
   fi
 }
+# R4.3：disql CONN 的口令转义。含字母数字下划线之外的字符（@ / ; 空格等）时必须用双引号包裹；
+# 口令内的双引号按 DM8 disql 的引号语法双写。已实测：CONN user/"p@ss/;word"@host:port 能通过语法解析
+# 到达认证阶段，而未加引号的 @/; 会被当成连接串分隔符。
+demx_disql_quote_password() {
+  local pw=$1
+  case "$pw" in
+    *[!A-Za-z0-9_]*)
+      printf '"%s"' "${pw//\"/\"\"}" ;;
+    *)
+      printf '%s' "$pw" ;;
+  esac
+}
 # W4 复审 P1-5：把 CONN 行 + SQL 文件经 600 临时文件喂给 'disql /nolog' 的 stdin（口令永不进 argv/ps）。
 # 用法: demx_disql_stdin <disql> <user> <password> <hostport> <sql-file(不含 CONN，含 EXIT 也可)> [timeout-sec]
 # stdout/stderr 原样输出；返回 disql 退出码。
+# R4.3：常规返回与 INT/TERM 都立即删临时文件，避免中断后 /tmp 残留明文口令。
 demx_disql_stdin() {
   local disql=$1 user=$2 pw=$3 hp=$4 sqlfile=$5 tmo=${6:-30}
-  local tf rc
+  local tf rc qpw
   tf=$(mktemp) || return 1
   chmod 600 "$tf"
-  { printf 'CONN %s/%s@%s\n' "$user" "$pw" "$hp"; cat "$sqlfile"; } > "$tf"
+  qpw=$(demx_disql_quote_password "$pw")
+  # 把临时文件路径（%q 安全引用）写死进 trap 文本：RETURN 陷阱会在局部变量失效后才执行，
+  # 所以不能引用函数内的 local 变量。trap 在 RETURN 时自清除，且绑定的是本次的 tf。
+  local qtf
+  qtf=$(printf '%q' "$tf")
+  trap "rm -f -- $qtf; trap - RETURN" RETURN
+  trap "rm -f -- $qtf; exit 130" INT
+  trap "rm -f -- $qtf; exit 143" TERM
+  { printf 'CONN %s/%s@%s\n' "$user" "$qpw" "$hp"; cat "$sqlfile"; } > "$tf"
   timeout "$tmo" "$disql" /nolog < "$tf"
   rc=$?
-  rm -f "$tf"
+  rm -f -- "$tf"
+  trap - RETURN INT TERM
   return $rc
 }
 demx_db_query_scalar() {

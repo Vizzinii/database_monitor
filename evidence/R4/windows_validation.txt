@@ -1,0 +1,38 @@
+R4 Windows 验证记录（本机 Windows，PowerShell 5.1，2026-12-23）
+
+1) PowerShell AST 语法解析
+deploy/agent-windows/start.ps1 errors=0
+deploy/agent-windows/install.ps1 errors=0
+scripts/build_agent_package_windows.ps1 errors=0
+
+2) 含空格安装路径实测（%TEMP%\r4-win-test\win space test\demx-agent）
+- release/w4 的 Windows 离线包 + 本次 deploy/agent-windows/*.ps1 / 模板 覆盖后 install.ps1：
+  "Installed DEMX agent to C:\Users\10951\AppData\Local\Temp\...\win space test\demx-agent"
+- 基线 start.ps1（git show 4acd200:deploy/agent-windows/start.ps1）：
+  DEMX agent exited during startup (pid 32396)
+  错误: 找不到或无法加载主类 space
+  原因: java.lang.ClassNotFoundException: space
+  old_exit=1 / old_pid_alive=False
+- 修复后 start.ps1：
+  DEMX agent started (pid 12300); log: ...\win space test\demx-agent\logs\agent.log
+  Java: C:\Users\10951\.dem-lab\jdk17-win\jdk\bin\java.exe
+  new_pid_alive_after_3s=True
+  DEMX agent stopped (pid 12300)
+- agent.log：
+  Spool ready: dir=C:\Users\10951\AppData\Local\Temp\...\win space test\demx-agent\data\spool ...
+  DEMX agent starting: version=0.1.0 protocol=1.4 home=C:\...\win space test\demx-agent server=http://127.0.0.1:1
+  （首次安装后 start.ps1 15 秒窗口内读到 pid 5292 已退出：为 127.0.0.1:1 上模拟 server 不可达后的进程状态，非启动失败；重测时 3 秒后 new_pid_alive_after_3s=True 为证）
+
+3) install.ps1 的 ACL 参数（真实 icacls 在当前低完整性/百度同步盘环境被拒，改 stub 记录参数）
+- 真实调用结果：icacls <inst>\conf /inheritance:r /grant:r ... -> "Access is denied" rc=5（环境沙箱 ACL 策略；工作区和 TEMP 都一样）
+- stub icacls.exe 记录的 4 条调用（原样）：
+  <inst>\conf /inheritance:r /grant:r *S-1-5-18:F VIZZINIX16\10951:F
+  <inst>\conf\agent.properties /inheritance:r /grant:r *S-1-5-18:F VIZZINIX16\10951:F
+  <inst>\conf\agent.properties.template /inheritance:r /grant:r *S-1-5-18:F VIZZINIX16\10951:F
+  <inst>\data /inheritance:r /grant:r *S-1-5-18:F VIZZINIX16\10951:F
+  data_acl_target_included=True
+（注：目录分支实际调用还带 /T /C，stub 记录行被上方拼接为...；代码见 deploy/agent-windows/install.ps1）
+
+4) 模板
+- deploy/agent-windows/agent.properties.template：已补 spool.dir/spool.max.bytes/spool.max.batches/spool.retry.base.ms/spool.retry.max.ms/spool.replay.max.batches.per.tick/spool.replay.max.ms.per.tick/spool.quarantine.max.files/command.state.dir/command.state.max.entries
+- deploy/agent/agent.properties.template：CRLF=0（纯 LF）；Windows 模板 CRLF=0

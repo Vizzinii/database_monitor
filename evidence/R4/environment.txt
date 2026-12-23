@@ -1,0 +1,9 @@
+2026-12-23 11:55:24 CST
+kylin10
+Linux kylin10 4.19.90-89.11.v2401.ky10.x86_64 #1 SMP Tue May 7 18:33:01 CST 2024 x86_64 x86_64 x86_64 GNU/Linux
+openjdk version "17.0.21.1" 2026-11-17
+OpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)
+OpenJDK 64-Bit Server VM Temurin-17.0.21.1+2 (build 17.0.21.1+2, mixed mode, sharing)
+Apache Maven 3.9.16 (2bdd9fddda4b155ebf8000e807eb73fd829a51d5)
+Maven home: /opt/demx/tools/apache-maven-3.9.16
+Java version: 17.0.21.1, vendor: Eclipse Adoptium, runtime: /opt/demx/tools/jdk-17.0.21.1+2

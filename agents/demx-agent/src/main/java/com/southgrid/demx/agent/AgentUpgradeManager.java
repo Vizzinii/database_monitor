@@ -36,7 +36,15 @@ public final class AgentUpgradeManager {
     private final Path home;
     private final String currentVersion;
     private final Path upgradeDir;
+    /** R4.1 可测试性：helper 进程启动入口（测试替换为抛 IOException 的实现以验证启动失败清理）。 */
+    interface HelperLauncher {
+        Process start(ProcessBuilder pb) throws IOException;
+    }
+
     private final long pollIntervalMs;
+    private final long processStartedAt = System.currentTimeMillis();
+    HelperLauncher helperLauncher = ProcessBuilder::start;
+    private volatile long lastHeartbeatOkAt;
     private long lastPollAt;
     private volatile boolean importing;
 
@@ -70,6 +78,11 @@ public final class AgentUpgradeManager {
         } catch (Exception e) {
             Log.warn("Upgrade poll failed: " + DbCollector.describe(e));
         }
+    }
+
+    /** 心跳成功（平台返回 2xx）后调用；同版本重装时只有完成一次有效心跳的新进程才可写健康标记。 */
+    public void onHeartbeatOk() {
+        this.lastHeartbeatOkAt = System.currentTimeMillis();
     }
 
     void pollOnce() {
@@ -122,6 +135,15 @@ public final class AgentUpgradeManager {
         String uid = cur.getOrDefault("upgradeId", "");
         String target = cur.getOrDefault("targetVersion", "");
         if (uid.isBlank() || !currentVersion.equals(target) || agentId.get() == null) {
+            return;
+        }
+        // R4.1：同版本重装时旧 Agent 在 current.properties 写入后、被 helper 停止前也会进到这里。
+        // 只有“本次升级开始之后启动的进程”且“已完成至少一次有效心跳”才允许写健康标记。
+        long startedAfterMs = parseLong(cur.get("startedAfterMs"), 0L);
+        if (processStartedAt <= startedAfterMs) {
+            return;
+        }
+        if (lastHeartbeatOkAt < processStartedAt) {
             return;
         }
         Path hp = upgradeDir.resolve("health-" + uid + ".ok");
@@ -180,8 +202,22 @@ public final class AgentUpgradeManager {
                             Files.deleteIfExists(upgradeDir.resolve("current.properties"));
                         }
                         importing = false;
-                    } else {
+                    } else if (isRetryableResultStatus(r.status())) {
                         Log.warn("Upgrade result not accepted yet: HTTP " + r.status() + " (will retry)");
+                    } else {
+                        // R4.1：非 408/429 的 4xx（400/404/409 等）是永久拒绝：继续重试只会永久卡住
+                        // current.properties。记录告警并清理本地本次升级状态，允许领取下一次升级。
+                        Log.error("Upgrade result permanently rejected: upgradeId=" + uid + " status=" + status
+                            + " HTTP " + r.status() + " code=" + r.body().path("code").asText("?")
+                            + " -> clear local result/current and stop retrying");
+                        Files.deleteIfExists(f);
+                        Files.deleteIfExists(upgradeDir.resolve("message-" + uid + ".txt"));
+                        Files.deleteIfExists(upgradeDir.resolve("health-" + uid + ".ok"));
+                        Map<String, String> cur = readProps(upgradeDir.resolve("current.properties"));
+                        if (uid.equals(cur.get("upgradeId"))) {
+                            Files.deleteIfExists(upgradeDir.resolve("current.properties"));
+                        }
+                        importing = false;
                     }
                 } catch (Exception e) {
                     Log.warn("Upgrade result report failed (will retry): " + e.getMessage());
@@ -189,6 +225,19 @@ public final class AgentUpgradeManager {
             }
         } catch (IOException e) {
             Log.warn("Upgrade result scan failed: " + e.getMessage());
+        }
+    }
+
+    /** 结果回传可重试：网络异常（catch 分支）以及 408/429/5xx；其余 4xx 视为永久拒绝。 */
+    static boolean isRetryableResultStatus(int status) {
+        return status == 408 || status == 429 || status >= 500 || status < 400;
+    }
+
+    private static long parseLong(String v, long dflt) {
+        try {
+            return v == null || v.isBlank() ? dflt : Long.parseLong(v.trim());
+        } catch (NumberFormatException e) {
+            return dflt;
         }
     }
 
@@ -276,6 +325,7 @@ public final class AgentUpgradeManager {
             cur.put("fromVersion", fromVersion);
             cur.put("sha256", actual);
             cur.put("stage", stage.toString());
+            cur.put("startedAfterMs", Long.toString(System.currentTimeMillis()));
             StringBuilder sb = new StringBuilder();
             for (Map.Entry<String, String> e : cur.entrySet()) {
                 sb.append(e.getKey()).append('=').append(e.getValue()).append('\n');
@@ -287,7 +337,19 @@ public final class AgentUpgradeManager {
             hb.redirectErrorStream(true);
             hb.redirectOutput(work.resolve("helper.log").toFile());
             hb.redirectInput(ProcessBuilder.Redirect.from(new java.io.File("/dev/null")));
-            hb.start();
+            try {
+                helperLauncher.start(hb);
+            } catch (Exception startError) {
+                // R4.1：helper 启动失败时 current.properties 已写入；旧逻辑因 catch 里判断“文件已存在”
+                // 而跳过 failUpgrade，导致后续永远停在该升级上。这里强制清状态并回传失败。
+                Log.error("Upgrade helper start failed: upgradeId=" + uid, startError);
+                Files.deleteIfExists(upgradeDir.resolve("current.properties"));
+                Files.deleteIfExists(upgradeDir.resolve("health-" + uid + ".ok"));
+                importing = false;
+                failUpgrade(uid, "HELPER_START_FAILED",
+                    "升级助手启动失败: " + DbCollector.describe(startError), fromVersion, targetVersion);
+                return;
+            }
             Log.info("Upgrade staged; helper started: upgradeId=" + uid + " from=" + fromVersion
                 + " to=" + targetVersion + " sha256=" + actual);
         } catch (Exception e) {

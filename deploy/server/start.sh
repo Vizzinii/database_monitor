@@ -15,7 +15,7 @@ export DEMX_LOG_DIR="${DEMX_LOG_DIR:-$APP_HOME/logs}"
 JAVA_HOME="${DEMX_JAVA_HOME:-$APP_HOME/tools/jdk-17.0.21.1+2}"
 JAR="$APP_HOME/app/southgrid-dem-server.jar"
 PID_FILE="$APP_HOME/run/server.pid"
-LOG="$APP_HOME/logs/server.out"
+LOG="${DEMX_LOG_DIR:-$APP_HOME/logs}/server.out"
 PORT="${DEMX_PORT:-18080}"
 # 2026-12-18 复审二轮：健康检查地址跟随 DEMX_BIND_ADDRESS（只监听非回环地址时不能硬连 127.0.0.1）
 BIND="${DEMX_BIND_ADDRESS:-127.0.0.1}"
@@ -49,8 +49,11 @@ if ss -lntp 2>/dev/null | grep -q ":${PORT} "; then
   exit 1
 fi
 export JAVA_HOME
+# R4.3：支持 DEMX_JAVA_OPTS 覆盖（字按空白切分为数组；默认值与旧版一致）。
+DEFAULT_JAVA_OPTS="-Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC"
+read -r -a DEMX_JAVA_OPTS_ARR <<< "${DEMX_JAVA_OPTS:-$DEFAULT_JAVA_OPTS}"
 nohup setsid "$JAVA_HOME/bin/java" \
-  -Xms128m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC \
+  "${DEMX_JAVA_OPTS_ARR[@]}" \
   -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Shanghai \
   -jar "$JAR" > "$LOG" 2>&1 < /dev/null &
 echo $! > "$PID_FILE"

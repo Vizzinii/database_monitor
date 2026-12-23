@@ -2,7 +2,18 @@
 # 启动 DEMX Agent（仅主动出站；不监听任何入站端口；显式限制堆）。
 set -euo pipefail
 APP_HOME="${DEMX_AGENT_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
-JAVA_HOME="${DEMX_JAVA_HOME:-/opt/demx/tools/jdk-17.0.21.1+2}"
+# R4.3：JAVA 选择顺序 DEMX_JAVA_HOME → JAVA_HOME → PATH 的 java → 硬编码回退。
+if [ -n "${DEMX_JAVA_HOME:-}" ] && [ -x "$DEMX_JAVA_HOME/bin/java" ]; then
+  JAVA_HOME="$DEMX_JAVA_HOME"
+elif [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+  JAVA_HOME="$JAVA_HOME"
+elif command -v java >/dev/null 2>&1; then
+  _java_bin=$(command -v java)
+  JAVA_HOME=$(cd "$(dirname "$_java_bin")/.." 2>/dev/null && pwd || true)
+  [ -x "${JAVA_HOME:-}/bin/java" ] || JAVA_HOME=/opt/demx/tools/jdk-17.0.21.1+2
+else
+  JAVA_HOME=/opt/demx/tools/jdk-17.0.21.1+2
+fi
 PID_FILE="$APP_HOME/run/agent.pid"
 LOG="$APP_HOME/logs/agent.log"
 CONF="$APP_HOME/conf/agent.properties"

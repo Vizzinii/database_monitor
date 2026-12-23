@@ -2,8 +2,10 @@ package com.southgrid.demx.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -264,4 +266,56 @@ class CollectionSchedulerTest {
         Thread.sleep(150);
         assertEquals(runs, scheduler.health().get("DB:9:db.info").runCount);
     }
+
+    @Test
+    void executorForRefusesToCreatePoolsAfterClose() throws Exception {
+        CollectionScheduler scheduler = new CollectionScheduler(new RecordingListener(), 1, 4, 10000);
+        scheduler.setSlots(List.of(new CollectionScheduler.SlotSpec("HOST", "HOST", 30000, () -> List.of())));
+        scheduler.close();
+        Method m = CollectionScheduler.class.getDeclaredMethod("executorFor", String.class);
+        m.setAccessible(true);
+        assertNull(m.invoke(scheduler, "HOST"), "已关闭的调度器不得再创建线程池（close 竞态泄漏）");
+        assertNull(m.invoke(scheduler, "DB:77"), "未知组在 close 后同样返回 null");
+        java.lang.reflect.Field f = CollectionScheduler.class.getDeclaredField("executors");
+        f.setAccessible(true);
+        assertTrue(((Map<?, ?>) f.get(scheduler)).isEmpty());
+    }
+
+    @Test
+    void setSlotsRecomputesNextDueAtForRunningSlotAndZeroPeriodDisables() throws Exception {
+        RecordingListener listener = new RecordingListener();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        CollectionScheduler scheduler = new CollectionScheduler(listener, 1, 4, 10);
+        scheduler.setSlots(List.of(new CollectionScheduler.SlotSpec("DB:8:db.stat", "DB:8", 60000, () -> {
+            started.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            return List.of(sample("DB", 8, "db.stat", "db.sessions.total"));
+        })));
+        scheduler.start();
+        try {
+            assertTrue(started.await(2000, TimeUnit.MILLISECONDS));
+            CollectionScheduler.SlotHealth before = scheduler.health().get("DB:8:db.stat");
+            assertTrue(before.running);
+            assertTrue(before.nextDueAt > System.currentTimeMillis() + 30000, "old 60s due time");
+            // 运行中槽位改短周期：nextDueAt 必须按新周期重算，而不是等旧 60s
+            scheduler.setSlots(List.of(new CollectionScheduler.SlotSpec("DB:8:db.stat", "DB:8", 1000, () -> List.of())));
+            CollectionScheduler.SlotHealth after = scheduler.health().get("DB:8:db.stat");
+            assertTrue(after.running);
+            assertTrue(after.nextDueAt <= System.currentTimeMillis() + 1500,
+                "running slot nextDueAt must be recomputed for the new period: " + after.nextDueAt);
+            // 改成 0 → 停用（nextDueAt=MAX），在途完成后也不会再自动跑
+            scheduler.setSlots(List.of(new CollectionScheduler.SlotSpec("DB:8:db.stat", "DB:8", 0, () -> List.of())));
+            assertEquals(Long.MAX_VALUE, scheduler.health().get("DB:8:db.stat").nextDueAt);
+            release.countDown();
+            assertTrue(scheduler.awaitIdle(3000));
+            Thread.sleep(150);
+            assertEquals(1, listener.batches("DB:8:db.stat"), "only the already in-flight run reports; no new automatic run");
+            assertEquals(1, scheduler.health().get("DB:8:db.stat").runCount, "period=0 must not be rescheduled");
+        } finally {
+            release.countDown();
+            scheduler.close();
+        }
+    }
+
 }

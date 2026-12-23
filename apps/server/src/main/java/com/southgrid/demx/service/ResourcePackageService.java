@@ -26,6 +26,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -47,14 +48,28 @@ public class ResourcePackageService {
     private final AuditService audit;
     private final TimeService times;
     private final DemxProperties props;
+    private final JdbcTemplate jdbc;
 
     public ResourcePackageService(OpsStore ops, PermissionService permissions, AuditService audit, TimeService times,
-                                  DemxProperties props) {
+                                  DemxProperties props, JdbcTemplate jdbc) {
         this.ops = ops;
         this.permissions = permissions;
         this.audit = audit;
         this.times = times;
         this.props = props;
+        this.jdbc = jdbc;
+    }
+
+    /**
+     * R4.1：DELETE 前检查 AGENT_UPGRADE 引用。PENDING/CLAIMED（以及任何非终态）升级记录仍会由 Agent
+     * 再次下载/回传，删除包会让在途升级 404；终态（SUCCEEDED/FAILED/ROLLED_BACK/EXPIRED）视为已归档，
+     * 不阻止删除（本表无独立 ARCHIVED 列，以终态作为归档口径）。
+     */
+    private long activeUpgradeRefs(long packageId) {
+        Long n = jdbc.queryForObject("SELECT COUNT(*) FROM AGENT_UPGRADE WHERE PACKAGE_ID=? "
+            + "AND (STATUS IS NULL OR STATUS NOT IN ('SUCCEEDED','FAILED','ROLLED_BACK','EXPIRED'))",
+            Long.class, packageId);
+        return n == null ? 0L : n;
     }
 
     private Path packagesDir() {
@@ -292,6 +307,13 @@ public class ResourcePackageService {
     public Map<String, Object> delete(long id) {
         permissions.requireSuperAdmin(PermissionCatalog.PACKAGE_MANAGE);
         Map<String, Object> p = requirePackage(id);
+        long refs = activeUpgradeRefs(id);
+        if (refs > 0) {
+            audit.failure("package.delete", "RESOURCE_PACKAGE", id, Map.of("reason", "PACKAGE_IN_USE",
+                "activeUpgradeRefs", refs));
+            throw ApiException.conflict("PACKAGE_IN_USE",
+                "资源包仍被 " + refs + " 条未归档的 Agent 升级记录引用，不能删除");
+        }
         ops.deletePackage(id);
         try {
             Files.deleteIfExists(resolveStored(String.valueOf(p.get("storagePath"))));
