@@ -285,15 +285,6 @@ export default function HostCommandsPage() {
               <button type="button" className="btn btn-sm" disabled={currentPage <= 1} onClick={() => setPage(Math.max(1, currentPage - 1))} data-testid="commands-prev">上一页</button>
               <button type="button" className="btn btn-sm" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)} data-testid="commands-next">下一页</button>
             </div>
-            <div className="table-foot-note">
-              命令白名单：<code>agent.ping</code>（连通性探测）、<code>agent.sync_config</code>（立即同步配置）、<code>collect.now</code>（立即采集）；
-              <code>script.run</code>（内联脚本 + SHA-256，需 <code>agent_script_enabled=1</code> 与 Agent <code>script.v1</code>，增强参数需 <code>exec.v2</code>）；
-              <code>process.start/stop/restart</code>（仅白名单内的 systemd unit，需 <code>agent_process_enabled=1</code> 与 Agent <code>proc.v1</code>，argv 执行不经 shell）。
-              不开放任意 shell/文件写。仅 PENDING/CLAIMED/RUNNING 可取消；已终态取消返回 409 <code>COMMAND_ALREADY_FINISHED</code>。
-              取消先置 CANCELLED，Agent 在执行中查询到取消通知后会尽力终止进程树并回传实际终态（终态不覆盖，回执 200 duplicate）；
-              “取消确认时间”为空表示 Agent 尚未确认。执行中的命令由 Agent 定期续租（续租次数见详情），续租后服务端不再按 startedAt 误判超时，租约到期仍可重领（attempts ≤ 3）。
-              命令按当前账号的主机授权范围过滤；旧版 Agent（v1.1）不进入命令路径，页面显示“待升级”。
-            </div>
           </div>
         )}
       </div>
@@ -478,7 +469,6 @@ function CreateCommandDialog({ hostId, hostName, supported, caps, onClose, onCre
             <div className="form-grid">
               <label className="form-label">脚本（sh）<span className="req">*</span></label>
               <textarea className="input mono small" rows={5} value={script} onChange={(e) => setScript(e.target.value)} disabled={busy} data-testid="command-script-input" placeholder="echo hello" />
-              <div className="form-hint">提交时自动计算 SHA-256（script 必须不超过 4000 字符）；以 /bin/sh -c script script &lt;args...&gt; 执行，脚本内容不拼接 shell 字符串。</div>
               <label className="form-label">args（每行一个）</label>
               <textarea className="input mono small" rows={2} value={argsText} onChange={(e) => setArgsText(e.target.value)} disabled={busy || !hasExecV2} data-testid="command-script-args" placeholder="参数作为独立 argv 传给脚本（$1、$2…），不经过 shell 解析" />
               <label className="form-label">cwd（可选）</label>
@@ -492,7 +482,6 @@ function CreateCommandDialog({ hostId, hostName, supported, caps, onClose, onCre
           ) : isProcess ? (
             <div>
               <input className="input mono" value={service} onChange={(e) => setService(e.target.value)} disabled={busy} data-testid="command-process-service" placeholder="monitor-agent.service（必须匹配 ^[A-Za-z0-9][A-Za-z0-9_.@-]{0,79}$）" />
-              <div className="form-hint">仅 systemd 受管服务：Agent 以 argv 方式调用 systemctl 执行，不经 shell；需平台 agent_process_enabled=1、agent_process_services 白名单与 Agent 本地 agent.process.enabled / agent.process.services 双重允许。</div>
             </div>
           ) : <span className="muted small">无参数（{'{}'}）</span>}
         </div>
@@ -503,7 +492,6 @@ function CreateCommandDialog({ hostId, hostName, supported, caps, onClose, onCre
         <label className="form-label">幂等键</label>
         <input className="input mono small" value={idempotencyKey} onChange={(e) => setIdempotencyKey(e.target.value)} disabled={busy} data-testid="command-idempotency-key" />
       </div>
-      <div className="form-hint">{hint} 命令由 Agent 主动出站领取（平台不发起入站连接）；超时/过期由服务端后台任务标记，执行中的命令由 Agent 每轮续租并查询取消通知。超时上限：script.run 120s、process.* 60s。</div>
       {!supported && <div className="form-warn">当前 Agent 版本不支持远程命令（待升级至 v1.2）。</div>}
       {err && <div className="form-error" role="alert" data-testid="command-create-error">{err}</div>}
     </Modal>
@@ -570,7 +558,6 @@ function CommandDetailDialog({ cmd, onClose, onRefresh, onCancel, canExecute, ca
           {cmd.error && <div className="err-text">错误：{cmd.error}</div>}
         </div>
       )}
-      {!commandActionable(cmd.status) && <div className="form-hint">该命令已处于终态（{commandStatusLabel(cmd.status)}），不能再取消或修改结果；重复回执不会覆盖终态。{cmd.status === 'CANCELLED' && !cmd.cancelAckAt ? ' 取消已下发，等待 Agent 确认（执行中的进程树会被尽力终止）。' : ''}</div>}
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>
   );

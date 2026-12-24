@@ -104,7 +104,6 @@ export default function HostDetailPage() {
               <div><dt>告警</dt><dd>{live ? (activeAlerts.length ? `${activeAlerts.length} 条活动告警` : '无活动告警') : '—'}</dd></div>
               <div><dt>健康度</dt><dd title="暂未提供主机健康度评分">--</dd></div>
             </dl>
-            <div className="form-hint">Agent 仅主动出站（无入站端口）。主机失联阈值 <code>mf_invalid_time</code>（默认 180s）。</div>
           </section>
         </div>
 
@@ -159,11 +158,6 @@ export default function HostDetailPage() {
 
           {/* W1.4 新指标（磁盘读/写等待等）：按真实样本展示，未采显示 — */}
           <NewMetricsTable target="HOST" latest={L} live={live} testId="host-w1-metric-table" />
-
-          <div className="form-hint">
-            基础表展示 12 项核心主机指标；磁盘读写等待等扩展指标单独展示在“扩展指标”表中。
-            未采项显示 <code>—</code>，不展示模拟数据。
-          </div>
         </section>
 
         <div className="detail-grid">

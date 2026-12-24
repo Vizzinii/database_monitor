@@ -185,10 +185,6 @@ export default function SystemAuditPage() {
               <button type="button" className="btn btn-ghost-blue" onClick={() => void reload(false)}><IconRefresh size={14} /> 刷新</button>
             </div>
           </div>
-          <div className="form-hint" style={{ marginTop: 8 }}>
-            审计只追加、无删除接口；查询支持时间范围、操作人、动作、结果、资源类型/ID 与分页。时间按浏览器本地时区选择，提交为 ISO-8601（UTC）传给服务端。
-            详情中的敏感字段（password/token/secret/key/authorization 等）由服务端写入前脱敏；本页只展示接口返回内容，不请求明文。
-          </div>
         </form>
 
         <div className="toolbar">
@@ -280,10 +276,9 @@ export default function SystemAuditPage() {
               <button type="button" className="btn btn-sm" disabled={currentPage <= 1 || loading} onClick={() => goto(currentPage - 1)} data-testid="audit-prev">上一页</button>
               <button type="button" className="btn btn-sm" disabled={currentPage >= totalPages || loading} onClick={() => goto(currentPage + 1)} data-testid="audit-next">下一页</button>
             </div>
-            <div className="table-foot-note">
-              审计日志来自 <code>GET /api/audit-logs</code>；详情为服务端返回的 DETAIL_JSON（敏感值已脱敏、限长）。若操作人下拉不可用（无 user.manage 权限），可直接输入 userId 查询。
-              {usersError && <span> 用户列表加载失败：{usersError}</span>}
-            </div>
+            {usersError && (
+              <div className="table-foot-note">用户列表加载失败：{usersError}</div>
+            )}
           </div>
         )}
       </div>

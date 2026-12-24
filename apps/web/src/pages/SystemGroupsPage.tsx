@@ -82,10 +82,6 @@ export default function SystemGroupsPage() {
           <button type="button" className="btn btn-ghost-blue" onClick={() => void reload(false)}><IconRefresh size={14} /> 刷新</button>
           <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="group-add-btn"><IconPlus size={14} /> 新建资源组</button>
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          资源组用于把 HOST / DB 归组：主机列表按组显示、筛选；角色可对资源组授权（RESOURCE_GROUP），组授权按组当前成员动态生效（组变更后立即影响授权范围）。
-          主机加入哪些组也可在“监控 → 主机 → 分组”中维护；本页维护组本身及组内成员。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {data && data.warnings.length > 0 && (
           <div className="form-warn" data-testid="groups-load-warnings">{data.warnings.join('；')}。成员名称可能显示为 #ID，已有成员仍会保留。</div>
@@ -138,9 +134,6 @@ export default function SystemGroupsPage() {
                   })}
                 </tbody>
               </table>
-            </div>
-            <div className="table-foot-note">
-              删除资源组会同时移除其成员关系；已被角色授权引用或主机/DB 仍在组内的删除由服务端校验并返回原因。组内成员变动会立即影响按组授权的可见范围。
             </div>
           </div>
         )}
@@ -262,9 +255,6 @@ function GroupDialog({ group, hosts, dbs, onClose, onSaved }: { group: ResourceG
           </div>
         </div>
       )}
-      <div className="form-hint">
-        HOST 成员会自动覆盖其下全部数据库实例的可见范围（用于组授权）；DB 成员仅覆盖该实例本身。组保存后，角色对 <code>RESOURCE_GROUP</code> 的授权立即按新成员生效。
-      </div>
       {err && <div className="form-error" role="alert" data-testid="group-form-error">{err}</div>}
     </Modal>
   );

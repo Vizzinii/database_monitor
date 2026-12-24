@@ -265,11 +265,6 @@ export default function HostsPage() {
                 </tbody>
               </table>
             </div>
-            <div className="table-foot-note">
-              失联阈值 <code>mf_invalid_time</code>（默认 180s）：超过阈值未收到心跳，连接状态显示“未知”，数值显示“—”（不显示过期缓存）。
-              “健康度”暂未提供评分口径，显示 <code>--</code>。
-          主机列表与资源组均按当前账号授权范围由服务端过滤；主机下仍有数据库实例时删除会被拒绝（409 HOST_HAS_DB，不级联删除数据库）；无数据库实例时会删除主机并一并注销其 Agent 注册与资源组成员关系（历史样本保留）。
-            </div>
           </div>
         )}
       </div>
@@ -352,11 +347,6 @@ function NetworkDialog({ host, onClose, onSaved }: { host: Host; onClose: () => 
         <label className="form-label">IP 列表</label>
         <input className="input" name="ipList" value={ipList} onChange={(e) => setIpList(e.target.value)} placeholder="多个 IP 用英文逗号分隔，缺省为内/外网 IP" data-testid="network-ip-list" />
       </div>
-      <div className="form-hint">
-        保存后：主机网络信息与配置版本 +1。修改内网 IP 时，系统<b>不会</b>自动改写数据库实例的连接地址；
-        若仍有启用中的实例正在使用原内网 IP，保存会被拒绝（409），需先在“监控 → 数据库”逐个编辑这些实例并重新输入口令，或先停用它们。
-        内网 IP 为空的主机不能用于添加数据库监控。指向其他地址的实例与已禁用实例不受此次变更影响。
-      </div>
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>
   );
@@ -432,10 +422,6 @@ function HostEditDialog({ host, onClose, onSaved }: { host: Host; onClose: () =>
         <input className="input" name="memTotalMb" value={memTotalMb} onChange={(e) => setMemTotalMb(e.target.value)} inputMode="numeric" data-testid="host-edit-mem" />
         <label className="form-label">磁盘（MB）</label>
         <input className="input" name="diskTotalMb" value={diskTotalMb} onChange={(e) => setDiskTotalMb(e.target.value)} inputMode="numeric" data-testid="host-edit-disk" />
-      </div>
-      <div className="form-hint">
-        仅提交有变化的字段（PUT <code>/api/hosts/&#123;id&#125;</code>）。网络地址（内网/外网 IP）仍通过“配置网络”入口修改，以免绕过在用数据库实例的 409 保护；
-        名称/规格是平台登记信息，不改变 Agent 已上报的采集内容。
       </div>
       {err && <div className="form-error" role="alert" data-testid="host-edit-error">{err}</div>}
     </Modal>
@@ -526,10 +512,6 @@ function HostGroupsDialog({ host, groups, onClose, onSaved }: { host: Host; grou
           ))}
         </div>
       )}
-      <div className="form-hint">
-        主机可同时属于多个资源组（组授权按当前成员动态生效）。保存调用 <code>PUT /api/hosts/&#123;id&#125;/groups</code>，请求体 <code>&#123;"groupIds":[...]&#125;</code>。
-        取消全部勾选即“未分组”。资源组本身在“系统 → 资源组”维护（组内可加入 HOST/DB 成员）。
-      </div>
       {err && <div className="form-error" role="alert" data-testid="host-groups-error">{err}</div>}
     </Modal>
   );

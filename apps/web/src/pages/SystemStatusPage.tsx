@@ -59,7 +59,6 @@ export default function SystemStatusPage() {
             </tr>)}</tbody>
           </table></div>
         </div>
-        <div className="form-hint" style={{ marginTop: 10 }}>所有字段来自真实查询；未接入的指标不显示（不以 0 或“绿色”冒充成功）。后台任务执行历史来自 JOB_RUN_LOG/租约表。</div>
       </div>
     </div>
   );

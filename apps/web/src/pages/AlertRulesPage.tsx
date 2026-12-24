@@ -64,10 +64,6 @@ export default function AlertRulesPage() {
           <div className="toolbar-spacer" />
           {canManageIndependent && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="rule-add-btn"><IconPlus size={14} /> 添加规则</button>}
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          规则只针对<strong>已采数值指标</strong>：指标 + 比较符 + 阈值 + 持续次数（+持续时间）+ 级别。每次收到 Agent 的 OK 样本即评估一次（60s 主机 / 30–60s 数据库等，取决于采集频率）；
-          规则与采集配置分层存储在 <code>ALERT_RULE</code> / <code>COLLECT_CONFIG</code>。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && (
@@ -118,10 +114,6 @@ export default function AlertRulesPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
-            <div className="table-foot-note">
-              修改规则（阈值/比较符/指标/持续次数/持续时间）会清空该规则的连续命中计数；已有的活动事件保留，下一次 OK 样本按新定义决定继续命中（更新同一事件）或恢复（RESOLVED）。
-              停用/删除规则会关闭其活动事件并保留历史事件。
             </div>
           </div>
         )}
@@ -228,11 +220,6 @@ function RuleDialog({ rule, catalog, onClose, onSaved }: { rule: AlertRule | nul
         <label className="check-label"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} name="enabled" data-testid="rule-enabled" /><span>启用该规则</span></label>
         <label className="form-label">描述</label>
         <textarea className="input textarea" name="description" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder="可选说明" />
-      </div>
-      <div className="form-hint">
-        持续次数 N：第 1…N-1 次命中只计数不报警，第 N 次命中（且自首次命中起的持续时间 ≥ 持续时间）创建一条 ACTIVE 事件；
-        持续时间为 0 表示不要求持续时间。活动期间重复命中合并到同一事件；正常非命中样本自动 RESOLVED。
-        采集失败（ERROR）/无数据（NO_DATA）不推进计数、不新建也不消警。连续计数持久化在 ALERT_STATE，平台重启不丢。
       </div>
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>

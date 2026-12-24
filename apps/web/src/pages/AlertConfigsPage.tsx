@@ -62,10 +62,6 @@ export default function AlertConfigsPage() {
           <div className="toolbar-spacer" />
           {canManage && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="config-add-btn">新建配置</button>}
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          告警配置 = 选择告警模板（条件集合）+ 绑定到具体 HOST / DB / PROCESS 资源 + 可选通知渠道。
-          启用后系统自动生成/同步规则（来源为“配置”，在规则页只读）；历史独立规则仍可继续使用。静默只抑制通知，不阻止事件生成。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && (
@@ -181,7 +177,6 @@ function ConfigDialog({ config, templates, channels, targets, onClose, onSaved }
       {selectedTemplate && (
         <div className="form-hint">
           模板规则：{(selectedTemplate.rules || []).map((r) => r.metric + ' ' + r.compareOp + ' ' + r.thresholdValue).join('；') || '—'}
-          <br />仅与所选目标类型匹配的启用规则会生成规则。
         </div>
       )}
       {err && <div className="form-error" role="alert">{err}</div>}

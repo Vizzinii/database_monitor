@@ -58,11 +58,6 @@ export default function SystemConfigPage() {
           </div>
           <button type="button" className="btn" onClick={() => void reload(false)}>刷新</button>
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          阈值与刷新频率读取自平台 <code>SYSTEM_CONFIG</code>，修改后立即生效并落库；
-          <code>service_key</code> 为掩码项（只写不读）——界面与接口只显示 <code>******</code>，修改后不回显旧值或新值。
-          用户管理、角色权限、资源组、审计日志见上方二级页签。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && (
@@ -101,10 +96,11 @@ export default function SystemConfigPage() {
                 ))}
               </tbody>
             </table>
-            <div className="table-foot-note">
-              修改 <code>mf_invalid_time</code> / <code>db_invalid_time</code> 会立即影响后台失联判定；修改 <code>dem_page_refresh_freq</code> / <code>dashboard_refresh_freq</code> 会立即影响页面自动刷新间隔（最小 5s）。
-              {savedKey && <span data-testid="sysconfig-saved-key"> 最近保存：{savedKey}</span>}
-            </div>
+            {savedKey && (
+              <div className="table-foot-note">
+                <span data-testid="sysconfig-saved-key">最近保存：{savedKey}</span>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -159,10 +155,10 @@ function ConfigDialog({ item, onClose, onSaved, notify }: { item: SystemConfigIt
       </div>
       <div className="form-hint">
         {masked
-          ? 'service_key 为只写掩码项：平台只保存新值、不返回明文；保存成功后页面、接口、日志都只出现 ******。'
+          ? '只写掩码项，保存后不回显明文。'
           : item.type === 'STRING'
-            ? '字符串配置：agent_process_services 为逗号分隔的 systemd unit 白名单（空=不允许任何服务，<=32 项）；agent_process_enabled=1 时进程控制命令才可用。'
-            : '数值类配置需为整数（秒）：失联阈值 10–86400，刷新频率 5–3600。'}
+            ? '多个服务名用逗号分隔。'
+            : '请输入整数（秒）。'}
       </div>
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>

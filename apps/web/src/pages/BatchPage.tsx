@@ -48,10 +48,6 @@ export default function BatchPage() {
           <button type="button" className="btn btn-sm" onClick={() => setTab('runs')}>运行记录</button>
           {canManageTasks && tab === 'tasks' && <button type="button" className="btn btn-primary" data-testid="batch-add-btn" onClick={() => setEditing(null)}>新建任务</button>}
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          三路径共用任务/运行/明细/审计：SQL 走中心直连 DB（只读 SELECT/WITH）；SCRIPT 走 Agent 受控命令 script.run（默认脚本开关关闭，需 sha256）；
-          SSH 走中心直连主机（需先为配置主机 SSH 凭据）。异步执行、每 Run 有并发上限、单项失败隔离、可取消。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && tab === 'tasks' && <div className="card table-card"><div className="table-scroll"><table className="table" data-testid="batch-tasks-table">
@@ -152,7 +148,7 @@ function RunDialog({ task, onClose, onStarted }: { task: BatchTask; onClose: () 
   }
   return <Modal title={'运行批量任务 · ' + task.name} onClose={onClose} width={520}
     footer={<><button type="button" className="btn" onClick={onClose}>取消</button><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void go()}>确认执行</button></>}>
-    <div className="form-hint">目标为 {task.taskType === 'SQL' ? '数据库实例 ID' : '主机 ID'}（逗号分隔；留空则使用任务 targetSelector）。执行将写审计。</div>
+    <div className="form-hint">留空则使用任务默认目标。</div>
     <div className="form-row"><label>目标 ID</label><input className="input" value={ids} onChange={(e) => setIds(e.target.value)} placeholder="如 1,2" /></div>
   </Modal>;
 }

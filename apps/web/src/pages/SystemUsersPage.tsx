@@ -70,10 +70,6 @@ export default function SystemUsersPage() {
           <button type="button" className="btn btn-ghost-blue" onClick={() => void reload(false)}><IconRefresh size={14} /> 刷新</button>
           <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="user-add-btn"><IconPlus size={14} /> 新增用户</button>
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          用户由管理员在此维护；新增用户与管理员重置密码后默认标记“下次登录必须改密”（MUST_CHANGE_PASSWORD=1），且重置/禁用会撤销该用户全部会话。
-          内置超级管理员 ADMIN 隐式拥有全部权限和全部资源；最后一个启用的管理员不可禁用或降级。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {data?.rolesError && <div className="form-warn">角色列表加载失败（{data.rolesError}）：用户角色列仅显示后端已返回的角色信息，编辑时无法勾选角色。</div>}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
@@ -128,10 +124,6 @@ export default function SystemUsersPage() {
                   })}
                 </tbody>
               </table>
-            </div>
-            <div className="table-foot-note">
-              禁用/启用走 <code>PUT /api/users/&#123;id&#125;</code>（只改 status，保留原显示名与角色）。服务端会拒绝“最后一个启用 ADMIN 被禁用/降级”“禁用自己的账号”等请求并返回 message；
-              本页只做按钮隐藏与提示，不替代服务端校验。
             </div>
           </div>
         )}
@@ -251,11 +243,7 @@ function UserDialog({ user, roles, onClose, onSaved }: { user: UserAccount | nul
           ))}
         </div>
       </div>
-      <div className="form-hint">
-        {editing
-          ? '修改角色在下一次请求即生效（权限以后端 PermissionService 实时判断为准）。'
-          : `新用户创建后 MUST_CHANGE_PASSWORD=1（首次登录强制改密）。${POLICY_TEXT}`}
-      </div>
+      {!editing && <div className="form-hint">{POLICY_TEXT}</div>}
       {err && <div className="form-error" role="alert" data-testid="user-form-error">{err}</div>}
     </Modal>
   );
@@ -298,7 +286,7 @@ function ResetPasswordDialog({ user, onClose, onSaved }: { user: UserAccount; on
         <label className="form-label">确认新密码<span className="req">*</span></label>
         <input className="input" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} data-testid="reset-password-confirm" />
       </div>
-      <div className="form-hint">{POLICY_TEXT} 重置成功后该用户全部会话被撤销并强制下次登录改密。</div>
+      <div className="form-hint">{POLICY_TEXT}</div>
       {err && <div className="form-error" role="alert" data-testid="reset-password-error">{err}</div>}
     </Modal>
   );

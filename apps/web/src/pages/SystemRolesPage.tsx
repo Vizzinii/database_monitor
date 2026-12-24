@@ -88,11 +88,6 @@ export default function SystemRolesPage() {
           <button type="button" className="btn btn-ghost-blue" onClick={() => void reload(false)}><IconRefresh size={14} /> 刷新</button>
           <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="role-add-btn"><IconPlus size={14} /> 新建角色</button>
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          权限点决定“能做什么”（功能权限）；资源授权决定“能看/操作哪些对象”（HOST / DB / RESOURCE_GROUP）。
-          非 ADMIN 用户的可见范围 = 其所有角色的资源授权并集：HOST 授权包含其下全部 DB 实例；DB 授权仅该实例；资源组授权按组当前成员动态生效。
-          内置角色 ADMIN/OPERATOR/VIEWER 不可删除、不可改编码；被用户引用的角色不可删除。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {data && data.warnings.length > 0 && (
           <div className="form-warn" data-testid="roles-load-warnings">{data.warnings.join('；')}。授权勾选可能不完整，已有授权仍会显示。</div>
@@ -152,10 +147,6 @@ export default function SystemRolesPage() {
                   })}
                 </tbody>
               </table>
-            </div>
-            <div className="table-foot-note">
-              角色增删改、权限分配、资源授权、用户角色分配全部由服务端 <code>PermissionService</code> 校验并写审计。
-              前端权限点勾选只影响提交内容，不能绕过服务端校验。
             </div>
           </div>
         )}
@@ -293,9 +284,6 @@ function RoleDialog({ role, data, onClose, onSaved }: { role: Role | null; data:
           {data.permissionsFallback && <div className="form-warn">权限目录接口不可用，当前显示本地契约兜底权限点；若服务端有新增权限点，保存时不会自动包含。</div>}
 
           <div className="card-subtitle">资源授权（能看/操作哪些对象）</div>
-          <div className="form-hint" style={{ marginTop: 0, marginBottom: 8 }}>
-            不勾选任何资源时：有查看权限的用户看不到任何主机/数据库/告警（ADMIN 除外）。HOST 授权包含该主机下全部 DB 实例；DB 授权只授权该实例（不因此可看主机）；资源组授权按组当前成员动态生效。
-          </div>
           <div className="grant-grid" data-testid="role-grants">
             <div className="grant-col">
               <div className="grant-col-title">资源组（RESOURCE_GROUP）</div>
@@ -344,7 +332,6 @@ function RoleDialog({ role, data, onClose, onSaved }: { role: Role | null; data:
           )}
         </>
       )}
-      <div className="form-hint">{editing ? `角色：${role!.name}（${role!.code}）` : '新角色创建后可在“用户管理”中分配给用户。保存后立即生效。'}</div>
       {err && <div className="form-error" role="alert" data-testid="role-form-error">{err}</div>}
     </Modal>
   );

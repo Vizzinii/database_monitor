@@ -126,7 +126,6 @@ export default function DashboardPage() {
                   <span><span className="w2-dot w2-dot-err" />有未恢复告警</span>
                   <span><span className="w2-dot w2-dot-unknown" />未知</span>
                 </div>
-                <div className="form-hint">点击节点在下方查看该资源趋势（P2 修复：不再立刻跳离大盘）；“查看详情”进入资源详情。颜色仅由真实状态/告警数映射，不表示虚构的评分；空态不渲染假点。</div>
               </section>
             </div>
 

@@ -68,9 +68,6 @@ export default function InspectPage() {
           {canManageTemplates && tab === 'templates' && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>新建模板</button>}
           {canManage && tab === 'plans' && <button type="button" className="btn btn-primary" onClick={() => setPlanEditing(null)}>新建计划</button>}
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          联机巡检由平台中心直连数据库执行只读 SQL（单条 SQL 失败不影响其他条目）；结果与 HTML 报告可查看/下载。数据库口令仅内存使用，不写入结果/报告。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && tab === 'templates' && (

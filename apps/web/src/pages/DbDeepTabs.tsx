@@ -26,8 +26,7 @@ export function DbDeepPanel({ dbId, kind }: { dbId: number; kind: DeepKind }) {
   if (!data) return <EmptyState>暂无数据</EmptyState>;
   if (!data.hasData) return (
     <div className="card w2-card" data-testid={'deep-empty-' + kind}>
-      <EmptyState>{data.message || '尚未收到该类型快照（无数据，不显示 0）。'}</EmptyState>
-      <div className="form-hint">数据来源：{meta.source}。Agent 默认每 60s 采集一次；若持续无数据请检查 Agent 配置/DB 连接。</div>
+      <EmptyState>{data.message || '暂无数据'}</EmptyState>
     </div>
   );
   const rows = data.rows || [];
@@ -60,10 +59,6 @@ export function DbDeepPanel({ dbId, kind }: { dbId: number; kind: DeepKind }) {
           </table>
         </div>
       )}
-      <div className="form-hint">
-        SQL 文本仅作为纯文本数据安全展示；长文本已由采集代理截断到安全长度。
-        本页展示 DM8 实例视图原始列数据。
-      </div>
     </div>
   );
 }

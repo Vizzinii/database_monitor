@@ -111,10 +111,6 @@ export function NewMetricsTable({ target, latest, live, testId }: { target: 'HOS
           </tbody>
         </table>
       </div>
-      <div className="form-hint">
-        扩展指标标签优先取自后端指标目录，接口不可用时使用本地默认定义。
-        没有样本的指标显示 <code>—</code>（不显示默认 0 值）；主机/数据库失联或禁用时同样不显示过期缓存。
-      </div>
     </>
   );
 }
@@ -174,7 +170,6 @@ export function TrendSection(props: {
             {STEP_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
-        <span className="trend-source">数据源 <code>GET /api/metrics/query</code> · avg/min/max/样本计数</span>
       </div>
       <div className="trend-row">
         {specs.map((s) => (
@@ -326,7 +321,6 @@ export function TrendCard(props: {
         <span>样本 {sampleCount}</span>
       </div>
       {errorBuckets > 0 && <div className="trend-warn">含采集异常的桶 {errorBuckets} 个（ERROR/NO_DATA 不计入数值统计）</div>}
-      {points.length === 0 && <div className="trend-empty-note">所选范围内没有汇总点（空档不造点，显示 —）</div>}
     </div>
   );
 }

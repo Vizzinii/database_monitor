@@ -58,10 +58,6 @@ export default function AlertTemplatesPage() {
           <div className="toolbar-spacer" />
           {canManage && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="template-add-btn">新建模板</button>}
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          模板是告警阈值规则集合；告警配置把模板绑定到主机 / 数据库 / 进程资源后，系统自动生成对应规则并评估。
-          当前版本按<strong>单样本 last</strong> 判定（windowSec 必须为 0、aggFunc 必须为 last）。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && (
@@ -234,7 +230,6 @@ function TemplateDialog({ template, catalog, onClose, onSaved }: {
           </div>
         </div>
       ))}
-      <div className="form-hint">规则修改/模板启停会清空对应配置规则的连续计数并保留活动事件；模板停用会关闭其配置生成的活动事件。</div>
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>
   );

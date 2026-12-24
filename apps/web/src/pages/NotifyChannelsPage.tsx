@@ -45,11 +45,6 @@ export default function NotifyChannelsPage() {
           <div className="toolbar-spacer" />
           {canManage && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="channel-add-btn">新建渠道</button>}
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          支持 SMTP 与 Webhook。含口令/secret 的配置用主密钥（用途 notify-channel）加密落库，GET 只返回掩码，日志/审计/通知记录不出现明文。
-          默认禁止内网/回环目标（SSRF 防护）；确认为受信内网通知目标才勾选“允许内网地址”。
-          通知为异步 outbox：事件状态转换事务中入队（事件×渠道×转换唯一去重），后台每 5s 发送，失败指数退避重试。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && (
@@ -184,7 +179,6 @@ function ChannelDialog({ channel, onClose, onSaved }: { channel: NotifyChannel |
         <label className="check-label"><input type="checkbox" checked={allowPrivate} onChange={(e) => setAllowPrivate(e.target.checked)} /><span>允许内网/回环地址（SSRF 防护例外，确认是受信目标才勾选）</span></label>
       </div>
       {testNote && <div className="form-hint">{testNote}</div>}
-      <div className="form-hint">保存后可在列表使用“测试发送”。测试发送会写一条通知记录（transition=TEST）。</div>
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>
   );

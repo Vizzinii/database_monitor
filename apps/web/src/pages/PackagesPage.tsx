@@ -51,7 +51,6 @@ export default function PackagesPage() {
           <div className="toolbar-spacer" />
           {canManage && <button type="button" className="btn btn-primary" data-testid="package-upload-btn" onClick={() => setUploading(true)}>上传资源包</button>}
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>采集代理安装包与资源文件。上传写入 SHA-256、版本/平台/架构标签；下载走鉴权接口；删除操作记录审计日志。</div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && <div className="card table-card"><div className="table-scroll"><table className="table" data-testid="packages-table">

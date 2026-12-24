@@ -167,12 +167,6 @@ export default function DatabasesPage() {
                 </tbody>
               </table>
             </div>
-            <div className="table-foot-note">
-              数据来自 Agent 周期上报的最新 OK 样本（未采项以 <code>—</code>/<code>--</code> 标记，不显示默认 0 值）。
-              “缓冲池命中率 / 内存池占用率 / 重做日志使用率 / 活跃事务”按实际采集展示（未采显示 <code>—</code>）。
-              数据库失联阈值 <code>db_invalid_time</code>（默认 300s）：超过阈值未收到上报显示“未知”，数值显示“—”。
-              “健康度”暂未提供评分口径，显示 <code>--</code>。
-            </div>
           </div>
         )}
       </div>
@@ -396,7 +390,6 @@ function DbInstanceDialog({ item, hosts, onClose, onSaved }: { item: DbInstance 
               ))}
             </div>
           )}
-          <div className="form-hint">采集频率与告警规则分层存储；保存后全局配置版本 +1，Agent 下一周期按新频率采集。</div>
         </div>
       </div>
 
@@ -406,7 +399,7 @@ function DbInstanceDialog({ item, hosts, onClose, onSaved }: { item: DbInstance 
         </div>
       )}
       {editing && test && !password && !test.running && (
-        <div className="form-hint">测试使用的是<strong>已保存</strong>的凭据与连接信息（口令不回显）。修改地址/端口/用户名后如需按新值测试，请重新输入密码。</div>
+        <div className="form-hint">测试使用已保存的凭据；修改地址/端口/用户名后如需按新值测试，请重新输入密码。</div>
       )}
 
       {test && (
@@ -424,9 +417,7 @@ function DbInstanceDialog({ item, hosts, onClose, onSaved }: { item: DbInstance 
         </div>
       )}
 
-      <div className="form-unsupported" data-testid="db-unsupported-fields">
-        <strong>支持范围说明：</strong>当前仅支持 DM8 单实例（站点类型 DB），暂不提供扩展口令、启动命令、备份扫描路径、自动拉起、扩展配置及集群配置项。
-      </div>
+      <div className="form-unsupported" data-testid="db-unsupported-fields">仅支持 DM8 单实例（站点类型 DB）。</div>
       {err && <div className="form-error" role="alert" data-testid="db-form-error">{err}</div>}
     </Modal>
   );

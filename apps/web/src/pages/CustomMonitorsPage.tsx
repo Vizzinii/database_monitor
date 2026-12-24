@@ -40,10 +40,6 @@ export default function CustomMonitorsPage() {
           <span className="small muted">脚本执行开关：{data?.scriptEnabled ? '已开启' : '关闭（默认）'}</span>
           {canManage && <button type="button" className="btn btn-primary" data-testid="custom-add-btn" onClick={() => setEditing(null)}>新建监控</button>}
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          SQL 与脚本都由目标主机上的 Agent 执行（平台通过 configVersion 下发定义，结果走 /agent/custom-results）；
-          平台不直接连接目标库。SQL 使用平台下发的数据库凭据，仅允许只读 SELECT/WITH；脚本类需管理员在系统配置开启 agent_script_enabled。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && <div className="card table-card"><div className="table-scroll"><table className="table" data-testid="custom-monitors-table">

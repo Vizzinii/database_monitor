@@ -36,10 +36,6 @@ export default function NotifyRecordsPage() {
           </div>
           <div className="toolbar-spacer" />
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          状态：PENDING → SENDING → SENT / FAILED；失败按 attempts 指数退避（notify_retry_base_sec），达到 notify_max_attempts 后为最终 FAILED，可点“重试”重置。
-          记录按 事件×渠道×状态转换 唯一去重（DEDUP_KEY），重启后续发 PENDING/到期记录。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && (

@@ -179,7 +179,6 @@ export default function DatabaseDetailPage() {
                 ))}
               </tbody>
             </table>
-            <div className="form-hint">采集频率修改入口：数据库列表 → 编辑 → 监控配置。</div>
             <div className="card-title" style={{ marginTop: 18 }}>活动告警</div>
             {activeAlerts.length === 0 ? <EmptyState>暂无活动告警</EmptyState> : (
               <ul className="active-alert-list">
@@ -217,10 +216,6 @@ export default function DatabaseDetailPage() {
           </div>
           {/* W1.4 新指标（内存/重做/事务等）：按真实样本展示，未采显示 — */}
           <NewMetricsTable target="DB" latest={L} live={live} testId="db-w1-metric-table" />
-          <div className="form-hint">
-            基础表展示 20 项核心数据库指标；内存/缓冲池、重做日志、事务/锁等扩展指标在“扩展指标”表中展示，
-            已采集指标按实际数据呈现，未采项显示 <code>—</code>，不展示默认 0 值。
-          </div>
         </section>
 
         <div className="detail-grid">

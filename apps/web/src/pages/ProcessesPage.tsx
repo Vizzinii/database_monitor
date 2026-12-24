@@ -54,11 +54,6 @@ export default function ProcessesPage() {
           <div className="toolbar-spacer" />
           {canManage && <button type="button" className="btn btn-primary" onClick={() => setEditing(null)} data-testid="process-add-btn">登记进程</button>}
         </div>
-        <div className="form-hint" style={{ marginBottom: 10 }}>
-          Linux Agent 经 /proc 只读采集：匹配主机下受管进程的存在性、CPU、内存占用率、线程数、运行时长。
-          多个匹配时选择<strong>启动最早</strong>的进程（同 starttime 取最小 PID）；进程不存在为 exists=0（未运行），主机失联为未知（不误报）。
-          仅监控，不提供启停/重启。进程告警目标类型 PROCESS，复用主机对象授权（主机授权自动覆盖其进程）。
-        </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
         {data && (
@@ -164,7 +159,6 @@ function ProcessDialog({ process, hosts, defaultHostId, onClose, onSaved }: {
         <div><label className="check-label"><input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /><span>启用</span></label>
           <input className="input" style={{ marginTop: 6 }} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="说明（可选）" /></div>
       </div>
-      <div className="form-hint">多个匹配时按“启动最早（starttime 最小）→ PID 最小”选择主进程。进程不存在为 exists=0(OK)，其他指标 NO_DATA；/proc 读取失败则整族 ERROR。</div>
       {err && <div className="form-error" role="alert">{err}</div>}
     </Modal>
   );
@@ -191,7 +185,6 @@ function ProcessDetail({ p, onClose }: { p: ProcessDef; onClose: () => void }) {
             <td className="small err-text">{s?.error || ''}</td></tr>);
         })}</tbody>
       </table>
-      <div className="form-hint">历史趋势：GET /api/metrics/query?resourceType=PROCESS&amp;resourceId={p.id}&amp;metric=process.cpu.usage_percent</div>
     </Modal>
   );
 }
