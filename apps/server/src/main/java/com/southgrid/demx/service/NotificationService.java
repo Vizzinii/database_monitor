@@ -291,7 +291,7 @@ public class NotificationService {
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "demx.test");
-        payload.put("message", "DEMX 通知渠道测试");
+        payload.put("message", "南网数据库监控平台软件 通知渠道测试");
         payload.put("channel", ch.name());
         payload.put("occurredAt", times.isoNow());
         String body;

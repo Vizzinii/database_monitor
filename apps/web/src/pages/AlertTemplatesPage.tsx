@@ -60,7 +60,7 @@ export default function AlertTemplatesPage() {
         </div>
         <div className="form-hint" style={{ marginBottom: 10 }}>
           模板是告警阈值规则集合；告警配置把模板绑定到主机 / 数据库 / 进程资源后，系统自动生成对应规则并评估。
-          当前版本按<strong>单样本 last</strong> 判定（windowSec 必须为 0、aggFunc 必须为 last）；窗口聚合/复合条件按计划为 P1 增量，未声称支持。
+          当前版本按<strong>单样本 last</strong> 判定（windowSec 必须为 0、aggFunc 必须为 last）。
         </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}

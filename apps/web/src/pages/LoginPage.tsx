@@ -4,6 +4,7 @@ import { authApi } from '../api';
 import { loginErrorText } from '../auth';
 import { Spinner } from '../ui';
 import { IconLock, IconUser } from '../Icons';
+import { BrandLogo } from '../BrandLogo';
 
 /**
  * 登录页（对齐 W0-A 01-login.png 的布局字段：左品牌区 + 右登录卡片，账号/密码/登录按钮，底部链接）。
@@ -52,10 +53,10 @@ export default function LoginPage({ onLoggedIn }: { onLoggedIn: () => Promise<vo
     <div className="login-page">
       <div className="login-brand">
         <div className="login-logo-row">
-          <span className="login-logo-mark">D</span>
-          <span className="login-logo-text">DEMX</span>
+          <BrandLogo size={32} />
+          <span className="login-logo-text">南网数据库监控平台软件</span>
           <span className="login-logo-divider" />
-          <span className="login-logo-sub">自研数据库监控平台</span>
+          <span className="login-logo-sub">V1.0</span>
         </div>
         <div className="login-art" aria-hidden="true">
           <div className="art-grid" />
@@ -64,15 +65,17 @@ export default function LoginPage({ onLoggedIn }: { onLoggedIn: () => Promise<vo
           <div className="art-tile t3" />
           <div className="art-tile t4" />
           <div className="art-core">
-            <div className="art-core-inner">DB</div>
+            <div className="art-core-inner">
+              <BrandLogo size={88} />
+            </div>
             <div className="art-ring r1" />
             <div className="art-ring r2" />
           </div>
         </div>
-        <div className="login-art-caption">主机与数据库监控 · 真实采集 · 阈值告警</div>
+        <div className="login-art-caption">主机与数据库监控 · 实时采集 · 阈值告警</div>
       </div>
       <div className="login-card">
-        <h1 className="login-title">数据库监控平台</h1>
+        <h1 className="login-title">南网数据库监控平台软件</h1>
         <form onSubmit={submit} noValidate>
           <label className="login-field">
             <span className="login-field-icon"><IconUser size={18} /></span>
@@ -92,7 +95,7 @@ export default function LoginPage({ onLoggedIn }: { onLoggedIn: () => Promise<vo
         </form>
       </div>
       <div className="login-footer">
-        <span>文档</span><span>官网</span><span>服务社区</span><span>DEMX V0.2.0</span>
+        <span>南网数据库监控平台软件</span><span>V1.0</span>
       </div>
     </div>
   );

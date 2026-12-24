@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DEMX W4 平台升级（备份→停服→替换 jar→启动→健康检查→失败自动回滚 jar/配置）。
+# 南网数据库监控平台软件升级脚本（备份→停服→替换 jar→启动→健康检查→失败自动回滚 jar/配置）。
 # 数据库迁移只向前：升级前先 dexp 备份 schema。若迁移失败，需用 restore-platform.sh --restore-db 还原升级前数据库备份。
 set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do case "$1" in
   -h|--help) usage; exit 0 ;; *) echo "未知参数: $1" >&2; usage >&2; exit 2 ;; esac; done
 [ -n "$ROOT" ] || demx_die '找不到已安装目录（用 --install-dir 指定）'
 ROOT=$(readlink -m "$ROOT")
-[ -f "$ROOT/config/server.env" ] && [ -f "$ROOT/app/southgrid-dem-server.jar" ] || demx_die "$ROOT 不是 DEMX 平台安装目录（缺 config/server.env 或 app jar）"
+[ -f "$ROOT/config/server.env" ] && [ -f "$ROOT/app/southgrid-dem-server.jar" ] || demx_die "$ROOT 不是平台安装目录（缺 config/server.env 或 app jar）"
 [ -n "$NEWJAR" ] || demx_die '缺少 --jar NEW.jar'
 NEWJAR=$(readlink -f "$NEWJAR" 2>/dev/null || true); [ -f "$NEWJAR" ] || demx_die "新 jar 不存在: $NEWJAR"
 [ -n "$SCRIPTS_DIR" ] || SCRIPTS_DIR="$SCRIPT_DIR/../../deploy/server"

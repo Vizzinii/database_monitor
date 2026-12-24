@@ -164,7 +164,7 @@ export default function AlertsPage() {
             <div className="table-foot-note">
               状态机：命中连续计数（首次不报警）→ 第 N 次（且满足持续时间）创建一条“活动”事件 → 重复命中只更新同一条（不新建）→
               正常非命中样本自动“已恢复”；采集失败（ERROR）与无数据（NO_DATA）不参与评估：不误报、不消警。
-              W2 处置：认领（ACTIVE/IGNORED → ACKNOWLEDGED）· 忽略（ACTIVE/ACKNOWLEDGED → IGNORED）· 关闭（未恢复 → CLOSED 终态）。
+              处置操作：认领（ACTIVE/IGNORED → ACKNOWLEDGED）· 忽略（ACTIVE/ACKNOWLEDGED → IGNORED）· 关闭（未恢复 → CLOSED 终态）。
               非法状态转换返回 409。关闭后条件恢复只清零连续计数，不自动重新打开；已恢复/已关闭事件保留完整历史。
             </div>
           </div>

@@ -45,7 +45,7 @@ public class ApiController {
     public ResponseEntity<Map<String, Object>> health() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("status", "UP");
-        m.put("version", "0.1.0");
+        m.put("version", "1.0.0");
         m.put("time", times.isoNow());
         try {
             Integer one = jdbc.queryForObject("SELECT 1 FROM DUAL", Integer.class);

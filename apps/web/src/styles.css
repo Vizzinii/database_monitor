@@ -1,6 +1,5 @@
 /* ==========================================================================
-   W0-B 阶段二前端样式：按 W0-A 官方截图对齐布局、颜色、字号、状态标识（浅色主题）
-   深色主题不做（记录为 W1）
+   前端基础样式：统一设计变量、布局、颜色、字号与状态标识
    ========================================================================== */
 :root {
   color-scheme: light;
@@ -68,13 +67,13 @@ h1, h2, h3 { margin: 0; }
 .login-brand { position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; }
 .login-logo-row { position: absolute; left: 40px; top: 30px; display: flex; align-items: center; gap: 9px; }
 .login-logo-mark { width: 28px; height: 28px; border-radius: 6px; background: linear-gradient(135deg, #6b5ce7, #2f6bff); color: #fff; font-weight: 800; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; }
-.login-logo-text { font-size: 19px; font-weight: 800; letter-spacing: 1px; color: #1b2a55; }
+.login-logo-text { font-size: 17px; font-weight: 700; letter-spacing: 0.4px; color: #1b2a55; }
 .login-logo-divider { width: 1px; height: 16px; background: #c2cbde; margin: 0 4px; }
 .login-logo-sub { font-size: 12px; color: #66738f; }
 .login-art { position: absolute; left: 12%; top: 27%; width: 460px; height: 380px; }
 .art-grid { position: absolute; inset: -40px; background-image: linear-gradient(#dfe8f8 1px, transparent 1px), linear-gradient(90deg, #dfe8f8 1px, transparent 1px); background-size: 44px 44px; transform: perspective(600px) rotateX(55deg) rotateZ(-24deg); opacity: 0.75; mask-image: radial-gradient(closest-side, #000 30%, transparent 88%); -webkit-mask-image: radial-gradient(closest-side, #000 30%, transparent 88%); }
 .art-core { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: 150px; height: 150px; }
-.art-core-inner { width: 100%; height: 100%; border-radius: 34px; background: linear-gradient(140deg, #7fb3ff 0%, #2f6bff 48%, #6d4fe8 100%); box-shadow: 0 30px 50px -18px rgba(47, 107, 255, 0.55), inset 0 2px 0 rgba(255, 255, 255, 0.5); color: #fff; font-weight: 800; font-size: 40px; letter-spacing: 2px; display: flex; align-items: center; justify-content: center; transform: perspective(500px) rotateX(18deg) rotateY(-24deg); }
+.art-core-inner { width: 100%; height: 100%; border-radius: 34px; background: linear-gradient(140deg, #eff6ff 0%, #dbeafe 48%, #cffafe 100%); box-shadow: 0 30px 50px -18px rgba(37, 99, 235, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.8); display: flex; align-items: center; justify-content: center; transform: perspective(500px) rotateX(18deg) rotateY(-24deg); border: 1px solid rgba(255, 255, 255, 0.85); }
 .art-ring { position: absolute; border-radius: 50%; border: 8px solid rgba(47, 107, 255, 0.25); }
 .art-ring.r1 { width: 250px; height: 90px; left: 50%; top: 88%; transform: translateX(-50%); border-color: rgba(47, 107, 255, 0.32); border-top-color: transparent; }
 .art-ring.r2 { width: 310px; height: 116px; left: 50%; top: 98%; transform: translateX(-50%); border-color: rgba(122, 88, 217, 0.22); border-top-color: transparent; }
@@ -85,7 +84,7 @@ h1, h2, h3 { margin: 0; }
 .art-tile.t4 { width: 32px; height: 32px; left: 86px; top: 270px; background: linear-gradient(140deg, #d3f3ff, #79c7f2); }
 .login-art-caption { position: absolute; left: 12%; top: calc(27% + 400px); width: 460px; text-align: center; color: #7181a3; font-size: 12px; letter-spacing: 2px; }
 .login-card { position: relative; z-index: 2; margin-left: 24%; width: 436px; background: #fff; border-radius: 10px; padding: 44px 38px 42px; box-shadow: 0 18px 50px -16px rgba(37, 63, 130, 0.22); }
-.login-title { text-align: center; font-size: 26px; font-weight: 700; letter-spacing: 1px; margin-bottom: 34px; color: #172033; }
+.login-title { text-align: center; font-size: 22px; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 34px; color: #172033; }
 .login-field { display: flex; align-items: center; gap: 10px; height: 48px; border: 1px solid #d7dbe4; border-radius: 4px; padding: 0 14px; margin-bottom: 18px; background: #f7f8fa; transition: border-color 0.15s, box-shadow 0.15s; }
 .login-field:focus-within { border-color: var(--blue); background: #fff; box-shadow: 0 0 0 2px rgba(47, 107, 255, 0.12); }
 .login-field-icon { color: #7f8aa0; display: inline-flex; }
@@ -117,7 +116,9 @@ h1, h2, h3 { margin: 0; }
 .rail-avatar { width: 28px; height: 28px; border-radius: 50%; background: #dbe6ff; color: var(--blue); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
 .main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar { height: var(--topbar); flex: 0 0 var(--topbar); background: #fff; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 22px 0 14px; justify-content: space-between; }
-.topbar-crumb { color: var(--text-2); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--line); margin-left: 4px; }
+.topbar-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.topbar-brand { color: var(--text); font-size: 14px; font-weight: 700; letter-spacing: 0.3px; white-space: nowrap; }
+.topbar-crumb { color: var(--text-2); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--border); margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-right { display: flex; align-items: center; gap: 10px; }
 .refresh-time { color: var(--text-2); font-size: 12px; margin-right: 4px; }
 .content { flex: 1; overflow-y: auto; overflow-x: hidden; background: var(--bg); }
@@ -399,7 +400,7 @@ select.input { padding-right: 24px; }
   .freq-grid { grid-template-columns: 1fr; }
 }
 
-/* 主机列表列宽紧凑化：1600px 视口下操作列完整可见（对齐官方 05-host-monitor.png） */
+/* 主机列表列宽紧凑化：1600px 视口下操作列完整可见 */
 .host-table td, .host-table th { font-size: 12px; }
 .host-table .metric-cell-bar { min-width: 86px; }
 .host-table .metric-cell-bar .pbar { width: 54px; flex: 0 0 54px; }

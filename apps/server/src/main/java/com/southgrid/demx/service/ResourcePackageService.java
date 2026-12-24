@@ -33,7 +33,7 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * W3.5 资源包：multipart 上传（大小上限、文件名清洗、临时文件+哈希）、列表、鉴权流式下载、删除。
  * 文件保存于 ${demx.data-dir}/packages/<uuid>.bin；数据库只存元数据与 SHA-256；重启可读。
- * 只接受自研 Agent 安装包/资源，不接入官方 DEM 资产；W4.3 的升级流程从本表消费（W3 不实现升级）。
+ * 只接受平台 Agent 安装包/资源；升级流程从本表消费。
  */
 @Service
 public class ResourcePackageService {

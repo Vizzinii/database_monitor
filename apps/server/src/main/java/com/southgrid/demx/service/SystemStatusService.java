@@ -47,7 +47,7 @@ public class SystemStatusService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("serverTime", times.isoNow());
         out.put("uptimeSec", (System.currentTimeMillis() - startedAt) / 1000L);
-        out.put("platformVersion", "0.1.0");
+        out.put("platformVersion", "1.0.0");
 
         // database
         Map<String, Object> db = new LinkedHashMap<>();

@@ -1,11 +1,11 @@
-# DEMX Agent 配置模板（Windows；install.ps1 生成 conf\agent.properties，UTF-8，ACL 收紧）
+# 南网数据库监控平台软件 Agent 配置模板（Windows；install.ps1 生成 conf\agent.properties，UTF-8，ACL 收紧）
 # 平台完整 base URL，不带 /dem 后缀
 server.url=http://127.0.0.1:18080
 # 首次注册安装密钥（由平台侧 DEMX_ENROLL_KEY 提供）
 agent.enroll.key=__ENROLL_KEY__
 # 本机 Agent 身份密钥：install.ps1 用加密随机数生成 32 位十六进制；平台只存哈希与掩码
 agent.key=__AGENT_KEY__
-agent.version=0.1.0
+agent.version=1.0.0
 # 本地初始节拍；注册后以平台返回的 heartbeatIntervalSec / reportIntervalSec 为准
 heartbeat.interval.sec=15
 report.interval.sec=1

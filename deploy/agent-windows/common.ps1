@@ -1,4 +1,4 @@
-# DEMX Agent Windows common helpers. Dot-source this file from other scripts.
+# Monitor Agent Windows common helpers. Dot-source this file from other scripts.
 # NOTE: keep all *.ps1 ASCII-only so Windows PowerShell 5.1 (ANSI default) reads them correctly.
 
 function Get-DemxAgentHome {
@@ -138,7 +138,7 @@ function Stop-DemxAgentProcess {
         Start-Sleep -Milliseconds 200
     }
     if (Get-Process -Id $agentPid -ErrorAction SilentlyContinue) {
-        throw ('DEMX agent (pid ' + $agentPid + ') did not stop within ' + $TimeoutSeconds + ' seconds')
+        throw ('Monitor agent (pid ' + $agentPid + ') did not stop within ' + $TimeoutSeconds + ' seconds')
     }
     Remove-Item -LiteralPath (Join-Path $runDir 'agent.pid') -Force -ErrorAction SilentlyContinue
     return $true

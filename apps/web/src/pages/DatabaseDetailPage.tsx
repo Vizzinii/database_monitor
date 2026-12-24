@@ -218,8 +218,8 @@ export default function DatabaseDetailPage() {
           {/* W1.4 新指标（内存/重做/事务等）：按真实样本展示，未采显示 — */}
           <NewMetricsTable target="DB" latest={L} live={live} testId="db-w1-metric-table" />
           <div className="form-hint">
-            W0-B 既有 20 项指标保持原表结构；W1 新增的数据库内存/缓冲池、重做日志、事务/锁（以及主机磁盘读等待/磁盘写等待）在“W1 新指标”表展示，
-            已补指标按真实采集显示，未补/未采显示 <code>—</code>，不展示假 0。数据库级 CPU 使用率 / 磁盘读 / 磁盘写 / 网络读 / 网络写 / QPS(IN PL/SQL) / 健康度仍未实现，差异保留至 W2/W3。
+            基础表展示 20 项核心数据库指标；内存/缓冲池、重做日志、事务/锁等扩展指标在“扩展指标”表中展示，
+            已采集指标按实际数据呈现，未采项显示 <code>—</code>，不展示默认 0 值。
           </div>
         </section>
 

@@ -233,7 +233,7 @@ public class DemV2Controller {
             }
             if (stage == null) {
                 return envelope(HttpStatus.NOT_IMPLEMENTED, "NOT_IMPLEMENTED",
-                    "action " + action + " 未在本平台 DEM API v2 兼容层实现（不支持，不返回伪成功）", null, "-", start);
+                    "action " + action + " 未在本平台开放接口 v2 实现（不支持，不返回伪成功）", null, "-", start);
             }
             if (NO_AUTH_ACTIONS.contains(action)) {
                 if (!"sysconfig".equalsIgnoreCase(domain)) {
@@ -518,7 +518,7 @@ public class DemV2Controller {
                 data.put("key", type);
                 data.put("name", type);
                 data.put("type", type);
-                data.put("description", "DEMX 自研指标目录（MetricCatalog）");
+                data.put("description", "南网数据库监控平台软件指标目录（MetricCatalog）");
                 data.put("metricGroups", gg);
                 yield data;
             }
@@ -864,12 +864,12 @@ public class DemV2Controller {
     private void rejectUnsupportedDatabaseFields(Map<String, Object> p) {
         for (String k : List.of("backupSeachPath", "startParam", "config")) {
             if (text(p, k) != null || p.get("__body_" + k) != null) {
-                throw ApiException.badRequest("UNSUPPORTED_PARAMETER", "参数 " + k + " 在 DEMX DB_INSTANCE 模型无对应字段，不能假成功");
+                throw ApiException.badRequest("UNSUPPORTED_PARAMETER", "参数 " + k + " 在平台 DB_INSTANCE 模型无对应字段，不能假成功");
             }
         }
         Boolean autoRestart = boolParam(p, "autoRestart");
         if (Boolean.TRUE.equals(autoRestart)) {
-            throw ApiException.badRequest("UNSUPPORTED_PARAMETER", "autoRestart 在 DEMX 无对应能力，不能假成功");
+            throw ApiException.badRequest("UNSUPPORTED_PARAMETER", "autoRestart 在平台无对应能力，不能假成功");
         }
     }
 
@@ -1070,7 +1070,7 @@ public class DemV2Controller {
                     if ("CLOSED".equals(st) || "RESOLVED".equals(st)) {
                         continue;
                     }
-                    alertPlatform.close(id, new EventActionRequest("DEM API markAlertHistories"));
+                    alertPlatform.close(id, new EventActionRequest("API v2 markAlertHistories"));
                     changed++;
                 }
                 Map<String, Object> out = new LinkedHashMap<>();
@@ -1183,7 +1183,7 @@ public class DemV2Controller {
             throw ApiException.badRequest("请求体必须为 JSON 对象");
         }
         if (body.hasNonNull("gid") && body.get("gid").asLong(0) != 0) {
-            throw ApiException.badRequest("告警模板分组 gid 不支持（DEMX 模板无分组；仅接受 0）");
+            throw ApiException.badRequest("告警模板分组 gid 不支持（平台模板无分组；仅接受 0）");
         }
         String name = jsonText(body, "name");
         if (name == null) {
@@ -1257,7 +1257,7 @@ public class DemV2Controller {
                 throw ApiException.badRequest("rules[" + i + "].itemId 必填");
             }
             if (item.isNumber()) {
-                throw ApiException.badRequest("rules[" + i + "].itemId 必须使用 getAlertRuleItems 返回的指标 key（DEMX id 为字符串 key）");
+                throw ApiException.badRequest("rules[" + i + "].itemId 必须使用 getAlertRuleItems 返回的指标 key（id 为字符串 key）");
             }
             String metric = item.asText("").trim();
             JsonNode v2 = r.get("value2");
@@ -1319,7 +1319,7 @@ public class DemV2Controller {
             case "warn", "warning" -> "WARN";
             case "info" -> "INFO";
             case "trivial" -> "INFO";
-            default -> throw ApiException.badRequest("rules[" + i + "].level 仅支持 critical/info/trivial（DEMX 另接受 warn）");
+            default -> throw ApiException.badRequest("rules[" + i + "].level 仅支持 critical/info/trivial（另接受 warn）");
         };
     }
 
@@ -1523,7 +1523,7 @@ public class DemV2Controller {
         for (String k : List.of("email", "phone", "description")) {
             if (text(p, k) != null) {
                 throw ApiException.badRequest("UNSUPPORTED_PARAMETER",
-                    "字段 " + k + " 在 DEMX USER 模型无对应列，不能假成功（未落库）");
+                    "字段 " + k + " 在平台 USER 模型无对应列，不能假成功（未落库）");
             }
         }
     }

@@ -15,7 +15,7 @@ $HomeDir = Get-DemxAgentHome -InstallDir $InstallDir -ScriptRootPath $PSScriptRo
 $startScript = Join-Path $HomeDir 'bin\start.ps1'
 $jar = Join-Path $HomeDir 'demx-agent.jar'
 $conf = Join-Path $HomeDir 'conf\agent.properties'
-foreach ($f in @($startScript, $jar, $conf)) { if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw ('Not an installed DEMX agent (missing ' + $f + ')') } }
+foreach ($f in @($startScript, $jar, $conf)) { if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw ('Not an installed monitor agent (missing ' + $f + ')') } }
 
 $isAdmin = Test-DemxAdmin
 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -33,7 +33,7 @@ if ($isAdmin) {
     $mode = 'AtLogOn (current user, limited; non-admin mode)'
 }
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount $RestartCount -RestartInterval (New-TimeSpan -Minutes 1)
-Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'DEMX Agent (outbound only)' -Force | Out-Null
+Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Description 'Monitor Agent (outbound only)' -Force | Out-Null
 $runDir = Join-Path $HomeDir 'run'
 if (-not (Test-Path -LiteralPath $runDir)) { New-Item -ItemType Directory -Force -Path $runDir | Out-Null }
 Write-DemxUtf8File -Path (Join-Path $runDir 'task-name.txt') -Text $TaskName

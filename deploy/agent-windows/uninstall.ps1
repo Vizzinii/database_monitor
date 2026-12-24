@@ -16,7 +16,7 @@ foreach ($f in $forbidden) {
     if ($f -and ($full -ieq ([System.IO.Path]::GetFullPath($f).TrimEnd('\')))) { throw ('Refusing to uninstall from protected directory: ' + $full) }
 }
 $manifest = Join-Path $full 'install-manifest.txt'
-if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw ('Not a DEMX agent install directory (install-manifest.txt missing): ' + $full) }
+if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw ('Not a monitor agent install directory (install-manifest.txt missing): ' + $full) }
 
 $taskFile = Join-Path (Join-Path $full 'run') 'task-name.txt'
 if (-not $TaskName -and (Test-Path -LiteralPath $taskFile -PathType Leaf)) { $TaskName = ([System.IO.File]::ReadAllText($taskFile)).Trim() }
@@ -61,4 +61,4 @@ foreach ($sub in @('bin', 'lib', 'conf', 'data', 'logs', 'run')) {
     if ((Test-Path -LiteralPath $p -PathType Container) -and -not (Get-ChildItem -LiteralPath $p -Force | Select-Object -First 1)) { Remove-Item -LiteralPath $p -Force }
 }
 if ((Test-Path -LiteralPath $full -PathType Container) -and -not (Get-ChildItem -LiteralPath $full -Force | Select-Object -First 1)) { Remove-Item -LiteralPath $full -Force }
-Write-Output ('DEMX agent uninstalled from ' + $full + ' (' + $removed + ' installed files removed)')
+Write-Output ('Monitor agent uninstalled from ' + $full + ' (' + $removed + ' installed files removed)')

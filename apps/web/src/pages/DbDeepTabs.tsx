@@ -61,8 +61,8 @@ export function DbDeepPanel({ dbId, kind }: { dbId: number; kind: DeepKind }) {
         </div>
       )}
       <div className="form-hint">
-        SQL 文本仅作为数据展示（React 文本节点转义，不使用 dangerouslySetInnerHTML）；长文本已由 Agent 截断到安全长度。
-        本页仅展示 DM8 实机视图原始列，不推算官方未定义的“健康度”等评分。
+        SQL 文本仅作为纯文本数据安全展示；长文本已由采集代理截断到安全长度。
+        本页展示 DM8 实例视图原始列数据。
       </div>
     </div>
   );

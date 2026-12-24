@@ -102,7 +102,7 @@ export default function HostDetailPage() {
               <div><dt>最近心跳距今</dt><dd>{live && host.heartbeatAgeSec !== null && host.heartbeatAgeSec !== undefined ? `${host.heartbeatAgeSec}s` : '—'}</dd></div>
               <div><dt>主机 ID / Agent ID</dt><dd className="mono small">{host.id} / {host.agentId}</dd></div>
               <div><dt>告警</dt><dd>{live ? (activeAlerts.length ? `${activeAlerts.length} 条活动告警` : '无活动告警') : '—'}</dd></div>
-              <div><dt>健康度</dt><dd title="W0-B 未实现主机健康度口径，不展示假数值">--（W0-B 不提供）</dd></div>
+              <div><dt>健康度</dt><dd title="暂未提供主机健康度评分">--</dd></div>
             </dl>
             <div className="form-hint">Agent 仅主动出站（无入站端口）。主机失联阈值 <code>mf_invalid_time</code>（默认 180s）。</div>
           </section>
@@ -161,8 +161,8 @@ export default function HostDetailPage() {
           <NewMetricsTable target="HOST" latest={L} live={live} testId="host-w1-metric-table" />
 
           <div className="form-hint">
-            W0-B 既有 12 项主机指标保持原表结构；W1 新增指标（磁盘读等待/磁盘写等待等）单独展示在“W1 新指标”表中。
-            未采项显示 <code>—</code>，不显示假数据；数据库级 CPU/内存/IO 指标不在本页范围。
+            基础表展示 12 项核心主机指标；磁盘读写等待等扩展指标单独展示在“扩展指标”表中。
+            未采项显示 <code>—</code>，不展示模拟数据。
           </div>
         </section>
 

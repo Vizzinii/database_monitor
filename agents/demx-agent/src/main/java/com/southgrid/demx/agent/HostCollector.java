@@ -131,7 +131,7 @@ public class HostCollector implements HostMetricsCollector {
         out.add(AgentSample.ok(fam, "HOST", hostId, "host.uptime_seconds", round2(Math.max(0.0, b.uptimeSec)), "s"));
 
         // 8. 磁盘读写平均等待（ms/op）：/proc/diskstats 11/12 列（read/write time spent ms 累计）。
-        // 官方 DEM 该列显示为等待（非利用率/占用率）。分母为各自 I/O 完成次数增量（field 4/8）；
+        // 该指标口径为平均等待时间（非利用率/占用率）。分母为各自 I/O 完成次数增量（field 4/8）；
         // 平均每次 I/O 等待 = Δ等待毫秒 / ΔI/O 次数；计数器回退（整盘消失/重排）→ NO_DATA；Δ次数<=0 → NO_DATA。
         // 口径详见 docs/metrics/w1-metric-spec.md（DM/内核 facts 实测记录在验收证据）。
         if (b.diskReadWaitMs < a.diskReadWaitMs || b.diskWriteWaitMs < a.diskWriteWaitMs

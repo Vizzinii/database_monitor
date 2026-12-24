@@ -267,7 +267,7 @@ export default function HostsPage() {
             </div>
             <div className="table-foot-note">
               失联阈值 <code>mf_invalid_time</code>（默认 180s）：超过阈值未收到心跳，连接状态显示“未知”，数值显示“—”（不显示过期缓存）。
-              “健康度”W0-B 未采集，显示 <code>--</code>；主机级健康度口径见验收记录（W1 补齐）。
+              “健康度”暂未提供评分口径，显示 <code>--</code>。
           主机列表与资源组均按当前账号授权范围由服务端过滤；主机下仍有数据库实例时删除会被拒绝（409 HOST_HAS_DB，不级联删除数据库）；无数据库实例时会删除主机并一并注销其 Agent 注册与资源组成员关系（历史样本保留）。
             </div>
           </div>

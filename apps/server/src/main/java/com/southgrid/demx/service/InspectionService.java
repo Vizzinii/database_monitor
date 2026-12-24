@@ -750,7 +750,7 @@ public class InspectionService {
             sb.append("</td><td>").append(esc(str(r.get("elapsedMs")))).append("</td><td><pre>")
                 .append(esc(str(r.get("sql")))).append("</pre></td></tr>");
         }
-        sb.append("</tbody></table><p>报告由 DEMX 自研平台生成；所有 SQL 文本与数据库返回内容均已 HTML 转义。</p></body></html>");
+        sb.append("</tbody></table><p>报告由南网数据库监控平台软件生成；所有 SQL 文本与数据库返回内容均已 HTML 转义。</p></body></html>");
         byte[] bytes = sb.toString().getBytes(StandardCharsets.UTF_8);
         if (bytes.length > REPORT_MAX_BYTES) {
             throw new IOException("报告超过大小上限 " + REPORT_MAX_BYTES);

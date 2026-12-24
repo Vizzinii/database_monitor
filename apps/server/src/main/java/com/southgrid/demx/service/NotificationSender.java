@@ -112,7 +112,7 @@ public class NotificationSender {
             }
             expect(io.command("DATA"), 354);
             String subject = "=?UTF-8?B?" + Base64.getEncoder().encodeToString(
-                ("DEMX 告警通知 " + str(cfg.get("subjectPrefix"), "")).trim().getBytes(StandardCharsets.UTF_8))
+                ("南网数据库监控平台软件 告警通知 " + str(cfg.get("subjectPrefix"), "")).trim().getBytes(StandardCharsets.UTF_8))
                 + "?=";
             StringBuilder data = new StringBuilder();
             data.append("From: <").append(from).append(">\r\n");

@@ -63,7 +63,7 @@ public final class AgentConfig {
         this.serverUrl = trimSlash(req(p, "server.url"));
         this.agentKey = req(p, "agent.key");
         this.enrollKey = p.getProperty("agent.enroll.key", "").trim();
-        this.version = p.getProperty("agent.version", "0.1.0").trim();
+        this.version = p.getProperty("agent.version", "1.0.0").trim();
         this.heartbeatIntervalMs = seconds(p.getProperty("heartbeat.interval.sec", "15"), 15, 1, 3600) * 1000L;
         this.reportIntervalMs = seconds(p.getProperty("report.interval.sec", "1"), 1, 1, 3600) * 1000L;
         this.probePollIntervalMs = seconds(p.getProperty("probe.poll.interval.ms", "1000"), 1000, 200, 600000);

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DEMX Agent 安装脚本（离线包内执行）。
+# 南网数据库监控平台软件采集代理安装脚本（离线包内执行）。
 # 用法：sudo ./install.sh --server-url http://127.0.0.1:18080 --enroll-key <key> [--install-dir /opt/demx-agent]
 # 说明：不需要 root 时可用 --install-dir 指向当前用户可写目录（如 /home/demxdev/demx-agent）。
 set -euo pipefail
@@ -79,5 +79,5 @@ else
   chmod 600 "$CONF"
   echo "Kept existing $CONF (agent.key unchanged)"
 fi
-echo "Installed DEMX agent to $INSTALL_DIR"
+echo "Installed monitor agent to $INSTALL_DIR"
 echo "Start with: $INSTALL_DIR/bin/start.sh"

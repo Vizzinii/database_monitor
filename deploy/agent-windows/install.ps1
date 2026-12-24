@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$ServerUrl,
     [Parameter(Mandatory = $true)][string]$EnrollKey,
@@ -9,7 +9,7 @@ param(
     [string]$JavaHome = '',
     [switch]$Force
 )
-# DEMX Agent Windows offline installer.
+# Monitor Agent Windows offline installer.
 # Example: powershell -ExecutionPolicy Bypass -File install.ps1 -ServerUrl https://host:port -EnrollKey <key> -InstallDir D:\demx-agent
 $ErrorActionPreference = 'Stop'
 # install.ps1 sits at the package root; helper scripts live in bin\ inside the package.
@@ -111,7 +111,7 @@ foreach ($target in @($confDir, $confFile, $template, $dataDir)) {
 
 $enc = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $dest 'install-manifest.txt'), ((($installedRel | Select-Object -Unique) -join "`n") + "`n"), $enc)
-Write-Output ('Installed DEMX agent to ' + $dest)
+Write-Output ('Installed monitor agent to ' + $dest)
 if ($Service) {
     & (Join-Path $dest 'bin\install-service.ps1') -InstallDir $dest -TaskName $TaskName -Start
 } elseif ($Start) {

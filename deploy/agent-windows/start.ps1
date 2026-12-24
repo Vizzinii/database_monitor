@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$InstallDir = '',
     [string]$JavaHome = '',
@@ -20,7 +20,7 @@ $dataDir = Join-Path $HomeDir 'data'
 foreach ($d in @($runDir, $logDir, $dataDir)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 
 if (Test-DemxAgentRunning -HomeDir $HomeDir) {
-    Write-Output ('DEMX agent already running (pid ' + (Get-DemxAgentPid -HomeDir $HomeDir) + ')')
+    Write-Output ('Monitor agent already running (pid ' + (Get-DemxAgentPid -HomeDir $HomeDir) + ')')
     exit 0
 }
 Remove-Item -LiteralPath (Join-Path $runDir 'agent.pid') -Force -ErrorAction SilentlyContinue
@@ -86,19 +86,19 @@ while ((Get-Date) -lt $deadline) {
     if ($wrapper.HasExited) { break }
 }
 if ($agentPid -le 0) {
-    Write-Output 'DEMX agent failed to start within 15s; see log below'
+    Write-Output 'Monitor agent failed to start within 15s; see log below'
     if (Test-Path -LiteralPath $log -PathType Leaf) { Get-Content -LiteralPath $log -Tail 40 -Encoding UTF8 | Write-Output }
     if (Test-Path -LiteralPath $errLog -PathType Leaf) { Get-Content -LiteralPath $errLog -Tail 20 -Encoding UTF8 | Write-Output }
     exit 1
 }
 Start-Sleep -Milliseconds 800
 if (-not (Get-Process -Id $agentPid -ErrorAction SilentlyContinue)) {
-    Write-Output ('DEMX agent exited during startup (pid ' + $agentPid + '); see ' + $log + ' / ' + $errLog)
+    Write-Output ('Monitor agent exited during startup (pid ' + $agentPid + '); see ' + $log + ' / ' + $errLog)
     if (Test-Path -LiteralPath $log -PathType Leaf) { Get-Content -LiteralPath $log -Tail 40 -Encoding UTF8 | Write-Output }
     if (Test-Path -LiteralPath $errLog -PathType Leaf) { Get-Content -LiteralPath $errLog -Tail 20 -Encoding UTF8 | Write-Output }
     exit 1
 }
-Write-Output ('DEMX agent started (pid ' + $agentPid + '); log: ' + $log)
+Write-Output ('Monitor agent started (pid ' + $agentPid + '); log: ' + $log)
 Write-Output ('Java: ' + $java)
 
 if ($Foreground -or $TaskMode) {

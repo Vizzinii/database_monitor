@@ -89,7 +89,7 @@ export function NewMetricsTable({ target, latest, live, testId }: { target: 'HOS
 
   return (
     <>
-      <div className="card-subtitle">W1 新指标（真实采集；未采显示 —）</div>
+      <div className="card-subtitle">扩展指标（真实采集；未采显示 —）</div>
       <div className="table-scroll">
         <table className="table detail-metric-table" data-testid={testId || `${target.toLowerCase()}-w1-metric-table`}>
           <thead><tr><th>指标</th><th>指标名</th><th>最新值</th><th>单位</th><th>状态</th><th>采集时间</th><th>说明</th></tr></thead>
@@ -112,8 +112,8 @@ export function NewMetricsTable({ target, latest, live, testId }: { target: 'HOS
         </table>
       </div>
       <div className="form-hint">
-        新指标标签优先取自后端 <code>/api/metric-catalog</code>，接口不可用时使用本地契约兜底。
-        没有样本的指标显示 <code>—</code>（不显示假 0）；主机/数据库失联或禁用时同样不显示过期缓存。
+        扩展指标标签优先取自后端指标目录，接口不可用时使用本地默认定义。
+        没有样本的指标显示 <code>—</code>（不显示默认 0 值）；主机/数据库失联或禁用时同样不显示过期缓存。
       </div>
     </>
   );

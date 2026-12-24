@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 查看 DEMX 平台状态。
+# 查看南网数据库监控平台软件状态。
 set -uo pipefail
 APP_HOME="${DEMX_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 ENV_FILE="$APP_HOME/config/server.env"
@@ -25,10 +25,10 @@ CURL_TLS=()
 if [ "$HEALTH_SCHEME" = "https" ]; then CURL_TLS=(-k); fi
 PID_FILE="$APP_HOME/run/server.pid"
 if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
-  echo "DEMX platform RUNNING (pid $(cat "$PID_FILE"))"
+  echo "南网数据库监控平台软件 RUNNING (pid $(cat "$PID_FILE"))"
   curl -fsS "${CURL_TLS[@]}" --max-time 3 "$HEALTH_URL" || true
   echo
 else
-  echo "DEMX platform NOT RUNNING"
+  echo "南网数据库监控平台软件 NOT RUNNING"
   exit 1
 fi

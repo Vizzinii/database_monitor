@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DEMX 平台（Spring Boot 3 / Java 17）启动脚本 —— 测试机内存受限，显式限制堆。
+# 南网数据库监控平台软件服务端（Spring Boot 3 / Java 17）启动脚本。
 set -euo pipefail
 # 安装根目录只认调用者显式设置的 DEMX_HOME（默认 /opt/demx）；server.env 里的 DEMX_HOME 不会移动根目录。
 APP_HOME="${DEMX_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -32,7 +32,7 @@ CURL_TLS=()
 if [ "$HEALTH_SCHEME" = "https" ]; then CURL_TLS=(-k); fi
 mkdir -p "$APP_HOME/run" "$APP_HOME/logs" "$DEMX_LOG_DIR"
 if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
-  echo "DEMX platform already running (pid $(cat "$PID_FILE"))"
+  echo "南网数据库监控平台软件 already running (pid $(cat "$PID_FILE"))"
   exit 0
 fi
 if [ ! -f "$JAR" ]; then
@@ -59,16 +59,16 @@ nohup setsid "$JAVA_HOME/bin/java" \
 echo $! > "$PID_FILE"
 for _ in $(seq 1 90); do
   if curl -fsS "${CURL_TLS[@]}" --max-time 2 "$HEALTH_URL" >/dev/null 2>&1; then
-    echo "DEMX platform started (pid $(cat "$PID_FILE")) at ${HEALTH_SCHEME}://${HEALTH_HOST}:${PORT}/"
+    echo "南网数据库监控平台软件 started (pid $(cat "$PID_FILE")) at ${HEALTH_SCHEME}://${HEALTH_HOST}:${PORT}/"
     exit 0
   fi
   if ! kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
-    echo "DEMX platform process exited during startup" >&2
+    echo "南网数据库监控平台软件 process exited during startup" >&2
     tail -n 80 "$LOG" >&2 || true
     exit 1
   fi
   sleep 1
 done
-echo "DEMX platform start timed out; see $LOG" >&2
+echo "南网数据库监控平台软件 start timed out; see $LOG" >&2
 tail -n 80 "$LOG" >&2 || true
 exit 1

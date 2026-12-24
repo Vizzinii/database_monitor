@@ -31,7 +31,7 @@ export const PERMISSION_FALLBACK: PermissionInfo[] = [
   { code: 'user.manage', label: '管理用户', group: '系统治理' },
   { code: 'role.manage', label: '管理角色与授权', group: '系统治理' },
   { code: 'group.manage', label: '管理资源组', group: '系统治理' },
-  { code: 'export', label: '导出（W1 仅授权，W3 使用）', group: '导出' },
+  { code: 'export', label: '导出数据', group: '导出' },
 ];
 
 export const POLICY_TEXT = '密码 10–128 个字符，不含空白，且至少包含大写字母、小写字母、数字、特殊字符中的三类。';
@@ -183,10 +183,10 @@ export const COMMAND_TYPES: { value: string; label: string; hint: string }[] = [
   { value: 'agent.ping', label: 'agent.ping · 连通性探测', hint: '让 Agent 立即回传平台时间/版本，验证命令通道可用。' },
   { value: 'agent.sync_config', label: 'agent.sync_config · 立即同步配置', hint: '让 Agent 立刻重新拉取配置（采集频率、监控对象等）。' },
   { value: 'collect.now', label: 'collect.now · 立即采集', hint: '让 Agent 立即执行一次主机/已启用数据库采集。' },
-  { value: 'script.run', label: 'script.run · 受控脚本（W3/W4）', hint: '内联 sh 脚本，必须附带 SHA-256；增强参数 args/cwd/env/outputLimit 需 Agent exec.v2 能力。平台侧 agent_script_enabled 默认关。' },
-  { value: 'process.start', label: 'process.start · 启动受管服务（W4）', hint: '仅对本机白名单内的 systemd unit 以 argv 方式执行 systemctl start；平台与 Agent 双重白名单，默认关闭。' },
-  { value: 'process.stop', label: 'process.stop · 停止受管服务（W4）', hint: '仅对本机白名单内的 systemd unit 以 argv 方式执行 systemctl stop；平台与 Agent 双重白名单，默认关闭。' },
-  { value: 'process.restart', label: 'process.restart · 重启受管服务（W4）', hint: '仅对本机白名单内的 systemd unit 以 argv 方式执行 systemctl restart；平台与 Agent 双重白名单，默认关闭。' },
+  { value: 'script.run', label: 'script.run · 受控脚本', hint: '内联 sh 脚本，必须附带 SHA-256；增强参数 args/cwd/env/outputLimit 需 Agent exec.v2 能力。平台侧 agent_script_enabled 默认关。' },
+  { value: 'process.start', label: 'process.start · 启动受管服务', hint: '仅对本机白名单内的 systemd unit 以 argv 方式执行 systemctl start；平台与 Agent 双重白名单，默认关闭。' },
+  { value: 'process.stop', label: 'process.stop · 停止受管服务', hint: '仅对本机白名单内的 systemd unit 以 argv 方式执行 systemctl stop；平台与 Agent 双重白名单，默认关闭。' },
+  { value: 'process.restart', label: 'process.restart · 重启受管服务', hint: '仅对本机白名单内的 systemd unit 以 argv 方式执行 systemctl restart；平台与 Agent 双重白名单，默认关闭。' },
 ];
 
 export function commandTypeLabel(type?: string | null): string {

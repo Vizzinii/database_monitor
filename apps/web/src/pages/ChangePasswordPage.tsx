@@ -5,6 +5,7 @@ import { POLICY_TEXT, changePasswordErrorText, validatePassword } from '../auth'
 import type { Me } from '../types';
 import { Spinner } from '../ui';
 import { IconLock, IconShield } from '../Icons';
+import { BrandLogo } from '../BrandLogo';
 
 /**
  * 强制改密页（W1）：MUST_CHANGE_PASSWORD=1 的会话只能访问 /api/auth/me|change-password|logout。
@@ -47,10 +48,10 @@ export default function ChangePasswordPage({ me, onChanged }: { me: Me; onChange
     <div className="login-page">
       <div className="login-brand">
         <div className="login-logo-row">
-          <span className="login-logo-mark">D</span>
-          <span className="login-logo-text">DEMX</span>
+          <BrandLogo size={32} />
+          <span className="login-logo-text">南网数据库监控平台软件</span>
           <span className="login-logo-divider" />
-          <span className="login-logo-sub">自研数据库监控平台</span>
+          <span className="login-logo-sub">V1.0</span>
         </div>
       </div>
       <div className="login-card force-change" data-testid="change-password-page">
@@ -85,7 +86,7 @@ export default function ChangePasswordPage({ me, onChanged }: { me: Me; onChange
         </form>
       </div>
       <div className="login-footer">
-        <span>修改密码后需重新登录</span><span>DEMX V0.2.0</span>
+        <span>修改密码后需重新登录</span><span>南网数据库监控平台软件 V1.0</span>
       </div>
     </div>
   );

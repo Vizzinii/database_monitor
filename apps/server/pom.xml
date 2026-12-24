@@ -13,9 +13,9 @@
 
     <groupId>com.southgrid.demx</groupId>
     <artifactId>southgrid-dem-server</artifactId>
-    <version>0.1.0</version>
-    <name>SouthGrid DEMX Platform</name>
-    <description>W0-B self-developed DEM-aligned monitoring platform (Agent gateway + metadata + samples)</description>
+    <version>1.0.0</version>
+    <name>南网数据库监控平台软件</name>
+    <description>南网数据库监控平台软件服务端（采集代理网关、元数据管理、指标采集与告警）</description>
 
     <properties>
         <java.version>17</java.version>

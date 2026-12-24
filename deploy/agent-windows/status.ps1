@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 $HomeDir = Get-DemxAgentHome -InstallDir $InstallDir -ScriptRootPath $PSScriptRoot
 if (Test-DemxAgentRunning -HomeDir $HomeDir) {
     $agentPid = Get-DemxAgentPid -HomeDir $HomeDir
-    Write-Output ('DEMX agent RUNNING (pid ' + $agentPid + '); home=' + $HomeDir)
+    Write-Output ('Monitor agent RUNNING (pid ' + $agentPid + '); home=' + $HomeDir)
     $taskFile = Join-Path (Join-Path $HomeDir 'run') 'task-name.txt'
     if (Test-Path -LiteralPath $taskFile -PathType Leaf) {
         $tn = ([System.IO.File]::ReadAllText($taskFile)).Trim()
@@ -16,5 +16,5 @@ if (Test-DemxAgentRunning -HomeDir $HomeDir) {
     }
     exit 0
 }
-Write-Output ('DEMX agent NOT RUNNING; home=' + $HomeDir)
+Write-Output ('Monitor agent NOT RUNNING; home=' + $HomeDir)
 exit 1

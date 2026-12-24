@@ -87,8 +87,8 @@ public class SystemConfigService implements ApplicationRunner {
         GROUP.put("inspect_retention_days", "日常运维与安全");
         GROUP.put("custom_run_retention_days", "日常运维与安全");
         GROUP.put("batch_run_retention_days", "日常运维与安全");
-        GROUP.put("api_token_max_ttl_sec", "DEM API 兼容");
-        GROUP.put("api_token_default_ttl_sec", "DEM API 兼容");
+        GROUP.put("api_token_max_ttl_sec", "开放接口与令牌");
+        GROUP.put("api_token_default_ttl_sec", "开放接口与令牌");
         GROUP.put("job_run_log_retention_days", "日常运维与安全");
         GROUP.put("notify_max_attempts", "通知与深度监控");
         GROUP.put("notify_retry_base_sec", "通知与深度监控");

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 启动 DEMX Agent（仅主动出站；不监听任何入站端口；显式限制堆）。
+# 启动南网数据库监控平台软件采集代理（仅主动出站；不监听任何入站端口）。
 set -euo pipefail
 APP_HOME="${DEMX_AGENT_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 # R4.3：JAVA 选择顺序 DEMX_JAVA_HOME → JAVA_HOME → PATH 的 java → 硬编码回退。
@@ -19,7 +19,7 @@ LOG="$APP_HOME/logs/agent.log"
 CONF="$APP_HOME/conf/agent.properties"
 mkdir -p "$APP_HOME/run" "$APP_HOME/logs" "$APP_HOME/data"
 if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
-  echo "DEMX agent already running (pid $(cat "$PID_FILE"))"
+  echo "Monitor agent already running (pid $(cat "$PID_FILE"))"
   exit 0
 fi
 if [ ! -f "$CONF" ]; then
@@ -40,9 +40,9 @@ nohup setsid "$JAVA_HOME/bin/java" \
 echo $! > "$PID_FILE"
 sleep 2
 if kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
-  echo "DEMX agent started (pid $(cat "$PID_FILE")); log: $LOG"
+  echo "Monitor agent started (pid $(cat "$PID_FILE")); log: $LOG"
 else
-  echo "DEMX agent exited during startup; see $LOG" >&2
+  echo "Monitor agent exited during startup; see $LOG" >&2
   tail -n 40 "$LOG" >&2 || true
   exit 1
 fi

@@ -6,9 +6,9 @@
 
     <groupId>com.southgrid.demx</groupId>
     <artifactId>demx-agent</artifactId>
-    <version>0.1.0</version>
-    <name>DEMX Self-Developed Agent</name>
-    <description>W0-B minimal agent: outbound-only register, heartbeat, report, config pull, connection probes</description>
+    <version>1.0.0</version>
+    <name>南网数据库监控平台采集代理</name>
+    <description>南网数据库监控平台软件采集代理（主机与数据库监控数据采集上报）</description>
 
     <properties>
         <java.version>17</java.version>

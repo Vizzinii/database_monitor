@@ -4,6 +4,7 @@ import { api, authApi, errorMessage } from './api';
 import type { Me, SystemConfigItem } from './types';
 import { hasPermission, meRoleLabels } from './auth';
 import { IconBell, IconHelp, IconHome, IconMonitor, IconRefresh, IconSettings, IconUser } from './Icons';
+import { BrandLogo } from './BrandLogo';
 
 export type { Me } from './types';
 
@@ -200,17 +201,8 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
     <ShellCtx.Provider value={value}>
       <div className="app-shell">
         <aside className="rail" aria-label="主导航">
-          <div className="rail-logo" title="DEMX 数据库监控平台">
-            <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-              <defs>
-                <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#2b6bff" /><stop offset="1" stopColor="#14b8d4" />
-                </linearGradient>
-              </defs>
-              <rect x="1" y="1" width="32" height="32" rx="7" fill="url(#lg)" />
-              <path d="M8 24V11l4.6 6.2L17.2 11v13" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M21 24V11m0 0h4.6a5.2 5.2 0 0 1 0 10.4H21" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+          <div className="rail-logo" title="南网数据库监控平台软件">
+            <BrandLogo size={34} />
           </div>
           <nav className="rail-nav">
             <RailItem to="/" end icon={<IconHome size={22} />} label="首页" />
@@ -220,13 +212,14 @@ export function Shell({ me, onLogout }: { me: Me; onLogout: () => Promise<void> 
             {canSystem && <RailItem to={systemTo} icon={<IconSettings size={22} />} label="系统" match={['/system']} />}
           </nav>
           <div className="rail-bottom">
-            <div className="rail-mini" title="帮助：参见仓库 docs/ 与验收记录"><IconHelp size={18} /></div>
+            <div className="rail-mini" title="帮助"><IconHelp size={18} /></div>
             <div className="rail-avatar" title={`${displayName}${roleText ? `（${roleText}）` : ''}`}>{displayName.slice(0, 1).toUpperCase()}</div>
           </div>
         </aside>
         <div className="main-area">
           <header className="topbar">
             <div className="topbar-left">
+              <span className="topbar-brand">南网数据库监控平台软件</span>
               <span className="topbar-crumb">{crumbFor(location.pathname)}</span>
             </div>
             <div className="topbar-right">

@@ -47,7 +47,7 @@ export default function AlertSilencesPage() {
           {canManage && <button type="button" className="btn btn-primary" onClick={() => setCreating(true)} data-testid="silence-add-btn">新建静默</button>}
         </div>
         <div className="form-hint" style={{ marginBottom: 10 }}>
-          静默期语义（W2 契约）：<strong>只抑制通知入队</strong>，事件仍按状态机生成/更新并可在告警事件中查看。
+          静默期说明：<strong>只抑制通知入队</strong>，告警事件仍正常生成与更新并可在告警事件中查看。
           作用域：GLOBAL（全部）/ CONFIG（某告警配置）/ RESOURCE（某 HOST/DB/PROCESS 资源）。静默到期自动失效。
         </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}

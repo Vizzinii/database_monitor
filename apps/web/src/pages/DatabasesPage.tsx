@@ -109,10 +109,10 @@ export default function DatabasesPage() {
                     <th style={{ minWidth: 72 }}>QPS</th>
                     <th style={{ minWidth: 92 }}>等待任务数</th>
                     <th style={{ minWidth: 60 }}>锁数</th>
-                    <th style={{ minWidth: 96 }} title="W1.4 新指标 db.memory.buffer_pool_hit_percent（不是数据库级 CPU/内存使用率）">缓冲池命中率</th>
-                    <th style={{ minWidth: 96 }} title="W1.4 新指标 db.memory.pool_used_percent">内存池占用率</th>
-                    <th style={{ minWidth: 92 }} title="W1.4 新指标 db.redo.usage_percent">重做日志使用率</th>
-                    <th style={{ minWidth: 78 }} title="W1.4 新指标 db.trx.active_count">活跃事务</th>
+                    <th style={{ minWidth: 96 }} title="指标 db.memory.buffer_pool_hit_percent">缓冲池命中率</th>
+                    <th style={{ minWidth: 96 }} title="指标 db.memory.pool_used_percent">内存池占用率</th>
+                    <th style={{ minWidth: 92 }} title="指标 db.redo.usage_percent">重做日志使用率</th>
+                    <th style={{ minWidth: 78 }} title="指标 db.trx.active_count">活跃事务</th>
                     <th style={{ minWidth: 60 }}>告警</th>
                     <th style={{ minWidth: 64 }}>健康度</th>
                     <th style={{ minWidth: 190 }}>操作</th>
@@ -155,7 +155,7 @@ export default function DatabasesPage() {
                         <td data-metric="db.redo.usage_percent">{metricText('db.redo.usage_percent', L['db.redo.usage_percent'], live)}</td>
                         <td data-metric="db.trx.active_count">{metricText('db.trx.active_count', L['db.trx.active_count'], live)}</td>
                         <td>{live && ac > 0 ? <span className="alert-pill alert-pill-orange">{ac}</span> : <span className="muted">--</span>}</td>
-                        <td className="muted" title="W0-B 未采集健康度口径，W1 对齐；不显示假数值">--</td>
+                        <td className="muted" title="暂未提供健康度评分">--</td>
                         <td className="ops-cell">
                           <a href={`/databases/${d.id}`} onClick={(e) => { e.preventDefault(); navigate(`/databases/${d.id}`); }}>打开</a>
                           {canManage && <button type="button" className="link-btn" onClick={() => setEditing(d)}>编辑</button>}
@@ -168,11 +168,10 @@ export default function DatabasesPage() {
               </table>
             </div>
             <div className="table-foot-note">
-              数据来自 Agent 周期上报的最新 OK 样本（未采项以 <code>—</code>/<code>--</code> 标记，不显示假 0）。
-              “缓冲池命中率 / 内存池占用率 / 重做日志使用率 / 活跃事务”为 W1.4 新增数据库指标（真实样本，未采显示 <code>—</code>）；
-              数据库级 CPU/内存/磁盘/网络/QPS(IN PL/SQL) 列仍未实现（D4 保留）。
+              数据来自 Agent 周期上报的最新 OK 样本（未采项以 <code>—</code>/<code>--</code> 标记，不显示默认 0 值）。
+              “缓冲池命中率 / 内存池占用率 / 重做日志使用率 / 活跃事务”按实际采集展示（未采显示 <code>—</code>）。
               数据库失联阈值 <code>db_invalid_time</code>（默认 300s）：超过阈值未收到上报显示“未知”，数值显示“—”。
-              “健康度”仍未实现口径，显示 <code>--</code>（D3）。
+              “健康度”暂未提供评分口径，显示 <code>--</code>。
             </div>
           </div>
         )}
@@ -426,7 +425,7 @@ function DbInstanceDialog({ item, hosts, onClose, onSaved }: { item: DbInstance 
       )}
 
       <div className="form-unsupported" data-testid="db-unsupported-fields">
-        <strong>W0-B 范围说明：</strong>仅支持 DM8 单实例（站点类型 DB）。官方表单中的 SYSDBA/SYSAUDITOR/SYSSSO/SYSDBO 密码、启动命令、备份扫描路径、自动拉起、扩展配置、集群（DW 等）配置不在 W0-B 范围，未渲染为可编辑字段（不落库、不伪造），转入 W1/W2。
+        <strong>支持范围说明：</strong>当前仅支持 DM8 单实例（站点类型 DB），暂不提供扩展口令、启动命令、备份扫描路径、自动拉起、扩展配置及集群配置项。
       </div>
       {err && <div className="form-error" role="alert" data-testid="db-form-error">{err}</div>}
     </Modal>

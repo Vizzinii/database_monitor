@@ -161,7 +161,7 @@ function ChannelDialog({ channel, onClose, onSaved }: { channel: NotifyChannel |
           <label className="form-label">TLS 方式</label>
           <select className="input" value={tls} onChange={(e) => setTls(e.target.value)}><option value="NONE">NONE</option><option value="STARTTLS">STARTTLS</option><option value="SSL">SSL</option></select>
           <label className="form-label">发件人 from<span className="req">*</span></label>
-          <input className="input" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="demx@example.com" />
+          <input className="input" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="alerts@example.com" />
           <label className="form-label">账号 / 口令</label>
           <div style={{ display: 'flex', gap: 6 }}><input className="input" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="可选（AUTH LOGIN）" />
             <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="留空不改" autoComplete="new-password" /></div>

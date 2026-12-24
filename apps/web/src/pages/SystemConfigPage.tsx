@@ -59,9 +59,9 @@ export default function SystemConfigPage() {
           <button type="button" className="btn" onClick={() => void reload(false)}>刷新</button>
         </div>
         <div className="form-hint" style={{ marginBottom: 10 }}>
-          W0-B 系统配置最小页：阈值/刷新频率读取自平台 <code>SYSTEM_CONFIG</code>，修改后立即生效并落库；
+          阈值与刷新频率读取自平台 <code>SYSTEM_CONFIG</code>，修改后立即生效并落库；
           <code>service_key</code> 为掩码项（只写不读）——界面与接口只显示 <code>******</code>，修改后不回显旧值或新值。
-          用户管理、角色权限、资源组、审计日志见上方二级页签（W1）；系统状态/导出导入/加解密引擎/推送测试/高级配置不在 W1 范围。
+          用户管理、角色权限、资源组、审计日志见上方二级页签。
         </div>
         {error && <ErrorBanner message={error} onRetry={() => void reload(false)} />}
         {loading && !data && <div className="card loading-card"><Spinner /> 加载中…</div>}
@@ -102,8 +102,8 @@ export default function SystemConfigPage() {
               </tbody>
             </table>
             <div className="table-foot-note">
-              修改 <code>mf_invalid_time</code> / <code>db_invalid_time</code> 会立即影响后台失联判定（5s tick）；修改 <code>dem_page_refresh_freq</code> / <code>dashboard_refresh_freq</code> 会立即影响页面自动刷新间隔（最小 5s）。
-              <code>process_invalid_time</code> 仅记录不实现（进程监控不在 W0-B 范围）。{savedKey && <span data-testid="sysconfig-saved-key"> 最近保存：{savedKey}</span>}
+              修改 <code>mf_invalid_time</code> / <code>db_invalid_time</code> 会立即影响后台失联判定；修改 <code>dem_page_refresh_freq</code> / <code>dashboard_refresh_freq</code> 会立即影响页面自动刷新间隔（最小 5s）。
+              {savedKey && <span data-testid="sysconfig-saved-key"> 最近保存：{savedKey}</span>}
             </div>
           </div>
         )}
